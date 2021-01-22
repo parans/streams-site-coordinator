@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	
+	<groupId>com.teradata.streams</groupId>
+	<artifactId>streams-site-coordinator-parent</artifactId>
+	<version>1.0.0-SNAPSHOT</version>
+	<packaging>pom</packaging>
+	
+	<name>Vantage Streams Site Coordinator Parent</name>
+	<description>Parent for Vantage Streams Site Coordinator Service Service</description>
+	
+	<modules>
+		<module>streams-site-coordinator-common</module>
+		<module>streams-site-coordinator-client</module>
+		<module>streams-site-coordinator-service</module>
+	</modules>
+
+	<properties>
+		<java.version>11</java.version>
+		<maven.compiler.release>${java.version}</maven.compiler.release>
+	</properties>
+
+	<build>
+		<plugins>
+			<plugin>
+			    <groupId>org.apache.maven.plugins</groupId>
+			    <artifactId>maven-compiler-plugin</artifactId>
+			    <version>3.8.1</version>
+			</plugin>
+		</plugins>
+	</build>
+	
+	
+	<repositories>
+		<!-- internal Artifactory -->
+		<repository>
+			<id>teradata-maven-repo</id>
+			<name>Teradata Maven Central Repo</name>
+			<url>https://sdartifact.td.teradata.com/artifactory/mavenCentral</url>
+		</repository>
+		<repository>
+			<id>teradata-snapshot-deps-repo</id>
+			<name>Teradata Snapshot Dependency Repo</name>
+			<url>https://sdartifact.td.teradata.com/artifactory/dependencies-snapshot</url>
+		</repository>
+		<repository>
+			<id>teradata-releases-deps-repo</id>
+			<name>Teradata Release Dependency Repo</name>
+			<url>https://sdartifact.td.teradata.com/artifactory/dependencies-released</url>
+		</repository>
+		<!-- disable Maven central -->
+		<repository>
+			<id>central</id>
+			<name>Maven Repository Switchboard</name>
+			<layout>default</layout>
+			<url>http://repo1.maven.org/maven2</url>
+			<releases>
+				<enabled>false</enabled>
+			</releases>
+			<snapshots>
+				<enabled>false</enabled>
+			</snapshots>
+		</repository>
+	</repositories>
+
+	<pluginRepositories>
+		<!-- internal Artifactory -->
+		<pluginRepository>
+			<id>teradata-maven-repo</id>
+			<name>Teradata Maven Central Repo</name>
+			<url>https://sdartifact.td.teradata.com/artifactory/mavenCentral</url>
+		</pluginRepository>
+
+		<!-- disable Maven central for plugins -->
+		<pluginRepository>
+			<id>central</id>
+			<name>Maven Plugin Repository</name>
+			<url>http://repo1.maven.org/maven2</url>
+			<layout>default</layout>
+			<releases>
+				<enabled>false</enabled>
+			</releases>
+			<snapshots>
+				<enabled>false</enabled>
+			</snapshots>
+		</pluginRepository>
+	</pluginRepositories>
+</project>
