@@ -16,6 +16,7 @@
     <properties>
         <spring.boot.version>2.4.2</spring.boot.version>
         <aws.sdk.version>1.11.327</aws.sdk.version>
+        <kafka.sdk.version>2.7.0</kafka.sdk.version>
     </properties>
         
     <dependencyManagement>
@@ -78,8 +79,13 @@
         </dependency>
         <dependency>
             <groupId>com.amazonaws</groupId>
-            <artifactId> aws-java-sdk-s3</artifactId>
+            <artifactId>aws-java-sdk-s3</artifactId>
         </dependency>
+		<dependency>
+			<groupId>org.apache.kafka</groupId>
+			<artifactId>kafka-clients</artifactId>
+			<version>${kafka.sdk.version}</version>	<!--$NO-MVN-MAN-VER$-->
+		</dependency>
         
         <dependency>
             <groupId>org.springframework.boot</groupId>
