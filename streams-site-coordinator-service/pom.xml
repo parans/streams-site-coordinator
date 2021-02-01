@@ -1,24 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://maven.apache.org/POM/4.0.0"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <parent>
         <groupId>com.teradata.streams</groupId>
         <artifactId>streams-site-coordinator-parent</artifactId>
         <version>1.0.0-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
-    
+
     <groupId>com.teradata.streams</groupId>
     <artifactId>streams-site-coordinator-service</artifactId>
-    
+
     <name>Vantage Streams Site Coordinator Service</name>
-    <description>Coordinates stream ingest workers and provides a facade to the customer site's cloud objects.  Reads Stream definitions and listens for Stream change requests from Main Coordinator and/or API service and defines work requests for Ingest Workers.  Accepts status updates from Ingest Workers and communicates with Streams State Service to persist them.</description>
-    
+    <description>Coordinates stream ingest workers and provides a facade to the customer site's cloud objects. Reads
+        Stream definitions and listens for Stream change requests from Main Coordinator and/or API service and defines
+        work requests for Ingest Workers. Accepts status updates from Ingest Workers and communicates with Streams State
+        Service to persist them.
+    </description>
+
     <properties>
         <spring.boot.version>2.4.2</spring.boot.version>
         <aws.sdk.version>1.11.327</aws.sdk.version>
         <kafka.sdk.version>2.7.0</kafka.sdk.version>
     </properties>
-        
+
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -37,7 +42,7 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
-    
+
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -61,9 +66,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
-        
-
-        <!-- 
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>2.11.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-tomcat</artifactId>
+        </dependency>
+        <!--
             TODO: add Teradata JDBC driver.  This eoesn't currently resolve because SD Artifactory uses the Ivy layout instead of Maven
             <dependency>
                 <groupId>com.teradata.jdbc</groupId>
@@ -78,7 +90,7 @@
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-java-sdk-ecs</artifactId>
         </dependency>
-       <dependency>
+        <dependency>
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-java-sdk-secretsmanager</artifactId>
         </dependency>
@@ -86,19 +98,35 @@
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-java-sdk-s3</artifactId>
         </dependency>
-		<dependency>
-			<groupId>org.apache.kafka</groupId>
-			<artifactId>kafka-clients</artifactId>
-			<version>${kafka.sdk.version}</version>	<!--$NO-MVN-MAN-VER$-->
-		</dependency>
-        
+        <dependency>
+            <groupId>org.apache.kafka</groupId>
+            <artifactId>kafka-clients</artifactId>
+            <version>${kafka.sdk.version}</version>    <!--$NO-MVN-MAN-VER$-->
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.teradata.streams</groupId>
+            <artifactId>streams-site-coordinator-common</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <!-- Swagger Dependencies -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-ui</artifactId>
+            <version>1.5.2</version>
+        </dependency>
     </dependencies>
-    
+
     <build>
         <plugins>
             <plugin>

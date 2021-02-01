@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration status="INFO" monitorInterval="10">
+
+    <appenders>
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout charset="UTF8"
+                           pattern="%d{ISO8601} %p [$${env:SERVICE_NAME},$${env:SERVICE_VERSION}] [%t] %X %C{1.}.%M(%L) - %m%n"/>
+        </Console>
+    </appenders>
+
+    <loggers>
+        <root level="INFO">
+            <appender-ref ref="Console"/>
+        </root>
+        <!--
+        <logger name="org.springframework" level="INFO" additivity="true">
+            <appender-ref ref="Console"/>
+        </logger>
+        <logger name="http.client" level="TRACE" additivity="false">
+            <AppenderRef ref="Console" />
+        </logger>
+        <logger name="http.server" level="TRACE" additivity="false">
+            <AppenderRef ref="Console" />
+        </logger>
+        <logger name="jdbc.client" level="TRACE" additivity="false">
+            <AppenderRef ref="Console" />
+        </logger>
+        -->
+    </loggers>
+</configuration>
