@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# set -x
+# this script checks the following:
+# 1. the commit message includes at least one JIRA issue reference in the following format: ([a-zA-Z]+-[0-9]+)
+# 2. max length is not exceeded
+# 3. conventional commit format is followed
+
+convetional_commit_regex="^(build|chore|ci|docs|feat|fix|perf|refactor|revert|test)(\([a-z \-]+\))?!?: .+$"
+convetional_commit_max_length=$((72-7)) # keep some space for PR number e.g. (#1234)
+jira_issue_regex='([a-zA-Z]+-[0-9]+)'
+
+# extracts all matches on provided string ($1) against provided regex ($2)
+global_rematch() {
+    local s=$1 regex=$2
+    while [[ $s =~ $regex ]]; do
+        echo "\"${BASH_REMATCH[1]}\","
+        s=${s#*"${BASH_REMATCH[1]}"}
+    done
+}
+
+# get the commit message (the parameter we're given is just the path to the
+# temporary file which holds the message).
+commit_message=$(cat "$1")
+
+# find JIRA issue(s) referenced in this commit and ensure at least one is present
+jiraIssues=$(global_rematch "$commit_message" "$jira_issue_regex")
+# remove last character from string (comma)
+jiraIssues=${jiraIssues%?}
+if [[ $jiraIssues == '' ]]
+then
+  echo "***A valid Jira issue number must be included anywhere in the commit message in the following format: ([a-zA-Z]+-[0-9]+)"
+fi
+
+# check the commit message is a conventional commit and within the max length limit
+IFS=$'\n' read -rd '' -a y <<<"$commit_message"
+commit_message_header=${y[0]}
+if [[ "$commit_message" =~ $convetional_commit_regex && ${#commit_message_header} -le $convetional_commit_max_length ]]; then
+   echo -e "Commit message meets Conventional Commit standards..."
+   exit 0
+fi
+
+# this is not a conventional commit or commit message is too long..
+echo "***The commit message does not meet the Conventional Commit standard***"
+echo "current commit message: '${commit_message_header}'"
+echo "length: ${#commit_message_header}, max length is: ${convetional_commit_max_length}"
+echo "An example of a valid message is: "
+echo "  feat(login): add the 'remember me' button"
+echo "More details at: https://www.conventionalcommits.org/en/v1.0.0/#summary"
+exit 0

@@ -10,6 +10,26 @@ Project layout:
 - client: client API stubs
 - service: the actual service
 
+Setup your local Git Hooks to make use of commit-msg lint checker on each commit:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+## Contribution Guidelines
+
+[Vantage Streams - Contribution Guidelines](https://teraworks.teradata.com/display/TDMCLOUD/Vantage+Streams+-+Contribution+Guidelines)
+
+### Commit Message Format
+
+The **first commit message** included in a PR should follow the *Conventional Commit* format and include the corresponding *JIRA number*.
+
+Ref: [Conventional Commit Spec](https://www.conventionalcommits.org/en/v1.0.0/)
+
+## Maven Developer Guide
+
+[Using Maven for Vantage Streams Development](https://teraworks.teradata.com/display/TDMCLOUD/Using+Maven+for+Vantage+Streams+Development)
+
 ## Test it out
 
 ```bash
