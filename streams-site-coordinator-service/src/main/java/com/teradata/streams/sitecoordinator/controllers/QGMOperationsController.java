@@ -1,0 +1,76 @@
+package com.teradata.streams.sitecoordinator.controllers;
+
+import com.teradata.streams.common.dto.ErrorDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.*;
+import com.teradata.streams.sitecoordinator.services.StreamService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import javax.validation.Valid;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+
+@RestController
+@RequestMapping(
+        name = "QGMOps",
+        value = "/api/v1/streams",
+        produces = MediaType.APPLICATION_JSON_VALUE,
+        consumes = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "QGM Operations", description = "APIs for orchestrating the data ingest requests between Ingest workers" +
+        " and Query grid controller component." +
+        "<br/><strong>Consumer: Query Grid Manager</strong>")
+public class QGMOperationsController {
+
+    Logger logger = LoggerFactory.getLogger(StreamController.class);
+
+    @Autowired
+    private StreamService streamService;
+
+    @Operation(summary = "Commence Data Transfer")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200"),
+            @ApiResponse(responseCode = "404",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    })
+    @PostMapping(value = "/{streamId}/ingest-task", consumes = MediaType.APPLICATION_JSON_VALUE)
+    private ResponseEntity<QGTransferResponseDTO> commenceDataTransfer(
+            @PathVariable String streamId,
+            @Valid @RequestBody QGTransferRequestDTO qgTransferRequestDTO
+    ) {
+        logger.info("Request received to transfer records to SQLE " + qgTransferRequestDTO);
+        return new ResponseEntity<>(new QGTransferResponseDTO(), HttpStatus.NO_CONTENT);
+    }
+
+    @GetMapping(value = "/{streamId}/column-metadata", consumes = MediaType.ALL_VALUE)
+    @Operation(summary = "Get Column Metadata")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200"),
+            @ApiResponse(responseCode = "404",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    })
+    private ResponseEntity<List<ColumnMetadataDTO>> getColumnMetadata(
+            @PathVariable String streamId) {
+        return new ResponseEntity<>(new ArrayList<ColumnMetadataDTO>() {{
+            add(new ColumnMetadataDTO());
+            add(new ColumnMetadataDTO());
+            add(new ColumnMetadataDTO());
+        }}, HttpStatus.OK);
+    }
+
+}

@@ -22,12 +22,13 @@ import javax.validation.Valid;
 
 @RestController
 @RequestMapping(
-        name = "Workers Tasks",
+        name = "IngestWorkerOps",
         value = "/api/v1/workers/{workerId}",
         produces = MediaType.APPLICATION_JSON_VALUE,
         consumes = MediaType.APPLICATION_JSON_VALUE)
-@Tag(name = "Workers API",
-        description = "APIs used by workers to coordinate work and lifecycle status with Site Coordinator <strong>Intended user - Streaming Ingest Workers</strong>")
+@Tag(name = "Ingest worker Operations",
+        description = "APIs used by ingest workers to coordinate work and lifecycle status with Site Coordinator " +
+                "<br/><strong>Consumer - Streaming Ingest Workers</strong>")
 public class WorkerActionController {
 
     Logger logger = LoggerFactory.getLogger(WorkerActionController.class);

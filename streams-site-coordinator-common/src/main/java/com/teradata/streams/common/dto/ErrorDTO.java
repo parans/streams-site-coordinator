@@ -4,22 +4,30 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 import java.util.Date;
+import java.util.List;
 
 @Schema(
         name = "Error",
         description = "Api Error")
 public class ErrorDTO {
     @NotBlank
-
-    @Schema(example = "2021-01-26T15:52:34.119Z")
-
+    @Schema(example = "2021-01-26T15:52:34.119Z",name = "timestamp")
     private java.util.Date timestamp;
 
     @NotBlank
-
-    @Schema(example = "api error")
-
+    @Schema(example = "api error",name = "message")
     private String message;
+
+    @Schema(example = "[\"some error\"]",name = "details")
+    private List<String> details;
+
+    public List<String> getDetails() {
+        return details;
+    }
+
+    public void setDetails(List<String> details) {
+        this.details = details;
+    }
 
     public Date getTimestamp() {
         return timestamp;

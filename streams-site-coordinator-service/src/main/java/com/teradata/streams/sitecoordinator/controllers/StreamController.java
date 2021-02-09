@@ -1,10 +1,9 @@
 package com.teradata.streams.sitecoordinator.controllers;
 
 import com.teradata.streams.common.dto.ErrorDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.QGTransferResponseDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.StreamConfigDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.TableColumnDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
+import com.teradata.streams.sitecoordinator.services.StreamService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,43 +12,53 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
-import java.util.ArrayList;
-import java.util.List;
 
 @RestController
 @RequestMapping(
-        name = "Stream",
-        value = "/api/v1/streams/{streamId}",
+        name = "StreamOps",
+        value = "/api/v1/streams",
         produces = MediaType.APPLICATION_JSON_VALUE,
         consumes = MediaType.APPLICATION_JSON_VALUE)
-@Tag(name = "Operations - Streams", description = "Mange Stream definition <strong>Target Consumers: Streams Control Plane, QGM</strong>")
+@Tag(name = "Control Plane Operations", description = "APIs to manage stream lifecycle." +
+        "<br/><strong>Consumer: Control Plane</strong>")
 public class StreamController {
 
     Logger logger = LoggerFactory.getLogger(StreamController.class);
 
+    @Autowired
+    private StreamService streamService;
+
     @Operation(summary = "Start Stream")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Successfully Updated Stream"),
+            @ApiResponse(responseCode = "200", description = "Start stream operation accepted"),
             @ApiResponse(responseCode = "404",
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
             @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(responseCode = "400", description = "invalid request parameters",
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
-    @PostMapping(value = "/start", consumes = MediaType.ALL_VALUE)
-    private ResponseEntity<StreamConfigDTO> startStream(
-            @PathVariable String streamId,
-            @Valid @RequestBody StreamConfigDTO streamConfigDTO
+    @PostMapping(value = "/start", consumes = MediaType.APPLICATION_JSON_VALUE)
+    private ResponseEntity<StreamStatusDTO> startStream(
+            @Valid @RequestBody StartStreamRequestDTO startStreamRequestDTO
     ) {
-        logger.info("Request received to start StreamDTO " + streamConfigDTO);
-        return new ResponseEntity<>(streamConfigDTO, HttpStatus.NO_CONTENT);
+        logger.info("Request received to start StreamDTO " + startStreamRequestDTO);
+        //Valdiate Request
+        streamService.validateConfiguration(startStreamRequestDTO);
+        //Send dummy response
+        return new ResponseEntity<>(new StreamStatusDTO() {{
+            setStreamId(startStreamRequestDTO.getStreamId());
+            setTaskId(startStreamRequestDTO.getTaskId());
+            setStatus(STATUS.STARTING);
+        }}, HttpStatus.OK);
     }
-
 
     @Operation(summary = "Stop Stream")
     @ApiResponses(value = {
@@ -59,47 +68,12 @@ public class StreamController {
             @ApiResponse(responseCode = "401", description = "Unauthorized",
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
-    @PostMapping(value = "/stop", consumes = MediaType.ALL_VALUE)
+    @PostMapping(value = "/{streamId}/stop", consumes = MediaType.ALL_VALUE)
     private ResponseEntity<Void> stopStream(
             @PathVariable String streamId
     ) {
         logger.info("Request received to stop streamId " + streamId);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-    }
-
-    @Operation(summary = "Commence Data Transfer")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200"),
-            @ApiResponse(responseCode = "404",
-                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
-            @ApiResponse(responseCode = "401", description = "Unauthorized",
-                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
-    })
-    @PostMapping(value = "/ingest-task", consumes = MediaType.APPLICATION_JSON_VALUE)
-    private ResponseEntity<QGTransferResponseDTO> commenceDataTransfer(
-            @PathVariable String streamId,
-            @Valid @RequestBody QGTransferRequestDTO qgTransferRequestDTO
-    ) {
-        logger.info("Request received to transfer records to SQLE " + qgTransferRequestDTO);
-        return new ResponseEntity<>(new QGTransferResponseDTO(), HttpStatus.NO_CONTENT);
-    }
-
-    @GetMapping(value = "/column-metadata", consumes = MediaType.ALL_VALUE)
-    @Operation(summary = "Get Column Metadata")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200"),
-            @ApiResponse(responseCode = "404",
-                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
-            @ApiResponse(responseCode = "401", description = "Unauthorized",
-                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
-    })
-    private ResponseEntity<List<TableColumnDTO>> getColumnMetadata(
-            @PathVariable String streamId) {
-        return new ResponseEntity<>(new ArrayList<TableColumnDTO>() {{
-            add(new TableColumnDTO());
-            add(new TableColumnDTO());
-            add(new TableColumnDTO());
-        }}, HttpStatus.OK);
     }
 
 }

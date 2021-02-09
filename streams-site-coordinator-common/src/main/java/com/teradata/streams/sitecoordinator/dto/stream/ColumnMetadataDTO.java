@@ -7,7 +7,7 @@ import javax.validation.constraints.NotBlank;
 @Schema(
         name = "TableColumn",
         description = "Column metadata")
-public class TableColumnDTO {
+public class ColumnMetadataDTO {
     @NotBlank
     @Schema(example = "EVENT_ID",
             description = "The name of the column")
@@ -18,7 +18,6 @@ public class TableColumnDTO {
             description = "The QueryGrid global type associated with the column")
     private Integer type;
 
-    @NotBlank
     @Schema(example = "20",
             description = "The length of the column")
     private Integer Length;

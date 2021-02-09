@@ -83,6 +83,14 @@
                 <version>17.00.00.03</version>
             </dependency> -->
         <dependency>
+            <groupId>com.teradata</groupId>
+            <artifactId>com.teradata.tdgss</artifactId>
+            <version>17.00</version>
+            <scope>system</scope>
+            <systemPath>/Users/ajar.vashisth/opt/tdjdbc/terajdbc4.jar</systemPath>
+        </dependency>
+
+        <dependency>
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-java-sdk-kinesis</artifactId>
         </dependency>
