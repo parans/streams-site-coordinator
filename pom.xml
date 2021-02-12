@@ -28,7 +28,7 @@
         <sonar.github.endpoint>https://github.td.teradata.com/api/v3/</sonar.github.endpoint>
         <sonar.language>java</sonar.language>
         <sonar.jacoco.reportMissing.force.zero>true</sonar.jacoco.reportMissing.force.zero>
-        <sonar.projectName>VantageStreams-API</sonar.projectName>
+        <sonar.projectName>VantageStreams-SiteCoordinator</sonar.projectName>
         <sonar.scm.provider>git</sonar.scm.provider>
         <sonar.pullrequest.github.repository>vantage-streams/streams-site-coordinator</sonar.pullrequest.github.repository>
         <sonar.pullrequest.base>develop</sonar.pullrequest.base>
