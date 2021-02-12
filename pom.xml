@@ -22,6 +22,16 @@
         <maven.compiler.release>${java.version}</maven.compiler.release>
         <junit.jupiter.version>5.5.2</junit.jupiter.version>
         <junit.platform.version>1.5.2</junit.platform.version>
+             
+        <!-- Sonar Properties -->
+        <sonar.host.url>http://sdl53002.labs.teradata.com:9000/</sonar.host.url>
+        <sonar.github.endpoint>https://github.td.teradata.com/api/v3/</sonar.github.endpoint>
+        <sonar.language>java</sonar.language>
+        <sonar.jacoco.reportMissing.force.zero>true</sonar.jacoco.reportMissing.force.zero>
+        <sonar.projectName>VantageStreams-API</sonar.projectName>
+        <sonar.scm.provider>git</sonar.scm.provider>
+        <sonar.pullrequest.github.repository>vantage-streams/streams-site-coordinator</sonar.pullrequest.github.repository>
+        <sonar.pullrequest.base>develop</sonar.pullrequest.base>
     </properties>
 
     <dependencies>
