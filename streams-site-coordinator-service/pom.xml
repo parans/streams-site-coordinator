@@ -75,21 +75,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-tomcat</artifactId>
         </dependency>
-        <!--
-            TODO: add Teradata JDBC driver.  This eoesn't currently resolve because SD Artifactory uses the Ivy layout instead of Maven
-            <dependency>
-                <groupId>com.teradata.jdbc</groupId>
-                <artifactId>terajdbc4</artifactId>
-                <version>17.00.00.03</version>
-            </dependency> -->
         <dependency>
-            <groupId>com.teradata</groupId>
-            <artifactId>com.teradata.tdgss</artifactId>
-            <version>17.00</version>
-            <scope>system</scope>
-            <systemPath>/Users/ajar.vashisth/opt/tdjdbc/terajdbc4.jar</systemPath>
+            <groupId>com.teradata.streams.jdbc</groupId>
+            <artifactId>terajdbc4</artifactId>
+            <version>17.00.00.03</version>
         </dependency>
-
         <dependency>
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-java-sdk-kinesis</artifactId>
