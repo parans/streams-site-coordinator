@@ -1,0 +1,17 @@
+#
+# Docker Compose file for running  and a single-node Kafka and worker for local development.
+#
+#
+# TODO: use fixed version numbers for the containers?
+# 
+---
+version: '3.6'
+
+services:
+
+  streams-site-coordinator-service:
+    image: streams-site-coordinator-service:latest
+    hostname: streams-site-coordinator-service
+    container_name: streams-site-coordinator-service
+    ports: 
+      - 8080:8080

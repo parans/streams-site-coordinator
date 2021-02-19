@@ -46,3 +46,25 @@ mvn  spring-boot:run -pl streams-site-coordinator-service
 ```
 
 Swagger Test UI - [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+
+## Docker build 
+
+Login to artifactory 
+``` 
+docker login sdartifact.td.teradata.com:7002
+```
+use your quicklook id and password
+
+
+build the docker image using 
+```
+docker build -t streams-site-coordinator-service  .
+```
+
+and run the project
+
+```
+docker compose down && docker compose up -d --remove-orphans
+```
+
+Swagger Test UI - [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
