@@ -3,6 +3,8 @@ package com.teradata.streams.sitecoordinator.controllers;
 import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
+import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
+import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.StreamService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,6 +19,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 import javax.validation.Valid;
 
@@ -34,6 +38,9 @@ public class StreamController {
 
     @Autowired
     private StreamService streamService;
+    
+    @Autowired
+    private ErrorAggregatorService errorAggregatorService;
 
     @Operation(summary = "Start Stream")
     @ApiResponses(value = {
@@ -74,6 +81,22 @@ public class StreamController {
     ) {
         logger.info("Request received to stop streamId " + streamId);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
+    }
+    
+    @PostMapping(value = "/{streamId}/errors", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "report streaming errors")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200"),
+            @ApiResponse(responseCode = "404",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    })
+    private ResponseEntity<Void> reportStreamErrors(
+            @PathVariable String streamId,
+            @Valid @RequestBody List<ErrorDefinitionDTO> errorDefinitionList) {
+    	errorAggregatorService.reportError(streamId, errorDefinitionList);
+        return new ResponseEntity<>(HttpStatus.OK);
     }
 
 }
