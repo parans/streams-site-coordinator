@@ -9,7 +9,7 @@ import java.util.List;
 
 public interface StreamService {
     public void validateConfiguration(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException;
-    public void startStream(StreamModel streamModel) ;
+    public void startStream(StartStreamRequestDTO streamModel) ;
     public void stopStream(String streamUID) ;
     public List<ColumnMetadataDTO> getColumnMetadata(String streamUID);
 }

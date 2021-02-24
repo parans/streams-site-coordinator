@@ -6,7 +6,9 @@ import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskResponseDTO;
+import com.teradata.streams.sitecoordinator.models.IngestWorkerAction;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
+import com.teradata.streams.sitecoordinator.services.IngestWorkerCoordinatorService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -29,7 +31,7 @@ import javax.validation.Valid;
 @RestController
 @RequestMapping(
         name = "IngestWorkerOps",
-        value = "/api/v1/workers/{workerId}",
+        value = "/api/v1/streams/{streamId}/workers/{workerId}",
         produces = MediaType.APPLICATION_JSON_VALUE,
         consumes = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Ingest worker Operations",
@@ -37,10 +39,13 @@ import javax.validation.Valid;
                 "<br/><strong>Consumer - Streaming Ingest Workers</strong>")
 public class WorkerActionController {
 
+	@Autowired
+	IngestWorkerCoordinatorService ingestWorkerCoordinatorService;
+	
     Logger logger = LoggerFactory.getLogger(WorkerActionController.class);
     
-    @PostMapping(value = "/tasks", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "report status and get next set of tasks")
+    @PostMapping(value = "/actions", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "report status and get next set of actions")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200"),
             @ApiResponse(responseCode = "404",
@@ -48,11 +53,13 @@ public class WorkerActionController {
             @ApiResponse(responseCode = "401", description = "Unauthorized",
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
-    private ResponseEntity<TaskResponseDTO> getWork(
+    private ResponseEntity<List<IngestWorkerAction>> getWork(
+    		@PathVariable String streamId,
             @PathVariable String workerId,
             @Valid @RequestBody TaskRequestDTO taskRequestDTO) {
-        TaskResponseDTO taskResponseDTO = new TaskResponseDTO();
-        return new ResponseEntity<>(taskResponseDTO, HttpStatus.OK);
+    	ingestWorkerCoordinatorService.reportStatus(taskRequestDTO);
+    	List<IngestWorkerAction> actionList = ingestWorkerCoordinatorService.fetchActions(streamId, workerId);
+        return new ResponseEntity<>(actionList, HttpStatus.OK);
     }
 
     @PostMapping(value = "/tasks/{taskId}/consume-results", consumes = MediaType.APPLICATION_JSON_VALUE)

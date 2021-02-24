@@ -44,7 +44,7 @@ public class StreamController {
 
     @Operation(summary = "Start Stream")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Start stream operation accepted"),
+            @ApiResponse(responseCode = "202", description = "Start stream operation accepted"),
             @ApiResponse(responseCode = "404",
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
             @ApiResponse(responseCode = "401", description = "Unauthorized",
@@ -57,14 +57,14 @@ public class StreamController {
             @Valid @RequestBody StartStreamRequestDTO startStreamRequestDTO
     ) {
         logger.info("Request received to start StreamDTO " + startStreamRequestDTO);
-        //Valdiate Request
+        //Validate Request
         streamService.validateConfiguration(startStreamRequestDTO);
-        //Send dummy response
+        streamService.startStream(startStreamRequestDTO);
         return new ResponseEntity<>(new StreamStatusDTO() {{
             setStreamId(startStreamRequestDTO.getStreamId());
             setTaskId(startStreamRequestDTO.getTaskId());
             setStatus(STATUS.STARTING);
-        }}, HttpStatus.OK);
+        }}, HttpStatus.ACCEPTED);
     }
 
     @Operation(summary = "Stop Stream")

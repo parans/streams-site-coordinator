@@ -4,14 +4,24 @@ import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.models.IngestWorkerConsumeAction;
+import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
+import com.teradata.streams.sitecoordinator.models.StreamConfig;
 import com.teradata.streams.sitecoordinator.models.StreamModel;
+import com.teradata.streams.sitecoordinator.services.IngestWorkerCoordinatorService;
+import com.teradata.streams.sitecoordinator.services.ProvisionerService;
+import com.teradata.streams.sitecoordinator.services.QueryGridManagerCoordinatorService;
+import com.teradata.streams.sitecoordinator.services.SiteCoordinatorSchedulerService;
 import com.teradata.streams.sitecoordinator.services.StreamService;
+import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.PostConstruct;
+
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -25,22 +35,69 @@ public class StreamServiceImpl implements StreamService {
 
     @Autowired
     private KafkaLookupService kafkaLookupService;
+    
     @Autowired
     private TeradataDBService teradataDBService;
+    
+    @Autowired
+    private SiteCoordinatorSchedulerService coreScheduler;
+    
+    @Autowired
+    private ProvisionerService provisionerService;
+    
+    @Autowired
+    private WorkerOrchestratorService workerOrchestratorService;
+    
+    @Autowired
+    private IngestWorkerCoordinatorService ingestWorkerCoordinatorService;
+    
+    @Autowired
+    private QueryGridManagerCoordinatorService qgmCoordinatorService;
 
     @PostConstruct
     private void init(){
         streamConfigRepo = new WeakHashMap<>();
     }
-
+    
     @Override
     public void validateConfiguration(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException {
         validateConfig(startStreamRequestDTO);
     }
 
     @Override
-    public void startStream(StreamModel streamModel) {
-
+    public void startStream(final StartStreamRequestDTO streamRequest) {
+    	Runnable startStreamTask = () -> {
+    		StreamModel sm = StreamModel.toStreamModel(streamRequest);
+    		
+    		//TODO : report status of stream to IN_PROGRESS in control plane
+    		
+    		//StreamAllocationPlan is the output of function
+    		StreamAllocationPlan sap = provisionerService.provision(sm);
+    		
+    		//Orchestrator service handles the allocation of workers asynchronously 
+    		workerOrchestratorService.orchestrate(sap);
+    		
+    		/* Offer stream with TD Connection to Query Grid coordinator service 
+    		 * QGCoordinator will poll QueryGrid on a schedule
+    		 */
+    		qgmCoordinatorService.offer(sm);
+    		
+    		//Create action for each worker
+    		sap.workers.forEach(workerId -> {
+    			/* Allocate partitions to workers based on a strategy, get a list 
+    			 * of partitions for each worker
+    			 */
+    			final List<String> partitionIds = sap.allocatePartitions(workerId);
+    			IngestWorkerConsumeAction iwca = new IngestWorkerConsumeAction();
+    			iwca.streamConfig = new StreamConfig();
+    			iwca.streamConfig.setPartitionIds(partitionIds);
+    			iwca.streamConfig.setSourceName(sm.getStreamConfig().sourceName);
+    			iwca.streamConfig.setProperties(sm.getStreamConfig().properties);
+    			ingestWorkerCoordinatorService.submitAction(iwca);
+    		});
+    		
+    	};
+    	coreScheduler.submitTask(startStreamTask);
     }
 
     @Override
