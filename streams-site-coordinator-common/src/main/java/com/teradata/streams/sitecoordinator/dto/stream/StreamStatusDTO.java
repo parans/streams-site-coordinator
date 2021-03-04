@@ -4,7 +4,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
-import java.util.List;
 
 @Schema(
         name = "StreamStatus",
@@ -22,13 +21,19 @@ public class StreamStatusDTO {
     private String taskId;
 
     @NotNull
-    @Schema(example = "ACTIVE",
+    @Schema(example = "CREATED",
             description = "Current Status of the Stream")
     private STATUS status;
 
     public enum STATUS {
-        // @TODO - Only keep necessary statuses
-        BAD_CONFIGURATION, STARTING, ACTIVE, STOPPING, INACTIVE, ABORTED_ON_ERROR
+        // @TODO - For facilitating data mapping Use a reference to vantage-streams/streams-api ->
+        //  streams-api-common com.teradata.streams.api.external.common.streams.StreamStatus
+        CREATED,
+        STARTING,
+        STARTED,
+        STOPPING,
+        STOPPED,
+        ERROR
     }
 
     public String getStreamId() {

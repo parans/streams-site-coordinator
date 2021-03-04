@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.TopicDescription;
@@ -16,10 +17,12 @@ public class KafkaLookupService {
     Logger logger = LoggerFactory.getLogger(KafkaLookupService.class);
 
 
-    public int getTopicPartitionCount(Map<String, String> connectionProperties, String topicName) throws Exception {
+    public int getTopicPartitionCount(KafkaConnectionConfigDTO connectionProperties, String topicName) throws Exception {
         AdminClient admin = null;
         Properties p = new Properties();
-        p.putAll(connectionProperties);
+        p.putAll(connectionProperties.getExtraConnectionProperties());
+        p.put("bootstrap.servers",connectionProperties.getBootstrapServers());
+        // @TODO add security config
         try {
             admin = AdminClient.create(p);
             logger.info("Connected to Kafka Cluster {}",admin.describeCluster().clusterId().get());

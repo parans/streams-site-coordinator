@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
+
 <configuration status="INFO" monitorInterval="10">
-​
+
     <appenders>
         <Console name="Console" target="SYSTEM_OUT">
             <PatternLayout charset="UTF8" pattern="%d{ISO8601} %p [$${env:SERVICE_NAME},$${env:SERVICE_VERSION}] [%t] %X %C{1.}.%M(%L) - %m%n" />
         </Console>
     </appenders>
-​
+
     <loggers>
         <root level="INFO">
             <appender-ref ref="Console"/>

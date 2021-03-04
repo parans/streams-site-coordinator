@@ -1,15 +1,15 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import com.teradata.streams.sitecoordinator.dto.stream.SystemType;
+import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 
 import java.util.Map;
 
 public class SystemConfigModel {
     private Map<String,String> config;
-    private SystemType systemType;
+    private StartStreamRequestDTO.SystemType systemType;
     private String secretsLookupKey;
 
-    public SystemConfigModel(Map<String, String> config, SystemType systemType, String secretsLookupKey) {
+    public SystemConfigModel(Map<String, String> config, StartStreamRequestDTO.SystemType systemType, String secretsLookupKey) {
         this.config = config;
         this.systemType = systemType;
         this.secretsLookupKey = secretsLookupKey;
@@ -19,7 +19,7 @@ public class SystemConfigModel {
         return config;
     }
 
-    public SystemType getSystemType() {
+    public StartStreamRequestDTO.SystemType getSystemType() {
         return systemType;
     }
 

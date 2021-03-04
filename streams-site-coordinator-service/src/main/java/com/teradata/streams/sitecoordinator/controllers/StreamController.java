@@ -56,7 +56,7 @@ public class StreamController {
     private ResponseEntity<StreamStatusDTO> startStream(
             @Valid @RequestBody StartStreamRequestDTO startStreamRequestDTO
     ) {
-        logger.info("Request received to start StreamDTO " + startStreamRequestDTO);
+        logger.info("Request received to start StreamDTO {}" , startStreamRequestDTO);
         //Validate Request
         streamService.validateConfiguration(startStreamRequestDTO);
         streamService.startStream(startStreamRequestDTO);

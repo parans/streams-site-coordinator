@@ -2,97 +2,226 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Collectors;
 
 public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRequest, Object> {
     @Override
     public boolean isValid(Object o, ConstraintValidatorContext constraintValidatorContext) {
         StartStreamRequestDTO startStreamRequestDTO = (StartStreamRequestDTO) o;
+        constraintValidatorContext.disableDefaultConstraintViolation();
+        final AtomicBoolean validationResult = new AtomicBoolean(true);
 
         if (startStreamRequestDTO == null) {
-            setValidationErrorMessage(constraintValidatorContext,
+            addValidationErrorMessage(constraintValidatorContext,
                     "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO");
             return false;
         }
 
-
         if (startStreamRequestDTO.getStreamId() == null) {
-            setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamId");
+            addValidationErrorMessage(constraintValidatorContext,
+                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamId");
             return false;
         }
 
-        if (startStreamRequestDTO.gettDConnectionConfig() == null) {
-            setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.tDConnectionConfig");
+        if (startStreamRequestDTO.getTeradataConnectionConf() == null) {
+            addValidationErrorMessage(constraintValidatorContext,
+                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.teradataConnectionConfig");
+            return false;
+        }
+        // Parsing config is available
+        if (startStreamRequestDTO.getStreamRecordParsingConfig() == null) {
+            addValidationErrorMessage(constraintValidatorContext,
+                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig");
             return false;
         }
 
+        //Transformation rules present and not empty
+        if (startStreamRequestDTO.getTransformationRules() == null ||
+                startStreamRequestDTO.getTransformationRules().size() == 0) {
+            addValidationErrorMessage(constraintValidatorContext,
+                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.transformationRules");
+            validationResult.set(false);
+        }
+        // CSV
+        if (startStreamRequestDTO.getStreamRecordParsingConfig().getDataFormat()
+                == StreamRecordParsingConfigDTO.DataFormat.CSV) {
+            startStreamRequestDTO.getTransformationRules().forEach(recordFieldTranslationRuleDTO -> {
+                if (recordFieldTranslationRuleDTO.getPropertyIndex() == null
+                        || recordFieldTranslationRuleDTO.getPropertyIndex() == -1) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.transformationRules.propertyIndex");
+                    validationResult.set(false);
+                }
+            });
+        }
 
-        if (startStreamRequestDTO.getTargetTableConfDTO() == null) {
-            setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.targetTableConfDTO");
+        // JSON
+        if (startStreamRequestDTO.getStreamRecordParsingConfig().getDataFormat()
+                == StreamRecordParsingConfigDTO.DataFormat.JSON) {
+            startStreamRequestDTO.getTransformationRules().forEach(recordFieldTranslationRuleDTO -> {
+                if (recordFieldTranslationRuleDTO.getPropertyPath() == null
+                        || recordFieldTranslationRuleDTO.getPropertyPath().isBlank()) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.transformationRules.propertyPath");
+                    validationResult.set(false);
+                }
+            });
+        }
+
+        // RAW TEXT
+        if (startStreamRequestDTO.getStreamRecordParsingConfig().getDataFormat()
+                == StreamRecordParsingConfigDTO.DataFormat.RAW_TEXT) {
+            // Check body column
+            if (startStreamRequestDTO.getStreamRecordParsingConfig().getRawTextBodyColumnName()
+                    == null) {
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawTextBodyColumnName");
+                validationResult.set(false);
+            } else {
+                List<RecordFieldTranslationRuleDTO> columns = startStreamRequestDTO
+                        .getTransformationRules()
+                        .stream()
+                        .filter(recordFieldTranslationRuleDTO -> recordFieldTranslationRuleDTO
+                                .getTargetColumn()
+                                .equalsIgnoreCase(
+                                        startStreamRequestDTO
+                                                .getStreamRecordParsingConfig()
+                                                .getRawTextBodyColumnName())).collect(Collectors.toList());
+                if (columns == null || columns.size() != 1 || !columns.get(0).getDataType().equalsIgnoreCase("VARCHAR")) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawTextBodyColumnName");
+                    validationResult.set(false);
+                }
+            }
+            // Check timestamp column
+            if (startStreamRequestDTO.getStreamRecordParsingConfig().getRawTextTimestampColumnName() != null) {
+                List<RecordFieldTranslationRuleDTO> columns = startStreamRequestDTO
+                        .getTransformationRules()
+                        .stream()
+                        .filter(recordFieldTranslationRuleDTO -> recordFieldTranslationRuleDTO
+                                .getTargetColumn()
+                                .equalsIgnoreCase(
+                                        startStreamRequestDTO
+                                                .getStreamRecordParsingConfig()
+                                                .getRawTextTimestampColumnName())).collect(Collectors.toList());
+                if (columns == null || columns.size() != 1 || !columns.get(0).getDataType().equalsIgnoreCase("TIMESTAMP")) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawTextTimestampColumnName");
+                    validationResult.set(false);
+                }
+            }
+        }
+
+        // RAW BINARY
+        if (startStreamRequestDTO.getStreamRecordParsingConfig().getDataFormat()
+                == StreamRecordParsingConfigDTO.DataFormat.RAW_BINARY) {
+            // Check body column
+            if (startStreamRequestDTO.getStreamRecordParsingConfig().getRawBinaryBodyColumnName()
+                    == null) {
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawBinaryBodyColumnName");
+                validationResult.set(false);
+            } else {
+                List<RecordFieldTranslationRuleDTO> columns = startStreamRequestDTO
+                        .getTransformationRules()
+                        .stream()
+                        .filter(recordFieldTranslationRuleDTO -> recordFieldTranslationRuleDTO
+                                .getTargetColumn()
+                                .equalsIgnoreCase(
+                                        startStreamRequestDTO
+                                                .getStreamRecordParsingConfig()
+                                                .getRawBinaryBodyColumnName())).collect(Collectors.toList());
+                if (columns == null || columns.size() != 1 || !columns.get(0).getDataType().equalsIgnoreCase("BLOB")) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawBinaryBodyColumnName");
+                    validationResult.set(false);
+                }
+            }
+            // Check timestamp column
+            if (startStreamRequestDTO.getStreamRecordParsingConfig().getRawBinaryTimestampColumnName() != null) {
+                List<RecordFieldTranslationRuleDTO> columns = startStreamRequestDTO
+                        .getTransformationRules()
+                        .stream()
+                        .filter(recordFieldTranslationRuleDTO -> recordFieldTranslationRuleDTO
+                                .getTargetColumn()
+                                .equalsIgnoreCase(
+                                        startStreamRequestDTO
+                                                .getStreamRecordParsingConfig()
+                                                .getRawBinaryTimestampColumnName())).collect(Collectors.toList());
+                if (columns == null || columns.size() != 1 || !columns.get(0).getDataType().equalsIgnoreCase("TIMESTAMP")) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawBinaryTimestampColumnName");
+                    validationResult.set(false);
+                }
+            }
+        }
+        if (!validationResult.get()) {
             return false;
         }
 
+        if (startStreamRequestDTO.getTargetTableConf() == null) {
+            addValidationErrorMessage(constraintValidatorContext,
+                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.targetTableConfDTO");
+            validationResult.set(false);
+        }
 
         if (startStreamRequestDTO.getSourceSystemType() == null) {
-            setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.sourceSystemType");
+            addValidationErrorMessage(constraintValidatorContext,
+                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.sourceSystemType");
             return false;
         }
 
-        if (startStreamRequestDTO.getSourceSystemType() == SystemType.KAFKA) {
+        if (startStreamRequestDTO.getSourceSystemType() == StartStreamRequestDTO.SystemType.KAFKA) {
             if (startStreamRequestDTO.getKafkaConnectionConfig() == null) {
-                setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.kafkaConnectionConfig");
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.kafkaConnectionConfig");
+                return false;
+            }
+
+            if (startStreamRequestDTO.getKafkaConnectionConfig().getSystemName() == null) {
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.KafkaConnectionConfigDTO.clusterName");
+                return false;
+            }
+
+            if (startStreamRequestDTO.getKafkaConsumerConfig() == null) {
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO");
                 return false;
             }
 
 
-            if (startStreamRequestDTO.getKafkaConsumerOffsets() == null) {
-                setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.kafkaConsumerOffsets");
+            if (startStreamRequestDTO.getKafkaConsumerConfig().getTopicName() == null) {
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.KafkaConsumerOffsetsDTO.topicName");
                 return false;
             }
 
 
-            if (startStreamRequestDTO.getKafkaConnectionConfig().getClusterName() == null) {
-                setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.KafkaConnectionConfigDTO.clusterName");
-                return false;
-            }
-
-
-            if (startStreamRequestDTO.getKafkaConnectionConfig().getProperties() == null) {
-                setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.KafkaConnectionConfigDTO.properties");
-                return false;
-            }
-
-            if (startStreamRequestDTO.getKafkaConsumerOffsets() == null) {
-                setValidationErrorMessage(constraintValidatorContext,
-                        "com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerOffsetsDTO");
-                return false;
-            }
-
-
-            if (startStreamRequestDTO.getKafkaConsumerOffsets().getTopicName() == null) {
-                setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.KafkaConsumerOffsetsDTO.topicName");
-                return false;
-            }
-
-
-        } else if (startStreamRequestDTO.getSourceSystemType() == SystemType.KINESIS) {
+        } else if (startStreamRequestDTO.getSourceSystemType() == StartStreamRequestDTO.SystemType.KINESIS) {
 
             if (startStreamRequestDTO.getKinesisConnectionConfig() == null) {
-                setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.kinesisConnectionConfig");
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.kinesisConnectionConfig");
                 return false;
             }
 
 
-            if (startStreamRequestDTO.getKinesisConsumerOffsets() == null) {
-                setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.kinesisConsumerOffsets");
+            if (startStreamRequestDTO.getKinesisConsumerConfig() == null) {
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.kinesisConsumerOffsets");
                 return false;
             }
 
         } else {
-            setValidationErrorMessage(constraintValidatorContext, "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.missingSource");
+            addValidationErrorMessage(constraintValidatorContext,
+                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.missingSource");
             return false;
         }
 
-        return true;
+        return validationResult.get();
     }
 
     @Override
@@ -100,8 +229,7 @@ public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRe
 
     }
 
-    private void setValidationErrorMessage(ConstraintValidatorContext context, String template) {
-        context.disableDefaultConstraintViolation();
+    private void addValidationErrorMessage(ConstraintValidatorContext context, String template) {
         context
                 .buildConstraintViolationWithTemplate("{" + template + "}")
                 .addConstraintViolation();

@@ -16,8 +16,11 @@ public class PartitionOffsetsDTO {
 
     @NotNull(message = "PartitionOffsets->startOffset should not be null")
     @Schema(name = "startOffset",
+            defaultValue = "-1",
             example = "1024",
-            description = "The partition start offset for reading records")
+            description = "The partition start offset for reading records." +
+                    " A value of -1 means that the Consumer OR Site Coordinator" +
+                    " should use the defaultStartOffset logic to determine the startOffset")
     private Long startOffset;
 
     @Override

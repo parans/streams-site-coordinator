@@ -4,16 +4,22 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 
+// @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-254] Externalize the validation messages to message.properties
 @Schema(
         name = "RecordFieldTranslationRule",
         description = "Translation rule for mapping Record field to Table Column")
 public class RecordFieldTranslationRuleDTO {
-    // @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-254] Externalize the messages to message.properties
-    @NotBlank(message = "RecordFieldTranslationRule->propertyPath should not be blank")
     @Schema(name = "propertyPath",
             example = "event.event_time",
-            description = "JSON path to requied value")
+            defaultValue = "",
+            description = "JSON path of this field used when record format is JSON")
     private String propertyPath;
+
+    @Schema(name = "propertyIndex",
+            example = "1",
+            defaultValue = "-1",
+            description = "The row index of this field used when record format is CSV. First row = 1")
+    private Integer propertyIndex;
 
     @NotBlank(message = "RecordFieldTranslationRule->targetColumn should not be blank")
     @Schema(name = "targetColumn",
@@ -24,23 +30,24 @@ public class RecordFieldTranslationRuleDTO {
     @NotBlank(message = "RecordFieldTranslationRule->dataType should not be blank")
     @Schema(name = "dataType",
             example = "DATE",
-            description = "the data type of the target column")
+            description = "The SQLType of the target column")
     private String dataType;
 
     @Schema(name = "dataTypeCode",
             example = "91",
-            description = "The SQL Type code for the data type")
+            description = "The SQLType code for the data type")
     private Integer dataTypeCode;
 
     @Schema(name = "allowBlank",
-            example = "blank",
-            description = "can the value be blank/empty/missing/null")
-    private String allowBlank;
+            example = "false",
+            defaultValue = "false",
+            description = "allow the value to be blank in the source record")
+    private Boolean allowBlank;
 
-    @Schema(name = "formatting",
+    @Schema(name = "format",
             example = "DD-MM-YY",
-            description = "formatting for dates")
-    private String formatting;
+            description = "format for date and numeric fields")
+    private String format;
 
     @Schema(name = "precision",
             defaultValue = "0",
@@ -61,8 +68,21 @@ public class RecordFieldTranslationRuleDTO {
 
     @Schema(name = "maxValue",
             example = "99999.0",
-            description = "max value of the column for numeric data types")
-    private Double maxValue;
+            description = "maximum allowable value of the column for numeric/date data types")
+    private String maxValue;
+
+    @Schema(name = "minValue",
+            example = "0.0",
+            description = "minimum allowable value of the column for numeric/date data types")
+    private String minValue;
+
+    public Integer getPropertyIndex() {
+        return propertyIndex;
+    }
+
+    public void setPropertyIndex(Integer propertyIndex) {
+        this.propertyIndex = propertyIndex;
+    }
 
     public String getPropertyPath() {
         return propertyPath;
@@ -96,20 +116,20 @@ public class RecordFieldTranslationRuleDTO {
         this.dataTypeCode = dataTypeCode;
     }
 
-    public String getAllowBlank() {
+    public Boolean getAllowBlank() {
         return allowBlank;
     }
 
-    public void setAllowBlank(String allowBlank) {
+    public void setAllowBlank(Boolean allowBlank) {
         this.allowBlank = allowBlank;
     }
 
-    public String getFormatting() {
-        return formatting;
+    public String getFormat() {
+        return format;
     }
 
-    public void setFormatting(String formatting) {
-        this.formatting = formatting;
+    public void setFormat(String format) {
+        this.format = format;
     }
 
     public Integer getPrecision() {
@@ -136,27 +156,37 @@ public class RecordFieldTranslationRuleDTO {
         this.length = length;
     }
 
-    public Double getMaxValue() {
+    public String getMaxValue() {
         return maxValue;
     }
 
-    public void setMaxValue(Double maxValue) {
+    public void setMaxValue(String maxValue) {
         this.maxValue = maxValue;
+    }
+
+    public String getMinValue() {
+        return minValue;
+    }
+
+    public void setMinValue(String minValue) {
+        this.minValue = minValue;
     }
 
     @Override
     public String toString() {
         return "RecordFieldTranslationRuleDTO{" +
                 "propertyPath='" + propertyPath + '\'' +
+                ", propertyIndex=" + propertyIndex +
                 ", targetColumn='" + targetColumn + '\'' +
                 ", dataType='" + dataType + '\'' +
                 ", dataTypeCode=" + dataTypeCode +
-                ", allowBlank='" + allowBlank + '\'' +
-                ", formatting='" + formatting + '\'' +
+                ", allowBlank=" + allowBlank +
+                ", format='" + format + '\'' +
                 ", precision=" + precision +
                 ", scale=" + scale +
                 ", length=" + length +
-                ", maxValue=" + maxValue +
+                ", maxValue='" + maxValue + '\'' +
+                ", minValue='" + minValue + '\'' +
                 '}';
     }
 }

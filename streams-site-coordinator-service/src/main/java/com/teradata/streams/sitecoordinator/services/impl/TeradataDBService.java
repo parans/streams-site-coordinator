@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -174,21 +175,30 @@ public class TeradataDBService {
         return errors;
     }
 
-    public void verifyTable(Map<String, String> properties, TargetTableConfDTO tableConf) throws Exception, AssertionError {
+    public void verifyTable(TeradataConnectionConfDTO teradataConnectionConfDTO, TargetTableConfDTO tableConf) throws Exception, AssertionError {
         Connection connection = null;
         try {
             String tableName = tableConf.getTableName();
+
+            Map<String, String> properties = new HashMap<>();
+            properties.putAll(teradataConnectionConfDTO.getExtraConnectionProperties());
+            properties.put("host",teradataConnectionConfDTO.getHost());
+            properties.put("port",teradataConnectionConfDTO.getPort());
+            properties.put("username",teradataConnectionConfDTO.getUsername());
+            properties.put("password",teradataConnectionConfDTO.getPassword());
+            properties.put("logmech",teradataConnectionConfDTO.getLogmech());
             connection = getJDBCConnection(properties);
-            logger.info("Established Connection with TD DB @ {}", properties.get("host"));
+            logger.info("Established Connection with TD DB @ {}", teradataConnectionConfDTO.getHost());
             assert checkTableExists(connection, tableName) : "Unable to list table " + tableName;
             logger.info("Verified table exists {}", tableName);
-            List<String> ruleValidationErrors = checkTableColumns(connection, tableName, tableConf.getMappingRules());
-
-            if (ruleValidationErrors.size() > 0) {
-                logger.info("Rule Validation failed for table - " + tableName);
-                ruleValidationErrors.stream().forEach(error -> logger.info("\t " + error));
-                throw new InvalidConfigException("Failed to validate record mapping rules - " + ruleValidationErrors);
-            }
+            //@TODO - Implement the column validation possibly in a specialized config validator class
+//            List<String> ruleValidationErrors = checkTableColumns(connection, tableName, tableConf.getMappingRules());
+//
+//            if (ruleValidationErrors.size() > 0) {
+//                logger.info("Rule Validation failed for table - " + tableName);
+//                ruleValidationErrors.stream().forEach(error -> logger.info("\t " + error));
+//                throw new InvalidConfigException("Failed to validate record mapping rules - " + ruleValidationErrors);
+//            }
 
         } finally {
             if (connection!=null){

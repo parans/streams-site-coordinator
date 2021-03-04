@@ -3,28 +3,23 @@ package com.teradata.streams.sitecoordinator.models;
 import java.util.Map;
 
 public class IngestWorkerConsumeAction extends IngestWorkerAction {
-	public StreamConfig streamConfig;
-	public Map<String, String> offsets;
 	
-	//TODO: define shred config
-	public Object shredConfig;
-	
-	public StreamConfig getStreamConfig() {
-		return streamConfig;
+	private StreamSourceConfig streamSourceConfig;
+	private ShreddingConfig shreddingConfig;
+
+	public StreamSourceConfig getStreamSourceConfig() {
+		return streamSourceConfig;
 	}
-	public void setStreamConfig(StreamConfig streamConfig) {
-		this.streamConfig = streamConfig;
+
+	public void setStreamSourceConfig(StreamSourceConfig streamSourceConfig) {
+		this.streamSourceConfig = streamSourceConfig;
 	}
-	public Map<String, String> getOffsets() {
-		return offsets;
+
+	public ShreddingConfig getShreddingConfig() {
+		return shreddingConfig;
 	}
-	public void setOffsets(Map<String, String> offsets) {
-		this.offsets = offsets;
-	}
-	public Object getShredConfig() {
-		return shredConfig;
-	}
-	public void setShredConfig(Object shredConfig) {
-		this.shredConfig = shredConfig;
+
+	public void setShreddingConfig(ShreddingConfig shreddingConfig) {
+		this.shreddingConfig = shreddingConfig;
 	}
 }

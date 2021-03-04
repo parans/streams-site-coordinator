@@ -4,10 +4,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
-import com.teradata.streams.sitecoordinator.models.IngestWorkerConsumeAction;
-import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
-import com.teradata.streams.sitecoordinator.models.StreamConfig;
-import com.teradata.streams.sitecoordinator.models.StreamModel;
+import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.IngestWorkerCoordinatorService;
 import com.teradata.streams.sitecoordinator.services.ProvisionerService;
 import com.teradata.streams.sitecoordinator.services.QueryGridManagerCoordinatorService;
@@ -35,22 +32,22 @@ public class StreamServiceImpl implements StreamService {
 
     @Autowired
     private KafkaLookupService kafkaLookupService;
-    
+
     @Autowired
     private TeradataDBService teradataDBService;
-    
+
     @Autowired
     private SiteCoordinatorSchedulerService coreScheduler;
-    
+
     @Autowired
     private ProvisionerService provisionerService;
-    
+
     @Autowired
     private WorkerOrchestratorService workerOrchestratorService;
-    
+
     @Autowired
     private IngestWorkerCoordinatorService ingestWorkerCoordinatorService;
-    
+
     @Autowired
     private QueryGridManagerCoordinatorService qgmCoordinatorService;
 
@@ -58,7 +55,7 @@ public class StreamServiceImpl implements StreamService {
     private void init(){
         streamConfigRepo = new WeakHashMap<>();
     }
-    
+
     @Override
     public void validateConfiguration(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException {
         validateConfig(startStreamRequestDTO);
@@ -68,34 +65,33 @@ public class StreamServiceImpl implements StreamService {
     public void startStream(final StartStreamRequestDTO streamRequest) {
     	Runnable startStreamTask = () -> {
     		StreamModel sm = StreamModel.toStreamModel(streamRequest);
-    		
+
     		//TODO : report status of stream to IN_PROGRESS in control plane
-    		
+
     		//StreamAllocationPlan is the output of function
     		StreamAllocationPlan sap = provisionerService.provision(sm);
-    		
-    		//Orchestrator service handles the allocation of workers asynchronously 
+
+    		//Orchestrator service handles the allocation of workers asynchronously
     		workerOrchestratorService.orchestrate(sap);
-    		
-    		/* Offer stream with TD Connection to Query Grid coordinator service 
+
+    		/* Offer stream with TD Connection to Query Grid coordinator service
     		 * QGCoordinator will poll QueryGrid on a schedule
     		 */
     		qgmCoordinatorService.offer(sm);
-    		
+
     		//Create action for each worker
     		sap.workers.forEach(workerId -> {
-    			/* Allocate partitions to workers based on a strategy, get a list 
+    			/* Allocate partitions to workers based on a strategy, get a list
     			 * of partitions for each worker
     			 */
     			final List<String> partitionIds = sap.allocatePartitions(workerId);
     			IngestWorkerConsumeAction iwca = new IngestWorkerConsumeAction();
-    			iwca.streamConfig = new StreamConfig();
-    			iwca.streamConfig.setPartitionIds(partitionIds);
-    			iwca.streamConfig.setSourceName(sm.getStreamConfig().sourceName);
-    			iwca.streamConfig.setProperties(sm.getStreamConfig().properties);
+    			StreamSourceConfig streamSourceConfig = sm.getStreamSourceConfig();
+    			streamSourceConfig.setPartitionIds(partitionIds);
+    			iwca.setStreamSourceConfig(streamSourceConfig);
     			ingestWorkerCoordinatorService.submitAction(iwca);
     		});
-    		
+
     	};
     	coreScheduler.submitTask(startStreamTask);
     }
@@ -111,8 +107,7 @@ public class StreamServiceImpl implements StreamService {
             StartStreamRequestDTO streamRequestDTO = streamConfigRepo.get(streamUID);
             //Assuming the Request is valid by now
             return streamRequestDTO
-                    .getTargetTableConfDTO()
-                    .getMappingRules()
+                    .getTransformationRules()
                     .stream()
                     .map(recordFieldTranslationRuleDTO -> new ColumnMetadataDTO(){{
                         setLength(recordFieldTranslationRuleDTO.getLength());
@@ -132,16 +127,12 @@ public class StreamServiceImpl implements StreamService {
     }
 
     private void validateKafkaConfig(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException {
-        if (!startStreamRequestDTO.getKafkaConnectionConfig().getProperties().containsKey("bootstrap.servers")) {
-            throw new InvalidConfigException("kafkaConnectionConfig->properties->bootstrap.servers is a required connection property");
-        }
-        if (startStreamRequestDTO.getKafkaConsumerOffsets().getTopicName().isEmpty()) {
+        if (startStreamRequestDTO.getKafkaConsumerConfig().getTopicName().isEmpty()) {
             throw new InvalidConfigException("kafkaConsumerOffsets->topicName is not specified");
         }
-        Map<String, String> properties = startStreamRequestDTO.getKafkaConnectionConfig().getProperties();
-        String topicName = startStreamRequestDTO.getKafkaConsumerOffsets().getTopicName();
+        String topicName = startStreamRequestDTO.getKafkaConsumerConfig().getTopicName();
         try {
-            kafkaLookupService.getTopicPartitionCount(properties, topicName);
+            kafkaLookupService.getTopicPartitionCount(startStreamRequestDTO.getKafkaConnectionConfig(), topicName);
         } catch (InvalidConfigException e) {
             throw e;
         } catch (Exception e) {
@@ -151,16 +142,10 @@ public class StreamServiceImpl implements StreamService {
     }
 
     private void validateDatabaseConfig(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException {
-        if (!startStreamRequestDTO.gettDConnectionConfig().getProperties().containsKey("host")) {
-            throw new InvalidConfigException("tDConnectionConfig->properties->host is a required connection property");
-        }
-        if (!startStreamRequestDTO.gettDConnectionConfig().getProperties().containsKey("logmech")) {
-            throw new InvalidConfigException("tDConnectionConfig->properties->logmech is a required connection property");
-        }
-        Map<String, String> properties = startStreamRequestDTO.gettDConnectionConfig().getProperties();
-        TargetTableConfDTO tableConf = startStreamRequestDTO.getTargetTableConfDTO();
+
+        TargetTableConfDTO tableConf = startStreamRequestDTO.getTargetTableConf();
         try {
-            teradataDBService.verifyTable(properties, tableConf);
+            teradataDBService.verifyTable(startStreamRequestDTO.getTeradataConnectionConf(), tableConf);
         } catch (InvalidConfigException e) {
             throw e;
         } catch (Exception e) {

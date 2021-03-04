@@ -1,4 +1,4 @@
-package com.teradata.streams.common.dto;
+package com.teradata.streams.sitecoordinator.util;
 
 import java.io.IOException;
 
