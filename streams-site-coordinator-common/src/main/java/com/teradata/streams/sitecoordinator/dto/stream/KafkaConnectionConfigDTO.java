@@ -35,8 +35,8 @@ public class KafkaConnectionConfigDTO {
      * @see {@linktourl https://kafka.apache.org/24/javadoc/org/apache/kafka/common/security/auth/SecurityProtocol.html}
      */
     @Schema(name = "securityProtocol",
-            example = "SASL_PLAIN",
-            defaultValue = "SASL_PLAIN",
+            example = "SASL_PLAINTEXT",
+            defaultValue = "SASL_PLAINTEXT",
             description = "Kafka security protocol ")
     private KafkaSecurityProtocol securityProtocol;
 

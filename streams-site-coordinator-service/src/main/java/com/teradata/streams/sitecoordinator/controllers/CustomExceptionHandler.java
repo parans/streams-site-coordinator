@@ -8,13 +8,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
-import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.sql.SQLException;
 import java.util.Date;
@@ -22,13 +20,13 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @ControllerAdvice
-public class CustomExceptionHandler extends ResponseEntityExceptionHandler {
+public class CustomExceptionHandler {
     Logger logger = LoggerFactory.getLogger(CustomExceptionHandler.class);
 
     /**
      * Error Handler for Validation failures
      */
-    @Override
+    @ExceptionHandler(value = {MethodArgumentNotValidException.class})
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
                                                                   HttpHeaders headers,
                                                                   HttpStatus status, WebRequest request) {
@@ -50,7 +48,7 @@ public class CustomExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(value
             = {InvalidConfigException.class, SQLException.class, RuntimeException.class,
-            AssertionError.class, InterruptedException.class,Throwable.class})
+            AssertionError.class, InterruptedException.class, Throwable.class})
     protected ResponseEntity<Object> handleRequestProcessingException(
             Throwable throwable, WebRequest request) {
         logger.warn("Request Processing Error", throwable);

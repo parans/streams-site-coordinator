@@ -11,7 +11,8 @@ import java.util.List;
         name = "KafkaConsumerConfig",
         description = "Configuration with kafka topic name, default begin offset and optional map <partition id, partition start offset>")
 public class KafkaConsumerConfigDTO {
-    public  enum DefaultStartOffset {earliest,latest,at_timestamp}
+    public enum DefaultStartOffset {earliest, latest, at_timestamp}
+
     @NotBlank(message = "KafkaConsumerConfig->topicName should not be blank")
     @Schema(name = "topicName",
             example = "arrivals.topic",
@@ -39,9 +40,9 @@ public class KafkaConsumerConfigDTO {
     private Integer pollTimeOutMs;
 
     @Schema(name = "earliestOffsetTimestamp",
-            example = "2021-01-01T00:00:00.000Z",
-            description = "(Date RFC 3339 Date Format) WHEN partition offsets are absent OR value of a partition  offset is -1 AND defaultStartOffset is at_timestamp use this timestamp to locate the begin offset in partition")
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd@HH:mm:ss.SSSZ")
+            example = "2021-03-05T16:46:35.176Z",
+            description = "(RFC 3339 Date Format) WHEN partition offsets are absent OR value of a partition  offset is -1 AND defaultStartOffset is at_timestamp use this timestamp to locate the begin offset in partition")
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
     private Date earliestOffsetTimestamp;
 
     public String getTopicName() {
