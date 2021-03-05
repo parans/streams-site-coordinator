@@ -112,7 +112,7 @@ public class StreamServiceImpl implements StreamService {
                     .map(recordFieldTranslationRuleDTO -> new ColumnMetadataDTO(){{
                         setLength(recordFieldTranslationRuleDTO.getLength());
                         setName(recordFieldTranslationRuleDTO.getTargetColumn());
-                        setType(recordFieldTranslationRuleDTO.getDataTypeCode());
+                        setSqlType(recordFieldTranslationRuleDTO.getDataTypeCode());
                         setPrecision(recordFieldTranslationRuleDTO.getPrecision());
                         setScale(recordFieldTranslationRuleDTO.getScale());
                     }})

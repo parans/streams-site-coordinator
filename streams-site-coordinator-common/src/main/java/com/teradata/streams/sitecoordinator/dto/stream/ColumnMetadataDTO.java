@@ -13,10 +13,9 @@ public class ColumnMetadataDTO {
             description = "The name of the column")
     private String name;
 
-    @NotBlank
-    @Schema(example = "8",
-            description = "The QueryGrid global type associated with the column")
-    private Integer type;
+    @Schema(example = "12",
+            description = "SQL Type of the Column")
+    private Integer sqlType;
 
     @Schema(example = "20",
             description = "The length of the column")
@@ -38,12 +37,23 @@ public class ColumnMetadataDTO {
         this.name = name;
     }
 
-    public Integer getType() {
-        return type;
+    @Override
+    public String toString() {
+        return "ColumnMetadataDTO{" +
+                "name='" + name + '\'' +
+                ", sqlType=" + sqlType +
+                ", Length=" + Length +
+                ", Precision=" + Precision +
+                ", Scale=" + Scale +
+                '}';
     }
 
-    public void setType(Integer type) {
-        this.type = type;
+    public Integer getSqlType() {
+        return sqlType;
+    }
+
+    public void setSqlType(Integer sqlType) {
+        this.sqlType = sqlType;
     }
 
     public Integer getLength() {
@@ -69,5 +79,6 @@ public class ColumnMetadataDTO {
     public void setScale(Integer scale) {
         Scale = scale;
     }
+
 }
 

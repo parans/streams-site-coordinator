@@ -3,6 +3,8 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import java.util.Map;
 
 @Schema(
         name = "QGTransferRequest",
@@ -18,15 +20,23 @@ public class QGTransferRequestDTO {
             description = "A unique ID associated with the QueryGrid query")
     private String queryId;
 
-    @NotBlank
-    @Schema(example = "@TBD",
-            description = "A string encoding the QueryGrid configuration, used as input when initializing the QueryGrid context on worker nodes")
+    @NotBlank(message = "QGTransferRequest->configInfo should not be blank")
+    @Schema(name = "configInfo",
+            example = "04c319af-1105-45df-8721-c556b5c1ced7;1f05e669-e58f-487c-8e4f-5be97dfe3f20;8fe3cb34-b805-43ba-ab07-b9ec94da0c5e;d7ab6189-f1f1-4e24-a0e6-48b15cb87e7f;dd8158d3-84bf-4353-ba8c-825889cbccac;;",
+            description = "encoded string representing the query grid session configuration for transfer")
     private String configInfo;
 
-    @NotBlank
-    @Schema(example = "@TBD",
-            description = "A string encoding the column types expected by SQLE, used as input to the QueryGrid row converter initialized on worker nodes.")
+    @NotBlank(message = "QGTransferRequest->initiatorColumns should not be blank")
+    @Schema(name = "initiatorColumns",
+            example = "\"[{\"t\":12,\"l\":12},{\"t\":4,\"l\":2},{\"t\":12,\"l\":12}]\"",
+            description = "encoded string with json map of transfer column list")
     private String initiatorColumns;
+
+    @NotNull(message = "QGTransferRequest->queryGridConfiguration should not be null")
+    @Schema(name = "queryGridConfiguration",
+            example = "{\"loaderConnectorName\": \"\", \"defaultStringSize\": \"32000\",     \"enableLogging\": \"INFO\", \"shmPath\": \"/dev/shm/td_qg_ipc/5001/uds\"}",
+            description = "Configuration for initiating communication with QG Fabric")
+    private Map<String, String> queryGridConfiguration;
 
     public String getStreamId() {
         return streamId;
@@ -58,5 +68,13 @@ public class QGTransferRequestDTO {
 
     public void setInitiatorColumns(String initiatorColumns) {
         this.initiatorColumns = initiatorColumns;
+    }
+
+    public Map<String, String> getQueryGridConfiguration() {
+        return queryGridConfiguration;
+    }
+
+    public void setQueryGridConfiguration(Map<String, String> queryGridConfiguration) {
+        this.queryGridConfiguration = queryGridConfiguration;
     }
 }
