@@ -80,5 +80,15 @@ public class ColumnMetadataDTO {
         Scale = scale;
     }
 
+    public static ColumnMetadataDTO from(RecordFieldTranslationRuleDTO recordFieldTranslationRuleDTO){
+        return new ColumnMetadataDTO(){{
+            this.setLength(recordFieldTranslationRuleDTO.getLength());
+            this.setName(recordFieldTranslationRuleDTO.getTargetColumn());
+            this.setSqlType(recordFieldTranslationRuleDTO.getDataTypeCode());
+            this.setPrecision(recordFieldTranslationRuleDTO.getPrecision());
+            this.setScale(recordFieldTranslationRuleDTO.getScale());
+        }};
+
+    }
 }
 

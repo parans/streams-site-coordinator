@@ -3,6 +3,8 @@ package com.teradata.streams.sitecoordinator.dto.worker;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
+import java.util.Map;
 
 @Schema(
         name = "IngestTransferTask",
@@ -19,14 +21,41 @@ public class IngestTransferTaskDTO {
     private String queryId;
 
     @NotBlank
-    @Schema(example = "@TBD",
-            description = "A string encoding the QueryGrid configuration, used as input when initializing the QueryGrid context on worker nodes")
+    @Schema(name = "configInfo",
+            example = "04c319af-1105-45df-8721-c556b5c1ced7;1f05e669-e58f-487c-8e4f-5be97dfe3f20;8fe3cb34-b805-43ba-ab07-b9ec94da0c5e;d7ab6189-f1f1-4e24-a0e6-48b15cb87e7f;dd8158d3-84bf-4353-ba8c-825889cbccac;;",
+            description = "encoded string representing the query grid session configuration for transfer")
     private String configInfo;
 
     @NotBlank
-    @Schema(example = "@TBD",
-            description = "A string encoding the column types expected by SQLE, used as input to the QueryGrid row converter initialized on worker nodes.")
+    @Schema(name = "initiatorColumns",
+            example = "\"[{\"t\":12,\"l\":12},{\"t\":4,\"l\":2},{\"t\":12,\"l\":12}]\"",
+            description = "encoded string with json map of transfer column list")
     private String initiatorColumns;
+
+    @NotNull
+    @Schema(name = "queryGridConfiguration",
+            example = "{\"loaderConnectorName\": \"\", \"defaultStringSize\": \"32000\",     \"enableLogging\": \"INFO\", \"shmPath\": \"/dev/shm/td_qg_ipc/5001/uds\"}",
+            description = "Configuration for initiating communication with QG Fabric")
+    private Map<String, String> queryGridConfiguration;
+
+    @Override
+    public String toString() {
+        return "IngestTransferTaskDTO{" +
+                "taskId='" + taskId + '\'' +
+                ", queryId='" + queryId + '\'' +
+                ", configInfo='" + configInfo + '\'' +
+                ", initiatorColumns='" + initiatorColumns + '\'' +
+                ", queryGridConfiguration=" + queryGridConfiguration +
+                '}';
+    }
+
+    public Map<String, String> getQueryGridConfiguration() {
+        return queryGridConfiguration;
+    }
+
+    public void setQueryGridConfiguration(Map<String, String> queryGridConfiguration) {
+        this.queryGridConfiguration = queryGridConfiguration;
+    }
 
     public String getTaskId() {
         return taskId;

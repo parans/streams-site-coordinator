@@ -10,6 +10,7 @@ import java.util.Map;
         name = "IngestTransferTaskStatus",
         description = "Ingest worker's transfer task status")
 public class IngestTransferTaskStatusDTO {
+    public enum Status {SUCCESS,FAILURE}
     @NotBlank
     @Schema(example = "6356ef02-6273-11eb-ae93-0242ac130002",
             description = "Unique Task ID")
@@ -28,7 +29,7 @@ public class IngestTransferTaskStatusDTO {
     @NotBlank
     @Schema(example = "SUCCESS",
             description = "SUCCESS or FAILED")
-    private String transferStatus;
+    private Status transferStatus;
 
     @NotBlank
     @Schema(example = "no error",
@@ -84,11 +85,11 @@ public class IngestTransferTaskStatusDTO {
         this.queryId = queryId;
     }
 
-    public String getTransferStatus() {
+    public Status getTransferStatus() {
         return transferStatus;
     }
 
-    public void setTransferStatus(String transferStatus) {
+    public void setTransferStatus(Status transferStatus) {
         this.transferStatus = transferStatus;
     }
 

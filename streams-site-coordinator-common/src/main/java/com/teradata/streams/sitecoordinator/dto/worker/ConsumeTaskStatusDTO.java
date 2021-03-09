@@ -8,15 +8,21 @@ import javax.validation.constraints.NotBlank;
         name = "ConsumeTaskStatus",
         description = "Worker Consume Taks Status")
 public class ConsumeTaskStatusDTO {
+    public enum Status {FULL,ERROR,CURRENT}
     @NotBlank
     @Schema(example = "6356ef02-6273-11eb-ae93-0242ac130002",
             description = "Unique Task ID to correlate status with original Task")
     private String taskId;
 
     @NotBlank
+    @Schema(example = "6356ef02-6273-11eb-ae93-0242ac130002",
+            description = "A unique ID representing the stream that will be involved in the transfer")
+    private String streamId;
+
+    @NotBlank
     @Schema(example = "CURRENT",
             description = "One of: ERROR,  FULL, or CURRENT")
-    private String consumeStatus;
+    private Status consumeStatus;
 
     @Schema(example = "no error",
             description = "Error message if status is ERROR")
@@ -40,11 +46,19 @@ public class ConsumeTaskStatusDTO {
         this.taskId = taskId;
     }
 
-    public String getConsumeStatus() {
+    public String getStreamId() {
+        return streamId;
+    }
+
+    public void setStreamId(String streamId) {
+        this.streamId = streamId;
+    }
+
+    public Status getConsumeStatus() {
         return consumeStatus;
     }
 
-    public void setConsumeStatus(String consumeStatus) {
+    public void setConsumeStatus(Status consumeStatus) {
         this.consumeStatus = consumeStatus;
     }
 
@@ -70,5 +84,17 @@ public class ConsumeTaskStatusDTO {
 
     public void setConsumeSize(Long consumeSize) {
         this.consumeSize = consumeSize;
+    }
+
+    @Override
+    public String toString() {
+        return "ConsumeTaskStatusDTO{" +
+                "taskId='" + taskId + '\'' +
+                ", streamId='" + streamId + '\'' +
+                ", consumeStatus=" + consumeStatus +
+                ", consumeError='" + consumeError + '\'' +
+                ", consumeCount=" + consumeCount +
+                ", consumeSize=" + consumeSize +
+                '}';
     }
 }
