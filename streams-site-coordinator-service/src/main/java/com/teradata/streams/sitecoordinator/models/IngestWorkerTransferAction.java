@@ -1,5 +1,8 @@
 package com.teradata.streams.sitecoordinator.models;
 
+import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskDTO;
+
 /**
  * Actions instructing the ingestWorker to perform data transfer from
  * internal ByteBuffers to QueryGrid manager. The fields of TransferAction
@@ -9,5 +12,15 @@ package com.teradata.streams.sitecoordinator.models;
  *
  */
 public class IngestWorkerTransferAction extends IngestWorkerAction {
-
+    private IngestTransferTaskDTO ingestTransferTaskDTO;
+    public static IngestWorkerTransferAction from(QGTransferRequestDTO qgTransferRequestDTO){
+        IngestWorkerTransferAction ingestWorkerTransferAction = new IngestWorkerTransferAction();
+        ingestWorkerTransferAction.ingestTransferTaskDTO = new IngestTransferTaskDTO();
+        ingestWorkerTransferAction.ingestTransferTaskDTO.setTaskId(qgTransferRequestDTO.getQueryId());
+        ingestWorkerTransferAction.ingestTransferTaskDTO.setQueryId(qgTransferRequestDTO.getQueryId());
+        ingestWorkerTransferAction.ingestTransferTaskDTO.setInitiatorColumns(qgTransferRequestDTO.getInitiatorColumns());
+        ingestWorkerTransferAction.ingestTransferTaskDTO.setConfigInfo(qgTransferRequestDTO.getConfigInfo());
+        ingestWorkerTransferAction.ingestTransferTaskDTO.setQueryGridConfiguration(qgTransferRequestDTO.getQueryGridConfiguration());
+        return ingestWorkerTransferAction;
+    }
 }

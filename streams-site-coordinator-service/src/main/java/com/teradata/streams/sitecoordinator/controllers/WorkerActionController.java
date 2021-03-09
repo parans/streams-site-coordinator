@@ -2,14 +2,17 @@ package com.teradata.streams.sitecoordinator.controllers;
 
 import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
-import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
-import com.teradata.streams.sitecoordinator.dto.worker.TaskResponseDTO;
+import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidWorkerStateException;
 import com.teradata.streams.sitecoordinator.models.IngestWorkerAction;
-import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
-import com.teradata.streams.sitecoordinator.services.IngestWorkerCoordinatorService;
 
+import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
+import com.teradata.streams.sitecoordinator.services.WorkerManager;
+import com.teradata.streams.sitecoordinator.services.impl.QGDataExportManagerImpl;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -39,9 +42,12 @@ import javax.validation.Valid;
                 "<br/><strong>Consumer - Streaming Ingest Workers</strong>")
 public class WorkerActionController {
 
-	@Autowired
-	IngestWorkerCoordinatorService ingestWorkerCoordinatorService;
-	
+    @Autowired
+    WorkerManager workerManager;
+
+    @Autowired
+    QGDataExportManager qgDataExportManager;
+
     Logger logger = LoggerFactory.getLogger(WorkerActionController.class);
     
     @PostMapping(value = "/actions", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -56,9 +62,10 @@ public class WorkerActionController {
     private ResponseEntity<List<IngestWorkerAction>> getWork(
     		@PathVariable String streamId,
             @PathVariable String workerId,
-            @Valid @RequestBody TaskRequestDTO taskRequestDTO) {
-    	ingestWorkerCoordinatorService.reportStatus(taskRequestDTO);
-    	List<IngestWorkerAction> actionList = ingestWorkerCoordinatorService.fetchActions(streamId, workerId);
+            @Valid @RequestBody TaskRequestDTO taskRequestDTO)
+            throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException, IngestExecutionException {
+    	workerManager.reportStatus(taskRequestDTO);
+    	List<IngestWorkerAction> actionList = workerManager.fetchActions(streamId, workerId);
         return new ResponseEntity<>(actionList, HttpStatus.OK);
     }
 
@@ -74,7 +81,10 @@ public class WorkerActionController {
     private ResponseEntity<Void> reportConsumeStatus(
             @PathVariable String workerId,
             @PathVariable String taskId,
-            @Valid @RequestBody ConsumeTaskStatusDTO consumeTaskStatusDTO) {
+            @Valid @RequestBody ConsumeTaskStatusDTO consumeTaskStatusDTO)
+            throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException {
+        logger.debug("reportConsumeStatus() - status for taskId: {}",taskId);
+        workerManager.reportConsumeStatus(workerId,consumeTaskStatusDTO);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
@@ -90,7 +100,10 @@ public class WorkerActionController {
     private ResponseEntity<Void> reportIngestStatus(
             @PathVariable String workerId,
             @PathVariable String taskId,
-            @Valid @RequestBody IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO) {
+            @Valid @RequestBody IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO)
+            throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {
+        logger.debug("reportIngestStatus() - status for taskId: {}",taskId);
+        qgDataExportManager.accumulateTransferResult(workerId,ingestTransferTaskStatusDTO);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 }

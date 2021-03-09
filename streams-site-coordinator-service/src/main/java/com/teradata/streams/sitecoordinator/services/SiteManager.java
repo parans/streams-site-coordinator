@@ -1,5 +1,7 @@
 package com.teradata.streams.sitecoordinator.services;
 
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.StreamSchedule;
@@ -18,17 +20,17 @@ public interface SiteManager {
      * + TODO occasionally logs metrics about the Steam Data Transfers
      *
      * @param stream  New Stream
-     * @param streamAllocationPlan Stream Allocation Plan
-     * @param streamSchedule  Ingest Schedule for getting ingest frequency
+     * @throws InvalidConfigException if Stream is not Found
+     *
      */
-    void registerStream(Stream stream, StreamAllocationPlan streamAllocationPlan, StreamSchedule streamSchedule);
+    void registerStream(Stream stream) throws InvalidConfigException;
 
     /**
      *
      * @param streamId Unique Stream Id
      * @return Instance of Stream wit stream Id
-     * @throws Exception if Stream is not Found
+     * @throws InvalidConfigException if Stream is not Found
      */
-    Stream getStream(String streamId) throws  Exception;
+    Stream getStream(String streamId) throws  InvalidConfigException;
 
 }

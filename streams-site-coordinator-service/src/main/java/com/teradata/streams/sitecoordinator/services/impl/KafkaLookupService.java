@@ -11,21 +11,26 @@ import org.springframework.stereotype.Service;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ExecutionException;
 
 @Service
 public class KafkaLookupService {
     Logger logger = LoggerFactory.getLogger(KafkaLookupService.class);
 
 
-    public int getTopicPartitionCount(KafkaConnectionConfigDTO connectionProperties, String topicName) throws Exception {
+    public int getTopicPartitionCount(KafkaConnectionConfigDTO connectionProperties, String topicName) throws InvalidConfigException {
+       logger.info("getTopicPartitionCount() begin");
         AdminClient admin = null;
         Properties p = new Properties();
         p.putAll(connectionProperties.getExtraConnectionProperties());
-        p.put("bootstrap.servers",connectionProperties.getBootstrapServers());
+        p.put("bootstrap.servers", connectionProperties.getBootstrapServers());
         // @TODO add security config
+        admin = AdminClient.create(p);
+
         try {
-            admin = AdminClient.create(p);
-            logger.info("Connected to Kafka Cluster {}",admin.describeCluster().clusterId().get());
+            String clusterId = admin.describeCluster().clusterId().get();
+            logger.info("getTopicPartitionCount()  - Connected to Kafka Cluster clusterId: {}", clusterId);
+
             TopicDescription result = admin.describeTopics(Collections.singleton(topicName)).all().get().get(topicName);
 
             Map<String, TopicDescription> descriptions = admin.describeTopics(Collections.singleton(topicName)).all().get();
@@ -36,12 +41,15 @@ public class KafkaLookupService {
                         topicName));
             }
             TopicDescription description = descriptions.get(topicName);
-            logger.info("Found Topic description {}",description);
+            logger.info("getTopicPartitionCount() - Found Topic description {}", description);
 
             return description.partitions().size();
+        } catch (InterruptedException | ExecutionException e) {
+            logger.warn("getTopicPartitionCount()  - Unable to lookup Kafka topic, topicName: {} ",topicName ,e);
+            throw new InvalidConfigException("Unable to fetch Kafa Topic Details",e);
         } finally {
             if (admin != null) admin.close();
-            logger.info("Disconnected from Kafka");
+            logger.info("getTopicPartitionCount() - Disconnected from Kafka");
         }
     }
 }

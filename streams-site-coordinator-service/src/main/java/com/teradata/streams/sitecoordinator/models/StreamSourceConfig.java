@@ -8,7 +8,7 @@ public class StreamSourceConfig {
 	protected String sourceName;
 	protected StartStreamRequestDTO.SystemType sourceSystemType;
 	protected List<String> partitionIds;
-	
+
     public List<String> getPartitionIds() {
 		return partitionIds;
 	}

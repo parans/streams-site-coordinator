@@ -1,11 +1,9 @@
 
 package com.teradata.streams.sitecoordinator.services;
 
+import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
-import com.teradata.streams.sitecoordinator.dto.worker.TaskResponseDTO;
-import com.teradata.streams.sitecoordinator.exceptions.CapacityException;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidWorkerStateException;
+import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.IngestWorkerAction;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.Worker;
@@ -24,13 +22,26 @@ import java.util.List;
  */
 public interface WorkerManager {
     /**
+     * Used by worker to report any work tasks it may have worked upon
+     *
+     * @param taskRequestDTO task request - this contains (optional) status of previous tasks worked on by worker
+     * @throws InvalidStreamStateException when the stream is not active
+     * @throws InvalidWorkerStateException when the worker Id is invalid or worker is in an ERROR state
+     * @throws InvalidConfigException      when stream is not configured
+     * @throws IngestExecutionException    when ingest sequence fails
+     */
+    void reportStatus(TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException, IngestExecutionException;
+
+    /**
      * Used by worker to report the status of a work task it worked on
      *
-     * @param taskResponseDTO Response for a task worked on by worker
+     * @param consumeTaskStatusDTO Consume Task status
      * @throws InvalidStreamStateException when the stream is not active
-
+     * @throws InvalidWorkerStateException when the worker Id is invalid or worker is in an ERROR state
+     * @throws InvalidConfigException      when stream is not configured
      */
-    void reportStatus(TaskResponseDTO taskResponseDTO) throws InvalidStreamStateException,InvalidWorkerStateException;
+    void reportConsumeStatus(String workerId, ConsumeTaskStatusDTO consumeTaskStatusDTO)
+            throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException;
 
 
     /**
@@ -38,11 +49,11 @@ public interface WorkerManager {
      *
      * @param ingestWorkerAction task for ingest worker
      * @return true if the task was enqueued. Tasks won't be enqueued for workers that are in ERROR state
-     * @throws CapacityException  when worker queue is full
+     * @throws CapacityException           when worker queue is full
      * @throws InvalidStreamStateException when the stream is not active
      * @throws InvalidWorkerStateException when the worker Id is invalid or worker is in an ERROR state
      */
-    boolean submitAction(IngestWorkerAction ingestWorkerAction) throws CapacityException, InvalidStreamStateException,InvalidWorkerStateException;
+    boolean submitAction(IngestWorkerAction ingestWorkerAction) throws CapacityException, InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException;
 
     /**
      * Used to fulfill ingest worker get new work request by querying the worker queue.
@@ -50,10 +61,11 @@ public interface WorkerManager {
      * @param streamId Unique Stream Id
      * @param workerId Worker Id for whom to fetch the work tasks
      * @return List of Tasks for the worker
-     * @throws InvalidStreamStateException when the stream is in an invalid state
+     * @throws InvalidStreamStateException when the stream is not active
      * @throws InvalidWorkerStateException when the worker Id is invalid or worker is in an ERROR state
+     * @throws InvalidConfigException      when stream is not configured
      */
-    List<IngestWorkerAction> fetchActions(final String streamId, final String workerId) throws InvalidStreamStateException, InvalidWorkerStateException;
+    List<IngestWorkerAction> fetchActions(final String streamId, final String workerId) throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException;
 
     /**
      * Used by Site Coordinator
@@ -61,17 +73,18 @@ public interface WorkerManager {
      *
      * @param streamId Unique Stream Id
      * @return List of Online workers
-     * @throws InvalidStreamStateException when the stream is in an invalid state
+     * @throws InvalidStreamStateException when the stream is not active
+     * @throws InvalidConfigException      when stream is not configured
      */
-    List<Worker> getActiveWorkers(String streamId) throws InvalidStreamStateException;
+    List<Worker> getActiveWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException;
 
 
     /**
      * Registers Ingest workers for a stream.
      *
      * @param streamId             Unique Stream Id
-     * @param streamAllocationPlan Steam Allocation plan containing workerId List
-     * @throws InvalidStreamStateException If workers are already assigned to the Stream
+     * @throws InvalidStreamStateException when the stream is not active
+     * @throws InvalidConfigException      when stream is not configured
      */
-    void registerIngestWorkers(String streamId, StreamAllocationPlan streamAllocationPlan) throws InvalidStreamStateException;
+    void registerIngestWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException;
 }

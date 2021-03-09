@@ -1,6 +1,6 @@
 package com.teradata.streams.sitecoordinator.exceptions;
 
-public class InvalidWorkerStateException extends Exception {
+public class InvalidWorkerStateException extends Exception{
     public InvalidWorkerStateException(String message) {
         super(message);
     }

@@ -6,8 +6,8 @@ import org.slf4j.LoggerFactory;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 
-public class WorkerResource implements Worker {
-    private static final Logger logger = LoggerFactory.getLogger(WorkerResource.class);
+public class WorkerResource implements  Worker{
+    private static final  Logger logger = LoggerFactory.getLogger(WorkerResource.class);
     private String workerId;
     private WorkerStatus workerStatus;
     BlockingQueue<IngestWorkerAction> workerToDoActions;
@@ -30,11 +30,11 @@ public class WorkerResource implements Worker {
 
     @Override
     public boolean offerToDo(IngestWorkerAction ingestWorkerAction) {
-        if (getWorkerStatus().getState() == WorkerStatus.STATE.ERROR) {
-            logger.warn("Worker is in an error State. Can not accept new work workerId: {}", getId());
+        if(getWorkerStatus().getState() == WorkerStatus.STATE.ERROR){
+            logger.warn("Worker is in an error State. Can not accept new work workerId: {}",getId());
             return false;
         }
-        return workerToDoActions.offer(ingestWorkerAction);
+        return  workerToDoActions.offer(ingestWorkerAction);
     }
 
     @Override

@@ -10,22 +10,14 @@ import com.teradata.streams.sitecoordinator.models.Stream;
  */
 public interface StreamManager {
     /**
-     * Validate The external resources needed to enable the Stream. This includes , Kafka /Kinesis topics ,
-     * database tables , connection configuration , security configuration etc ...
-     * @param stream Stream
-     * @throws InvalidConfigException when config is invalid
-     */
-    void validateConfiguration(Stream stream) throws InvalidConfigException;
-
-    /**
      * Idempotent call to provision stream resources and schedule stream actions
-     * @param stream Stream
+     * @param startStreamRequestDTO Start Stream Config
      */
-    void startStream(Stream stream) ;
+    void startStream( StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException;
 
     /**
      * Idempotent call to stop stream operations and de-provision stream resources
-     * @param stream Stream
+     * @param streamId Unique stream Id
      */
-    void stopStream(Stream stream) ;
+    void stopStream(String streamId) throws InvalidConfigException;
 }

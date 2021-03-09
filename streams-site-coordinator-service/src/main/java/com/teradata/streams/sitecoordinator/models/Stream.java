@@ -15,4 +15,5 @@ public interface Stream {
     TeradataConnectionConfDTO getDatabaseConnectionConf();
     TargetTableConfDTO getTargetTableConf();
     StreamStatus getStreamStatus();
+    StreamAllocationPlan getStreamAllocationPlan();
 }

@@ -4,8 +4,9 @@ import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
-import com.teradata.streams.sitecoordinator.services.StreamService;
+import com.teradata.streams.sitecoordinator.services.StreamManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -20,9 +21,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 import javax.validation.Valid;
+import java.util.List;
 
 @RestController
 @RequestMapping(
@@ -37,7 +37,7 @@ public class StreamController {
     Logger logger = LoggerFactory.getLogger(StreamController.class);
 
     @Autowired
-    private StreamService streamService;
+    private StreamManager streamManager;
     
     @Autowired
     private ErrorAggregatorService errorAggregatorService;
@@ -55,10 +55,10 @@ public class StreamController {
     @PostMapping(value = "/start", consumes = MediaType.APPLICATION_JSON_VALUE)
     private ResponseEntity<StreamStatusDTO> startStream(
             @Valid @RequestBody StartStreamRequestDTO startStreamRequestDTO
-    ) {
+    ) throws InvalidConfigException {
         logger.info("Request received to start StreamDTO {}" , startStreamRequestDTO);
-        //Validate Request
-        // TODO - WIP STREAMING - 197
+
+        streamManager.startStream(startStreamRequestDTO);
         return new ResponseEntity<>(new StreamStatusDTO() {{
             setStreamId(startStreamRequestDTO.getStreamId());
             setTaskId(startStreamRequestDTO.getTaskId());
@@ -77,8 +77,9 @@ public class StreamController {
     @PostMapping(value = "/{streamId}/stop", consumes = MediaType.ALL_VALUE)
     private ResponseEntity<Void> stopStream(
             @PathVariable String streamId
-    ) {
+    ) throws InvalidConfigException {
         logger.info("Request received to stop streamId " + streamId);
+        streamManager.stopStream(streamId);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
     

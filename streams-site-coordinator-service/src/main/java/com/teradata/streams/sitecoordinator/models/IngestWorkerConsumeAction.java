@@ -1,25 +1,32 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import java.util.Map;
-
 public class IngestWorkerConsumeAction extends IngestWorkerAction {
-	
-	private StreamSourceConfig streamSourceConfig;
-	private ShreddingConfig shreddingConfig;
 
-	public StreamSourceConfig getStreamSourceConfig() {
-		return streamSourceConfig;
-	}
+    private StreamSourceConfig streamSourceConfig;
+    private ShreddingConfig shreddingConfig;
 
-	public void setStreamSourceConfig(StreamSourceConfig streamSourceConfig) {
-		this.streamSourceConfig = streamSourceConfig;
-	}
+    public StreamSourceConfig getStreamSourceConfig() {
+        return streamSourceConfig;
+    }
 
-	public ShreddingConfig getShreddingConfig() {
-		return shreddingConfig;
-	}
+    public void setStreamSourceConfig(StreamSourceConfig streamSourceConfig) {
+        this.streamSourceConfig = streamSourceConfig;
+    }
 
-	public void setShreddingConfig(ShreddingConfig shreddingConfig) {
-		this.shreddingConfig = shreddingConfig;
-	}
+    public ShreddingConfig getShreddingConfig() {
+        return shreddingConfig;
+    }
+
+    public void setShreddingConfig(ShreddingConfig shreddingConfig) {
+        this.shreddingConfig = shreddingConfig;
+    }
+
+    public static IngestWorkerConsumeAction from(Stream stream, String workerId) {
+        IngestWorkerConsumeAction ingestWorkerConsumeAction = new IngestWorkerConsumeAction();
+        ingestWorkerConsumeAction.setStreamId(stream.getId());
+        ingestWorkerConsumeAction.setWorkerId(workerId);
+        ingestWorkerConsumeAction.setStreamSourceConfig(stream.getSourceConfig());
+        ingestWorkerConsumeAction.setShreddingConfig(stream.getShreddingConfig());
+        return ingestWorkerConsumeAction;
+    }
 }

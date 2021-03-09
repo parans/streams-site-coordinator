@@ -1,6 +1,6 @@
 package com.teradata.streams.sitecoordinator.exceptions;
 
-public class IngestExecutionException extends Exception {
+public class IngestExecutionException extends  Exception{
     public IngestExecutionException(String message) {
         super(message);
     }

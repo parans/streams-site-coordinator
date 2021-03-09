@@ -12,6 +12,7 @@ public class StreamResource implements  Stream{
     private TargetTableConfDTO targetTableConf;
     private TeradataConnectionConfDTO databaseConnectionConf;
     private String controlPlaneTaskId;
+    private StreamAllocationPlan streamAllocationPlan;
 
     @Override
     public String getId() {
@@ -48,28 +49,37 @@ public class StreamResource implements  Stream{
         return streamStatus;
     }
 
-    public static Stream from(StartStreamRequestDTO startStreamRequestDTO) {
-        StreamResource streamModel = new StreamResource();
-        streamModel.streamId = startStreamRequestDTO.getStreamId();
+    @Override
+    public StreamAllocationPlan getStreamAllocationPlan() {
+        return streamAllocationPlan;
+    }
+
+    public static StreamResource from(StartStreamRequestDTO startStreamRequestDTO) {
+        StreamResource streamResource = new StreamResource();
+        streamResource.streamId = startStreamRequestDTO.getStreamId();
         // Control Plane task Id for Indempotency
-        streamModel.controlPlaneTaskId = startStreamRequestDTO.getTaskId();
+        streamResource.controlPlaneTaskId = startStreamRequestDTO.getTaskId();
 
         if(startStreamRequestDTO.getSourceSystemType() == StartStreamRequestDTO.SystemType.KAFKA )
-            streamModel.sourceConfig  = KafkaStreamSourceConfig.from(startStreamRequestDTO);
+            streamResource.sourceConfig  = KafkaStreamSourceConfig.from(startStreamRequestDTO);
         else
-            streamModel.sourceConfig  = KinesisStreamSourceConfig.from(startStreamRequestDTO);
+            streamResource.sourceConfig  = KinesisStreamSourceConfig.from(startStreamRequestDTO);
 
 
-        streamModel.shreddingConfig = ShreddingConfig.from(startStreamRequestDTO);
+        streamResource.shreddingConfig = ShreddingConfig.from(startStreamRequestDTO);
 
-        streamModel.databaseConnectionConf = startStreamRequestDTO.getTeradataConnectionConf();
-        streamModel.targetTableConf = startStreamRequestDTO.getTargetTableConf();
+        streamResource.databaseConnectionConf = startStreamRequestDTO.getTeradataConnectionConf();
+        streamResource.targetTableConf = startStreamRequestDTO.getTargetTableConf();
 
-        streamModel.streamStatus = new StreamStatus();
+        streamResource.streamStatus = new StreamStatus();
         // Set the state to NEW
-        streamModel.streamStatus.setCurrentState(StreamStatus.STATE.NEW);
+        streamResource.streamStatus.setCurrentState(StreamStatus.STATE.NEW);
 
-        return  streamModel;
+        return  streamResource;
 
+    }
+
+    public void setStreamAllocationPlan(StreamAllocationPlan sap) {
+        this.streamAllocationPlan = sap;
     }
 }

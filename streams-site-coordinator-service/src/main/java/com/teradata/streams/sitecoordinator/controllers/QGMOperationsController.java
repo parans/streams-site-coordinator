@@ -2,7 +2,10 @@ package com.teradata.streams.sitecoordinator.controllers;
 
 import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.*;
-import com.teradata.streams.sitecoordinator.services.StreamService;
+import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
+import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -19,7 +22,6 @@ import org.springframework.web.bind.annotation.*;
 
 import javax.validation.Valid;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 @RestController
@@ -36,7 +38,7 @@ public class QGMOperationsController {
     Logger logger = LoggerFactory.getLogger(StreamController.class);
 
     @Autowired
-    private StreamService streamService;
+    QGDataExportManager qgDataExportManager;
 
     @Operation(summary = "Commence Data Transfer")
     @ApiResponses(value = {
@@ -50,8 +52,9 @@ public class QGMOperationsController {
     private ResponseEntity<QGTransferResponseDTO> commenceDataTransfer(
             @PathVariable String streamId,
             @Valid @RequestBody QGTransferRequestDTO qgTransferRequestDTO
-    ) {
-        logger.info("Request received to transfer records to SQLE " + qgTransferRequestDTO);
+    ) throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {
+        logger.debug("commenceDataTransfer() - streamId: {}",streamId);
+        qgDataExportManager.executeTransferAndGetStatus(qgTransferRequestDTO);
         return new ResponseEntity<>(new QGTransferResponseDTO(), HttpStatus.NO_CONTENT);
     }
 
@@ -65,12 +68,10 @@ public class QGMOperationsController {
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
     private ResponseEntity<List<ColumnMetadataDTO>> getColumnMetadata(
-            @PathVariable String streamId) {
-        return new ResponseEntity<>(new ArrayList<ColumnMetadataDTO>() {{
-            add(new ColumnMetadataDTO());
-            add(new ColumnMetadataDTO());
-            add(new ColumnMetadataDTO());
-        }}, HttpStatus.OK);
+            @PathVariable String streamId) throws InvalidStreamStateException, InvalidConfigException {
+        logger.debug("getColumnMetadata() - streamId: {}",streamId);
+        List<ColumnMetadataDTO> columnMetadata = qgDataExportManager.getColumnMetadata(streamId);
+        return new ResponseEntity<>(columnMetadata, HttpStatus.OK);
     }
 
 }

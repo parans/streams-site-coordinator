@@ -11,13 +11,13 @@ public class StreamStatus {
      */
     public enum STATE {
         NEW,// Stream object has not yet been validated
-        CREATED, // Resources provisioned, tasks not scheduled
         CONFIGURED, // Validated not started
-        DELETED,// Resources de provisioned
+        CREATED, // Resources provisioned, tasks not scheduled
         ACTIVE,// Resources provisioned , tasks scheduled
         DATA_TRANSFER_ACTIVE,// Resources provisioned , tasks scheduled
-        STOPPED // Resources provisioned, tasks not scheduled
-    }
+        STOPPED, // Resources provisioned, tasks not scheduled
+        DELETED// Resources de provisioned
+        }
 
     public StreamStatus() {
         this.currentState = new AtomicReference<>(STATE.NEW);

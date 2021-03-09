@@ -1,6 +1,6 @@
 package com.teradata.streams.sitecoordinator.exceptions;
 
-public class InvalidStreamStateException extends Exception {
+public class InvalidStreamStateException extends Exception{
     public InvalidStreamStateException(String message) {
         super(message);
     }
