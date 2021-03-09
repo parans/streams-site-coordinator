@@ -1,7 +1,5 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import java.time.Duration;
-
 /**
  * Provides Ingest worker State
  * @author  av25051
@@ -24,14 +22,6 @@ public class WorkerStatus {
     public WorkerStatus() {
         this.state = STATE.NEW;
         this.updatedTime = System.currentTimeMillis();
-    }
-
-    public boolean markOfflineIfNotUpdatedSince(long sinceTime){
-        if (this.updatedTime < sinceTime){
-            setState(STATE.OFFLINE);
-            return  true;
-        }
-        return  false;
     }
 
     public STATE getState() {

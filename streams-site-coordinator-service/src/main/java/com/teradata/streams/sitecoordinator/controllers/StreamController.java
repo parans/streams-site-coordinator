@@ -58,8 +58,7 @@ public class StreamController {
     ) {
         logger.info("Request received to start StreamDTO {}" , startStreamRequestDTO);
         //Validate Request
-        streamService.validateConfiguration(startStreamRequestDTO);
-        streamService.startStream(startStreamRequestDTO);
+        // TODO - WIP STREAMING - 197
         return new ResponseEntity<>(new StreamStatusDTO() {{
             setStreamId(startStreamRequestDTO.getStreamId());
             setTaskId(startStreamRequestDTO.getTaskId());

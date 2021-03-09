@@ -9,11 +9,10 @@ import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO
  */
 public interface Stream {
     String getId();
-    String getManagementPlaneTaskId();
+    String getControlPlaneTaskId();
     StreamSourceConfig getSourceConfig();
     ShreddingConfig getShreddingConfig();
     TeradataConnectionConfDTO getDatabaseConnectionConf();
     TargetTableConfDTO getTargetTableConf();
     StreamStatus getStreamStatus();
-    StreamAllocationPlan getStreamAllocationPlan();
 }

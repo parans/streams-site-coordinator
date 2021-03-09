@@ -1,0 +1,24 @@
+package com.teradata.streams.sitecoordinator.services;
+
+import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
+import com.teradata.streams.sitecoordinator.models.Stream;
+
+/**
+ * Database Ingest Service is responsible for creating and executing the
+ * - executing the Select Insert sequence and then
+ * - updating the Control Plane with commit Sequence Ids for various partitions/shards in source stream
+ *
+ * with the
+ * @author av250051
+ */
+public interface DataImportQueryManager {
+    /**
+     * This Method is invoked on a Scheduled Basis
+     * Implements Select Insert *
+     * @param stream Stream
+     * @throws  IngestExecutionException On failure to complete the SQL query and/or control plane update
+     *
+     */
+    void executeIngestQuery(Stream stream) throws IngestExecutionException;
+
+}
