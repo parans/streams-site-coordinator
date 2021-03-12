@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.models;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -21,62 +22,60 @@ public class StreamStatus {
 
     public StreamStatus() {
         this.currentState = new AtomicReference<>(STATE.NEW);
-        this.newRecordsAvailable = new AtomicLong(0);
+        this.readyForIngestRecordCount = new AtomicInteger(0);
+        this.ingestRetryFailureCount = new AtomicInteger(0);
     }
-
     private AtomicReference<STATE> currentState;
-    private STATE desiredState;
+    // Timestamps
     private long lastUpdated;
-    private AtomicLong newRecordsAvailable;
+    private long lastIngestUpdateTime;
+    private long lastConsumeUpdateTime;
+    // Ingest status
+    private AtomicInteger ingestRetryFailureCount;
+    private AtomicInteger readyForIngestRecordCount;
     private String reason;
-    public STATE getCurrentState() {
-        return currentState.get();
-    }
-
-    public void setCurrentState(STATE currentState) {
-        this.currentState.set(currentState);
-    }
-
-    public boolean setNewStateWhenCurrentStateExpected(STATE expectedState,STATE newState) {
-        return  currentState.compareAndSet(expectedState,newState);
-    }
-
-    public STATE getDesiredState() {
-        return desiredState;
-    }
-
-    public void setDesiredState(STATE desiredState) {
-        this.desiredState = desiredState;
-    }
 
     public long getLastUpdated() {
         return lastUpdated;
-    }
-
-    public Long getAvailableRecordCount(){
-        return newRecordsAvailable.get();
-    }
-
-    public void increaseAvailableRecordCount(long count){
-        newRecordsAvailable.addAndGet(count);
-    }
-
-    public void decreaseAvailableRecordCount(long count){
-        newRecordsAvailable.addAndGet(-count);
     }
 
     public void setLastUpdated(long lastUpdated) {
         this.lastUpdated = lastUpdated;
     }
 
+    public long getLastIngestUpdateTime() {
+        return lastIngestUpdateTime;
+    }
+
+    public void setLastIngestUpdateTime(long lastIngestUpdateTime) {
+        this.lastIngestUpdateTime = lastIngestUpdateTime;
+    }
+
+    public long getLastConsumeUpdateTime() {
+        return lastConsumeUpdateTime;
+    }
+
+    public void setLastConsumeUpdateTime(long lastConsumeUpdateTime) {
+        this.lastConsumeUpdateTime = lastConsumeUpdateTime;
+    }
+
     public String getReason() {
         return reason;
     }
 
-    public void setStopped(String reason) {
-        this.setCurrentState(STATE.STOPPED);
-        this.setLastUpdated(System.currentTimeMillis());
+    public void setReason(String reason) {
         this.reason = reason;
+    }
 
+    public AtomicReference<STATE> getCurrentState() {
+        return currentState;
+    }
+
+    public AtomicInteger getIngestRetryFailureCount() {
+        return ingestRetryFailureCount;
+    }
+
+    public AtomicInteger getReadyForIngestRecordCount() {
+        return readyForIngestRecordCount;
     }
 }

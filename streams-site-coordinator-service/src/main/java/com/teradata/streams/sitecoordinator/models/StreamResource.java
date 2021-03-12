@@ -65,15 +65,12 @@ public class StreamResource implements  Stream{
         else
             streamResource.sourceConfig  = KinesisStreamSourceConfig.from(startStreamRequestDTO);
 
-
         streamResource.shreddingConfig = ShreddingConfig.from(startStreamRequestDTO);
 
         streamResource.databaseConnectionConf = startStreamRequestDTO.getTeradataConnectionConf();
         streamResource.targetTableConf = startStreamRequestDTO.getTargetTableConf();
 
         streamResource.streamStatus = new StreamStatus();
-        // Set the state to NEW
-        streamResource.streamStatus.setCurrentState(StreamStatus.STATE.NEW);
 
         return  streamResource;
 

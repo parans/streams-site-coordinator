@@ -6,7 +6,7 @@ import com.teradata.streams.sitecoordinator.models.StreamSchedule;
 /**
  * Responsible for scheduling ingest tasks
  */
-public interface DataImportScheduler {
+public interface DataIngestScheduler {
     /**
      *
      * @param stream

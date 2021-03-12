@@ -1,7 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.github.benmanes.caffeine.cache.RemovalCause;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -10,6 +10,7 @@ import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import org.apache.commons.lang3.NotImplementedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.PostConstruct;
@@ -24,14 +25,18 @@ import java.util.concurrent.TimeUnit;
 public class DatabaseConnectionPoolImpl implements DBConnectionPool {
     private  static  final Logger logger = LoggerFactory.getLogger(DatabaseConnectionPoolImpl.class);
 
-    private  LoadingCache<String, Connection> connectionByStreamIdMap;
+    private Cache<String, Connection> connectionByStreamIdMap;
+
+    @Value("${site-coordinator.stream.db.connectionTimeToLiveMinutes:5}")
+    private int connectionTimeToLiveMinutes;
+    @Value("${site-coordinator.stream.db.maxConnectionsToPoolCount:20}")
+    private int maxConnectionsToPoolCount;
 
     @PostConstruct
     private void init() {
         connectionByStreamIdMap = Caffeine.newBuilder()
-                .maximumSize(20) // Maximum 20 active connections
-                .expireAfterWrite(5, TimeUnit.MINUTES)
-                .refreshAfterWrite(1, TimeUnit.MINUTES)
+                .maximumSize(maxConnectionsToPoolCount) // Maximum 20 active connections
+                .expireAfterAccess(connectionTimeToLiveMinutes, TimeUnit.MINUTES)
                 .removalListener((String steramId, Connection connection, RemovalCause cause) -> {
                             if (connection != null) {
                                 try {
@@ -43,7 +48,7 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
                             }
                         }
                 )
-                .build(k -> (Connection) null);
+                .build();
 
     }
 
@@ -51,7 +56,7 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
     public Connection getJDBCConnection(Stream stream) throws Exception {
         String streamId = stream.getId();
         logger.debug("getJDBCConnection() begin - streamId: {}", streamId);
-        Connection connection = this.connectionByStreamIdMap.get(streamId);
+        Connection connection = this.connectionByStreamIdMap.getIfPresent(streamId);
         if (connection != null) {
             try {
                 connection.isValid(5);// Validate connection with 5 sec timeout

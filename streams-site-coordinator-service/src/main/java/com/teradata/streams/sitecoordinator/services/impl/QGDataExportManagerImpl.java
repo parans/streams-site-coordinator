@@ -1,7 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.github.benmanes.caffeine.cache.LoadingCache;
 import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferResponseDTO;
@@ -42,7 +42,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     private final Duration LOOP_DURATION = Duration.ofSeconds(5);
     private final Duration WRITE_TIMEOUT_DURATION = Duration.ofSeconds(25);
 
-    LoadingCache<String, QGTransferSession> qgTransferSessionByQueryIdCache;
+    Cache<String, QGTransferSession> qgTransferSessionByQueryIdCache;
 
     @Autowired
     private WorkerManager workerManager;
@@ -69,24 +69,24 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     private void init() {
         qgTransferSessionByQueryIdCache = Caffeine.newBuilder()
                 .maximumSize(10_000)
-                .expireAfterWrite(5, TimeUnit.MINUTES)
-                .refreshAfterWrite(1, TimeUnit.MINUTES)
-                .build(k -> new QGTransferSession(null, null));
+                .expireAfterAccess(5, TimeUnit.MINUTES)
+                .build();
     }
 
-    private void checkIfStreamStateValid(String streamId) throws InvalidConfigException,InvalidStreamStateException{
-        if(siteManager.getStream(streamId) == null){
-            logger.info("Invalid Stream Id, streamId: {}",streamId);
+    private void checkIfStreamStateValid(String streamId) throws InvalidConfigException, InvalidStreamStateException {
+        if (siteManager.getStream(streamId) == null) {
+            logger.info("Invalid Stream Id, streamId: {}", streamId);
             throw new InvalidConfigException("Invalid stream Id");
         }
-        if(siteManager.getStream(streamId).getStreamStatus().getCurrentState() == StreamStatus.STATE.STOPPED){
+        if (siteManager.getStream(streamId).getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED) {
             logger.info("Invalid Stream state, streamId: {},state: {}, reason: {}",
                     streamId,
-                    siteManager.getStream(streamId).getStreamStatus().getCurrentState(),
+                    siteManager.getStream(streamId).getStreamStatus().getCurrentState().get(),
                     siteManager.getStream(streamId).getStreamStatus().getReason());
             throw new InvalidStreamStateException("Invalid stream Id");
         }
     }
+
     @Override
     public void accumulateTransferResult(String workerId, IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO)
             throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {
@@ -95,7 +95,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         // Validate streamId
         checkIfStreamStateValid(streamId);
 
-        QGTransferSession transferSession = qgTransferSessionByQueryIdCache.get(queryId);
+        QGTransferSession transferSession = qgTransferSessionByQueryIdCache.getIfPresent(queryId);
         if (transferSession == null) {
             logger.warn("QG Transfer session not found  for queryId: {}, workerId: {}", queryId, workerId);
             throw new IngestExecutionException("QG Transfer session not found  for queryId: " + queryId);
@@ -114,16 +114,16 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         String streamId = transferRequestDTO.getStreamId();
         // Validate streamId
         checkIfStreamStateValid(streamId);
-        logger.info("Begin executeTransferAndGetStatus() - queryId: {},streamId: {}", queryId,streamId);
-        QGTransferSession transferSession = qgTransferSessionByQueryIdCache.get(queryId);
+        logger.info("Begin executeTransferAndGetStatus() - queryId: {},streamId: {}", queryId, streamId);
+        QGTransferSession transferSession = qgTransferSessionByQueryIdCache.getIfPresent(queryId);
         if (transferSession == null) {
             try {
                 return this.registerNewTransferRequest(transferRequestDTO);
             } catch (InvalidStreamStateException e) {
-                logger.warn("Failed executeTransferAndGetStatus() - queryId: {}",queryId,e);
+                logger.warn("Failed executeTransferAndGetStatus() - queryId: {}", queryId, e);
                 return new QGTransferResponseDTO() {{
                     this.setStatus(STATUS.FAILED);
-                    this.setError("FAILURE - "+e.getLocalizedMessage());
+                    this.setError("FAILURE - " + e.getLocalizedMessage());
                 }};
             }
         } else {
@@ -148,7 +148,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
             }
             return false;
         });
-        if(!workSubmittedToAllWorkers){
+        if (!workSubmittedToAllWorkers) {
             logger.warn("Ingest work could not be submitted to all active workers. Aborting ");
             return new QGTransferResponseDTO() {{
                 this.setStatus(STATUS.FAILED);
@@ -173,7 +173,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         String streamId = transferRequestDTO.getStreamId();
         logger.info("Begin fetchTransferResults() - queryId {}", queryId);
         // Get inMemory state
-        QGTransferSession transferSession = qgTransferSessionByQueryIdCache.get(queryId);
+        QGTransferSession transferSession = qgTransferSessionByQueryIdCache.getIfPresent(queryId);
         // Get Worker Response Map
         final Map<String, IngestTransferTaskStatusDTO> workerResponses =
                 transferSession.ingestTransferTaskStatusDTOByWorkerIdMap;
@@ -239,7 +239,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         if (stream == null) {
             logger.warn("FATAL getColumnMetadata() Stream not found streamId {}", streamId);
             return null;
-        } else if (stream.getStreamStatus().getCurrentState() == StreamStatus.STATE.ACTIVE) {
+        } else if (stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.ACTIVE) {
             List<ColumnMetadataDTO> metadata = stream
                     .getShreddingConfig()
                     .getTransformationRules()
@@ -247,11 +247,11 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                     .map(ColumnMetadataDTO::from)
                     .collect(Collectors.toList());
             logger.debug("OK   getColumnMetadata() streamState {},streamId {},metadata {}",
-                    stream.getStreamStatus().getCurrentState(), streamId, metadata);
+                    stream.getStreamStatus().getCurrentState().get(), streamId, metadata);
             return metadata;
         } else {
             logger.debug("FAIL getColumnMetadata() streamState {},streamId {}",
-                    stream.getStreamStatus().getCurrentState(), streamId);
+                    stream.getStreamStatus().getCurrentState().get(), streamId);
             return null;
         }
     }

@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.services;
 
 import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 
 /**
@@ -11,7 +12,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
  * with the
  * @author av250051
  */
-public interface DataImportQueryManager {
+public interface DataIngestQueryManager {
     /**
      * This Method is invoked on a Scheduled Basis
      * Implements Select Insert *
@@ -19,6 +20,6 @@ public interface DataImportQueryManager {
      * @throws  IngestExecutionException On failure to complete the SQL query and/or control plane update
      *
      */
-    void executeIngestQuery(Stream stream) throws IngestExecutionException;
+    void executeIngestQuery(Stream stream) throws IngestExecutionException, InvalidConfigException;
 
 }

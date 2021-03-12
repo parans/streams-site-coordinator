@@ -2,7 +2,6 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
-import com.teradata.streams.sitecoordinator.dto.worker.TaskResponseDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
@@ -49,7 +48,7 @@ public class WorkerManagerImpl implements WorkerManager {
     }
 
     @Override
-    public void reportStatus(TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException, IngestExecutionException {
+    public void reportStatus(TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidConfigException, IngestExecutionException {
         String workerId = taskRequestDTO.getIngestWorkerId();
         logger.info("reportStatus() Begin, workerId: {}",workerId);
 
@@ -68,10 +67,10 @@ public class WorkerManagerImpl implements WorkerManager {
             logger.info("Invalid Stream Id, streamId: {}",streamId);
             throw new InvalidConfigException("Invalid stream Id");
         }
-        if(siteManager.getStream(streamId).getStreamStatus().getCurrentState() == StreamStatus.STATE.STOPPED){
+        if(siteManager.getStream(streamId).getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED){
             logger.info("Invalid Stream state, streamId: {},state: {}, reason: {}",
                     streamId,
-                    siteManager.getStream(streamId).getStreamStatus().getCurrentState(),
+                    siteManager.getStream(streamId).getStreamStatus().getCurrentState().get(),
                     siteManager.getStream(streamId).getStreamStatus().getReason());
             throw new InvalidStreamStateException("Invalid stream Id");
         }
@@ -87,7 +86,7 @@ public class WorkerManagerImpl implements WorkerManager {
         Stream stream = siteManager.getStream(streamId);
         logger.debug("reportConsumeStatus() new consumeStatus ,workerId: {},consumeTaskStatusDTO: {}",workerId,consumeTaskStatusDTO);
         // Increment availability count
-        stream.getStreamStatus().increaseAvailableRecordCount(consumeTaskStatusDTO.getConsumeCount());
+
 
     }
 
@@ -217,24 +216,21 @@ public class WorkerManagerImpl implements WorkerManager {
     // Loop through all the workers and if a worker has a last update older than 1 minute then mark it offline
         long inActiveIfUpdatedBefore = System.currentTimeMillis() - WORKER_HEALTH_CHECK_INTERVAL.toMillis();
         workersByWorkerIdMapByStreamIdMap
-                .entrySet()
-                .forEach(streamEntry -> {
-                    String streamId = streamEntry.getKey();
+                .forEach((streamId, value) -> {
                     logger.info("Checking worker health for streamId: {}", streamId);
-                    streamEntry.getValue().entrySet()
-                            .forEach(workerEntry ->{
-                                String workerId = workerEntry.getKey();
-                                logger.info("Checking worker health for streamId: {}, workerId: {}", streamId,workerId);
-                                if (workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inActiveIfUpdatedBefore)){
-                                    logger.warn("Worker marked inactive  streamId: {}, workerId: {}", streamId,workerId);
-                                    // Enqueue a consume action for when the worker retries to connect again
-                                    try {
-                                        submitNewConsumeAction(streamId,workerId);
-                                    } catch (InvalidConfigException|InvalidStreamStateException e) {
-                                        logger.warn("Failed to set REVIVE task for INACTIVE worker for streamId: {}, workerId: {}", streamId,workerId,e);
-                                    }
-                                }
-                            });
+                    for (Map.Entry<String, Worker> workerEntry : value.entrySet()) {
+                        String workerId = workerEntry.getKey();
+                        logger.info("Checking worker health for streamId: {}, workerId: {}", streamId, workerId);
+                        if (workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inActiveIfUpdatedBefore)) {
+                            logger.warn("Worker marked inactive  streamId: {}, workerId: {}", streamId, workerId);
+                            // Enqueue a consume action for when the worker retries to connect again
+                            try {
+                                submitNewConsumeAction(streamId, workerId);
+                            } catch (InvalidConfigException | InvalidStreamStateException e) {
+                                logger.warn("Failed to set REVIVE task for INACTIVE worker for streamId: {}, workerId: {}", streamId, workerId, e);
+                            }
+                        }
+                    }
                 });
     }
 
