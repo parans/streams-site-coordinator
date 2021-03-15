@@ -20,8 +20,7 @@
 
     <scm>
         <url>https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git</url>
-        <connection>scm:git:https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@github.td.teradata.com/
-            vantage-streams/streams-site-coordinator.git</connection>
+        <connection>scm:git:https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@github.td.teradata.com/vantage-streams/streams-site-coordinator.git</connection>
         <tag>${project.version}</tag>
     </scm>
 
