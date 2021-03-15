@@ -1,0 +1,48 @@
+#!/usr/bin/env groovy
+pipeline {
+    agent {
+        docker {
+            image 'sdartifact.td.teradata.com:7001/streams-service/streams-build-image'
+            args '-v /var/run/docker.sock:/var/run/docker.sock'
+        }
+    }
+    environment {
+        ARTIFACTORY_API_KEY = credentials("artifactory-api-key")
+        STREAMS_SERVICE_CRED = credentials("streams-service-user")
+    }
+    stages {
+        stage('Release') {
+            steps {
+                sh '''
+                    git config --global user.email "va230079@teradata.com"
+                    # We are not using Jenkins Git plugin because, it causes issue while pushing version update
+                    # changes back to git on release update. 
+                    git clone "https://${STREAMS_SERVICE_CRED_USR}:${STREAMS_SERVICE_CRED_PSW}@github.td.teradata.com/vantage-streams/streams-site-coordinator.git"
+                    
+                    cd streams-site-coordinator
+                    
+                    # These exports are used by release plugins
+                    export GIT_USERNAME="${STREAMS_SERVICE_CRED_USR}"
+                    export GIT_PASSWORD="${STREAMS_SERVICE_CRED_PSW}"
+                    export JAVA_HOME=$(readlink -f /usr/bin/java | sed "s:/bin/java::")
+
+                    mvn -B \
+                        -Dartifactory.username=${STREAMS_SERVICE_CRED_USR} \
+                        -Dartifactory.password=${ARTIFACTORY_API_KEY} \
+                        clean install conventional-commits:version \
+                        release:clean release:prepare release:perform
+                '''
+            }
+        }
+    }
+    post {
+        always {
+            sh 'rm -rf *'
+        }
+        failure {
+            slackSend channel: '#vantage-streams-jenkins',
+                    color: "bad",
+                    message: "@here Job ${currentBuild.fullDisplayName} failed. Build URL ${env.BUILD_URL}"
+        }
+    }
+}
