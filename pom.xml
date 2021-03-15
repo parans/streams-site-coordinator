@@ -18,6 +18,13 @@
         <module>streams-site-coordinator-service</module>
     </modules>
 
+    <scm>
+        <url>https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git</url>
+        <connection>scm:git:https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@github.td.teradata.com/
+            vantage-streams/streams-site-coordinator.git</connection>
+        <tag>${project.version}</tag>
+    </scm>
+
     <properties>
         <java.version>11</java.version>
         <maven.compiler.release>${java.version}</maven.compiler.release>
@@ -77,6 +84,11 @@
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>2.22.2</version>
+            </plugin>
+            <plugin>
+                <groupId>com.smartling.cc4j</groupId>
+                <artifactId>conventional-commits-maven-plugin</artifactId>
+                <version>0.1.2</version>
             </plugin>
         </plugins>
     </build>
