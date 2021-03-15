@@ -25,6 +25,14 @@
         <tag>${project.version}</tag>
     </scm>
 
+    <distributionManagement>
+        <repository>
+            <id>td-stream-snapshots-sd</id>
+            <name>Teradata Stream Snapshots</name>
+            <url>https://sdartifact.td.teradata.com/artifactory/dependencies-snapshot-sd</url>
+        </repository>
+    </distributionManagement>
+
     <properties>
         <java.version>11</java.version>
         <maven.compiler.release>${java.version}</maven.compiler.release>
