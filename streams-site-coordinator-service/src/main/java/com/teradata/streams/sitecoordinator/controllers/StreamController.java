@@ -1,11 +1,13 @@
 package com.teradata.streams.sitecoordinator.controllers;
 
+import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
+import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -39,6 +41,9 @@ public class StreamController {
     @Autowired
     private StreamManager streamManager;
     
+    @Autowired
+    private MetricService metricService;
+
     @Autowired
     private ErrorAggregatorService errorAggregatorService;
 
@@ -82,7 +87,7 @@ public class StreamController {
         streamManager.stopStream(streamId);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
-    
+
     @PostMapping(value = "/{streamId}/errors", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "report streaming errors")
     @ApiResponses(value = {
@@ -95,8 +100,23 @@ public class StreamController {
     private ResponseEntity<Void> reportStreamErrors(
             @PathVariable String streamId,
             @Valid @RequestBody List<ErrorDefinitionDTO> errorDefinitionList) {
-    	errorAggregatorService.reportError(streamId, errorDefinitionList);
+        errorAggregatorService.reportError(streamId, errorDefinitionList);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
+    @PostMapping(value = "/{streamId}/metrics", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "report streaming errors")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200"),
+            @ApiResponse(responseCode = "404",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(responseCode = "401", description = "Unauthorized",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    })
+    private ResponseEntity<Void> postStreamMetrics(
+            @Valid @RequestBody MetricEventDto metricEventDto) {
+
+        metricService.postMetric(metricEventDto);
+        return new ResponseEntity<>(HttpStatus.OK);
+    }
 }

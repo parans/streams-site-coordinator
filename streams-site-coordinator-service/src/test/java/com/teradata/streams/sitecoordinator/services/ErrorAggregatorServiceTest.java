@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
 
-import org.junit.Ignore;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import com.teradata.streams.sitecoordinator.dto.worker.ErrorAggregate;
@@ -17,17 +17,17 @@ import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
 import com.teradata.streams.sitecoordinator.services.impl.ErrorAggregatorServiceImpl;
 
 class ErrorAggregatorServiceTest {
-	
+
 	ErrorAggregatorService eagService;
 	List<ErrorAggregate> internal;
 	Random r;
-	
+
 	private class CustomErrorAggregatorService extends ErrorAggregatorServiceImpl {
-		
+
 		CustomErrorAggregatorService(long window) {
 			super(window);
 		}
-		
+
 		@Override
 		protected void reportErrorAggreagtes(ErrorAggregate errorAggregate) {
 			internal.add(errorAggregate);
@@ -38,9 +38,9 @@ class ErrorAggregatorServiceTest {
 		eagService = new CustomErrorAggregatorService(30*1000);
 		internal = new LinkedList<ErrorAggregate>();
 		r = new Random();
-	} 
-	
-	@Ignore
+	}
+
+	@Disabled
 	@Test
 	void test() {
 		final int consumed = 100;
@@ -67,7 +67,7 @@ class ErrorAggregatorServiceTest {
 				e.printStackTrace();
 			}
 		});
-		
+
 		assertEquals(3, internal.size());
 		internal.forEach( item -> {
 			assertTrue(item.getTotalErrors()<=10);

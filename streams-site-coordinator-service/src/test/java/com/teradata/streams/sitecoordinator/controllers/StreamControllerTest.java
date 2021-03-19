@@ -1,0 +1,148 @@
+package com.teradata.streams.sitecoordinator.controllers;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
+import com.teradata.streams.api.common.internal.metrics.MetricEventType;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
+import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
+import com.teradata.streams.sitecoordinator.services.MetricService;
+import com.teradata.streams.sitecoordinator.services.StreamManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@AutoConfigureMockMvc
+@WebMvcTest(controllers = StreamController.class)
+public class StreamControllerTest {
+    private static final UUID STREAM_ID = UUID.randomUUID();
+    public static final String METRIC_API_ENDPOINT = String.format("/api/v1/streams/%s/metrics", STREAM_ID);
+
+    @MockBean
+    private MetricService metricService;
+
+    @MockBean
+    private ErrorAggregatorService errorAggregatorService;
+
+    @MockBean
+    private StreamManager streamManager;
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @BeforeEach
+    public void setup() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+    }
+
+    @Test
+    public void testReportMetric_success_shouldReturn200() throws Exception {
+        // Setup
+        MetricEventDto dummyMetricEventDto = getDummyMetricEventDto();
+        String requestBody = objectMapper.writeValueAsString(dummyMetricEventDto);
+
+
+        MockHttpServletRequestBuilder requestBuilder =
+                MockMvcRequestBuilders.post(METRIC_API_ENDPOINT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody);
+
+        // Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    @Test
+    public void testReportMetric_serviceThrowsInvalidRequestException_shouldReturnBadRequest() throws Exception {
+        // Setup
+        MetricEventDto dummyMetricEventDto = getDummyMetricEventDto();
+        String requestBody = objectMapper.writeValueAsString(dummyMetricEventDto);
+
+        doThrow(InvalidRequestException.class).when(metricService).postMetric(any());
+
+        MockHttpServletRequestBuilder requestBuilder =
+                MockMvcRequestBuilders.post(METRIC_API_ENDPOINT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody);
+
+        // Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isBadRequest())
+                .andReturn();
+    }
+
+    private MetricEventDto getDummyMetricEventDto() {
+        MetricEventDto metricEvent = new MetricEventDto();
+
+        metricEvent.setResourceId("abcde-1234");
+        metricEvent.setResourceType("Stream");
+        metricEvent.setTimestamp(new Date().getTime());
+        for (MetricEventDto.MetricTag metricTag : getDummyMetricTags()) {
+            metricEvent.addTag(metricTag);
+        }
+
+        for (MetricEventDto.MetricStatistic metricStatistic : getDummyMetricStatistics()) {
+            metricEvent.addStatistic(metricStatistic);
+        }
+
+        metricEvent.setType(MetricEventType.STREAM_STATS);
+
+        return metricEvent;
+    }
+
+    private List<MetricEventDto.MetricStatistic> getDummyMetricStatistics() {
+        MetricEventDto.MetricStatistic stat1 = new MetricEventDto.MetricStatistic();
+        stat1.setKey("Records_Read");
+        stat1.setValue(300L);
+
+        MetricEventDto.MetricStatistic stat2 = new MetricEventDto.MetricStatistic();
+        stat2.setKey("Records_MissingValue");
+        stat2.setValue(15);
+
+        List<MetricEventDto.MetricStatistic> stats = new ArrayList<>();
+        stats.add(stat1);
+        stats.add(stat2);
+
+        return stats;
+    }
+
+    private List<MetricEventDto.MetricTag> getDummyMetricTags() {
+        MetricEventDto.MetricTag tag = new MetricEventDto.MetricTag();
+        tag.setKey("workerId");
+        tag.setValue("123");
+
+        MetricEventDto.MetricTag tag1 = new MetricEventDto.MetricTag();
+        tag1.setKey("partitionId");
+        tag1.setValue("2");
+
+        List<MetricEventDto.MetricTag> tags = new ArrayList<>();
+
+        tags.add(tag1);
+        tags.add(tag);
+        return tags;
+    }
+}
