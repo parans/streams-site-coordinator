@@ -23,7 +23,6 @@ import org.springframework.web.context.WebApplicationContext;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -32,8 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @WebMvcTest(controllers = StreamController.class)
 public class StreamControllerTest {
-    private static final UUID STREAM_ID = UUID.randomUUID();
-    public static final String METRIC_API_ENDPOINT = String.format("/api/v1/streams/%s/metrics", STREAM_ID);
+    public static final String METRIC_API_ENDPOINT = "/api/v1/streams/metrics";
 
     @MockBean
     private MetricService metricService;

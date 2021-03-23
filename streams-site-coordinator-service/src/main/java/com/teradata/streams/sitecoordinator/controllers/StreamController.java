@@ -104,7 +104,7 @@ public class StreamController {
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
-    @PostMapping(value = "/{streamId}/metrics", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/metrics", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "report streaming errors")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200"),
