@@ -1,18 +1,20 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
 import com.teradata.streams.api.client.MetricClient;
 import com.teradata.streams.api.client.exceptions.InvalidInputException;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.services.MetricService;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
 @Service
-@Slf4j
 public class MetricServiceImpl implements MetricService {
-
+	private static Logger logger = LoggerFactory.getLogger(MetricServiceImpl.class);
+	
     @Autowired
     private MetricClient metricClient;
 
