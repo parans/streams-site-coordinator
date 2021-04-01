@@ -1,9 +1,20 @@
 package com.teradata.streams.sitecoordinator.services;
 
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
-import com.teradata.streams.sitecoordinator.models.StreamModel;
 
+/**
+ * An service to provision a stream and devise a provisioning plan for a stream
+ * @author sp186129
+ *
+ */
 public interface ProvisionerService {
-	StreamAllocationPlan provision(Stream stream);
+	/**
+	 * Produces a stream allocation plan based on the number of partitions
+	 * for a stream
+	 * @param stream
+	 * @return
+	 */
+	StreamAllocationPlan provision(Stream stream) throws InvalidConfigException;
 }

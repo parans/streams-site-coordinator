@@ -54,8 +54,8 @@ public class QGMOperationsController {
             @Valid @RequestBody QGTransferRequestDTO qgTransferRequestDTO
     ) throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {
         logger.debug("commenceDataTransfer() - streamId: {}",streamId);
-        qgDataExportManager.executeTransferAndGetStatus(qgTransferRequestDTO);
-        return new ResponseEntity<>(new QGTransferResponseDTO(), HttpStatus.NO_CONTENT);
+        QGTransferResponseDTO response = qgDataExportManager.executeTransferAndGetStatus(qgTransferRequestDTO);
+        return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
     @GetMapping(value = "/{streamId}/column-metadata", consumes = MediaType.ALL_VALUE)

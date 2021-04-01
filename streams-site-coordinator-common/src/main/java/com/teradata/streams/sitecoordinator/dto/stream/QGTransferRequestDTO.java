@@ -77,4 +77,15 @@ public class QGTransferRequestDTO {
     public void setQueryGridConfiguration(Map<String, String> queryGridConfiguration) {
         this.queryGridConfiguration = queryGridConfiguration;
     }
+
+    @Override
+    public String toString() {
+        return "QGTransferRequestDTO{" +
+                "streamId='" + streamId + '\'' +
+                ", queryId='" + queryId + '\'' +
+                ", configInfo='" + configInfo + '\'' +
+                ", initiatorColumns='" + initiatorColumns + '\'' +
+                ", queryGridConfiguration=" + queryGridConfiguration +
+                '}';
+    }
 }

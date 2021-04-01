@@ -123,4 +123,3 @@ public class KafkaConnectionConfigDTO {
         this.extraConnectionProperties = extraConnectionProperties;
     }
 }
-

@@ -2,12 +2,14 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import javax.validation.constraints.NotNull;
+
 @Schema(
         name = "QGTransferResponse",
         description = "Query Grid Transfer Response")
 public class QGTransferResponseDTO {
     public enum STATUS {SUCCESS, IN_PROGRESS, FAILED}
-
+    @NotNull
     @Schema(example = "IN_PROGRESS",
             description = "One of:  SUCCESS, IN_PROGRESS (poll again for status), FAILED")
     private STATUS status;
@@ -43,4 +45,12 @@ public class QGTransferResponseDTO {
         this.error = error;
     }
 
+    @Override
+    public String toString() {
+        return "QGTransferResponseDTO{" +
+                "status=" + status +
+                ", error='" + error + '\'' +
+                ", insertCount=" + insertCount +
+                '}';
+    }
 }

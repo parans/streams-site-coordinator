@@ -11,7 +11,7 @@ ENV SERVICE_VERSION "1.0.0"
 
 
 # install the service template
-COPY streams-site-coordinator-service/target/streams-site-coordinator-service-1.0.0-SNAPSHOT.jar $INSTALLDIR/${SERVICE_NAME}-${SERVICE_VERSION}.jar
+COPY streams-site-coordinator-service/target/streams-site-coordinator-service-1.2.1-SNAPSHOT.jar $INSTALLDIR/${SERVICE_NAME}-${SERVICE_VERSION}.jar
 COPY log4j2.xml $INSTALLDIR/log4j2.xml
 
 WORKDIR $INSTALLDIR

@@ -5,7 +5,7 @@ import java.time.Duration;
 public class DefaultStreamSchedule implements StreamSchedule{
     @Override
     public Duration getIngestFrequency() {
-        return Duration.ofSeconds(1);
+        return Duration.ofSeconds(10);
     }
 
     @Override

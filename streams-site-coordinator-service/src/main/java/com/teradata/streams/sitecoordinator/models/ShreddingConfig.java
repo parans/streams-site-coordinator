@@ -1,10 +1,10 @@
 package com.teradata.streams.sitecoordinator.models;
 
+import java.util.List;
+
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO;
-
-import java.util.List;
 
 public class ShreddingConfig {
     private StreamRecordParsingConfigDTO streamRecordParsingConfigDTO;
@@ -25,6 +25,7 @@ public class ShreddingConfig {
     public void setTransformationRules(List<RecordFieldTranslationRuleDTO> transformationRules) {
         this.transformationRules = transformationRules;
     }
+    
     public static ShreddingConfig from(StartStreamRequestDTO startStreamRequestDTO){
         return  new ShreddingConfig(){{
             this.setStreamRecordParsingConfigDTO(startStreamRequestDTO.getStreamRecordParsingConfig());

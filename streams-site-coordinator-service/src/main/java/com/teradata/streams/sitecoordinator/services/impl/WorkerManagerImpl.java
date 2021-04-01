@@ -55,11 +55,6 @@ public class WorkerManagerImpl implements WorkerManager {
         if(taskRequestDTO.getConsumeTaskStatus() != null){
             this.reportConsumeStatus(workerId,taskRequestDTO.getConsumeTaskStatus());
         }
-        if(taskRequestDTO.getIngestWorkerId() != null){
-            qgDataExportManager.accumulateTransferResult(workerId,taskRequestDTO.getIngestTransferTaskStatus());
-        }
-
-
     }
 
     private void checkIfStreamStateValid(String streamId) throws InvalidConfigException,InvalidStreamStateException{
@@ -93,8 +88,8 @@ public class WorkerManagerImpl implements WorkerManager {
     @Override
     public boolean submitAction(IngestWorkerAction ingestWorkerAction) throws InvalidStreamStateException, InvalidConfigException {
         logger.info("Submit IngestWorkerAction action");
-        String streamId = ingestWorkerAction.streamId;
-        String workerId = ingestWorkerAction.workerId;
+        String streamId = ingestWorkerAction.getStreamId();
+        String workerId = ingestWorkerAction.getWorkerId();
         // Validate Stream State
         checkIfStreamStateValid(streamId);
 
@@ -111,7 +106,7 @@ public class WorkerManagerImpl implements WorkerManager {
     }
 
     @Override
-    public List<IngestWorkerAction> fetchActions(String streamId, String workerId) throws InvalidStreamStateException, InvalidConfigException {
+    public IngestWorkerAction fetchActions(String streamId, String workerId) throws InvalidStreamStateException, InvalidConfigException {
         logger.info("Fetching IngestWorkerActions streamId: {}, workerId: {}", streamId, workerId);
         // Validate Stream State
         checkIfStreamStateValid(streamId);
@@ -123,22 +118,13 @@ public class WorkerManagerImpl implements WorkerManager {
         }
         Map<String, Worker> streamWorkersByWorkerIdMap = workersByWorkerIdMapByStreamIdMap.get(streamId);
         Worker worker = streamWorkersByWorkerIdMap.getOrDefault(workerId, new WorkerResource(workerId));
-        List<IngestWorkerAction> res = new LinkedList<>();
-        for (int i = 0; i < MAX_COUNT; i++) {
-            IngestWorkerAction action;
+            IngestWorkerAction action = null;
             try {
                 action = worker.getTodoQueue().poll(DEFAULT_POLL_INTERVAL, TimeUnit.MILLISECONDS);
-                if (action == null){
-                    // No more action
-                    break;
-                }
-                res.add(action);
             } catch (InterruptedException e) {
                 logger.info("Fetching IngestWorkerActions - no new actions available. streamId: {}, workerId: {}", streamId, workerId);
-                break;
             }
-        }
-        return res;
+        return action;
     }
 
     @Override
@@ -170,8 +156,7 @@ public class WorkerManagerImpl implements WorkerManager {
         streamAllocationPlan.workers.forEach(workerId -> streamWorkersByWorkerIdMap.put(workerId, new WorkerResource(workerId)));
         workersByWorkerIdMapByStreamIdMap.put(streamId,streamWorkersByWorkerIdMap);
         logger.debug("Added Ingest Workers for Stream - streamId: {}, workers: {}",streamId,streamWorkersByWorkerIdMap);
-        //Create consume action for each worker
-        submitConsumeTaskToEachWorkerInStream(streamId);
+        //Create consume action for each worker, submitConsumeTaskToEachWorkerInStream(streamId);
 
     }
 
@@ -198,16 +183,22 @@ public class WorkerManagerImpl implements WorkerManager {
 
     private  void submitNewConsumeAction(String streamId,String workerId) throws InvalidConfigException, InvalidStreamStateException {
         logger.info("submitNewConsumeAction() Begin - streamId: {},workerId: {}",streamId,workerId);
+
+        this.submitAction(fetchConfig(streamId,workerId));
+        logger.info("submitNewConsumeAction() OK - streamId: {},workerId: {}",streamId,workerId);
+    }
+
+    @Override
+    public IngestWorkerAction fetchConfig(String streamId, String workerId) throws InvalidConfigException {
+        logger.info("fetchConfig() Begin - streamId: {},workerId: {}",streamId,workerId);
         Stream stream = siteManager.getStream(streamId);
         StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
-
         final List<String> partitionIds = streamAllocationPlan.allocatePartitions(workerId);
         IngestWorkerConsumeAction ingestWorkerConsumeAction = IngestWorkerConsumeAction.from(stream, workerId);
         StreamSourceConfig streamSourceConfig = stream.getSourceConfig();
-        streamSourceConfig.setPartitionIds(partitionIds);
+        streamSourceConfig.setPartitons(partitionIds);
         ingestWorkerConsumeAction.setStreamSourceConfig(streamSourceConfig);
-        this.submitAction(ingestWorkerConsumeAction);
-        logger.info("submitNewConsumeAction() OK - streamId: {},workerId: {}",streamId,workerId);
+        return ingestWorkerConsumeAction;
     }
 
     // Every 5 minutes

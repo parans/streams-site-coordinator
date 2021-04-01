@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferResponseDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.QGTransferResponseDTO.STATUS;
 import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.IngestWorkerTransferAction;
@@ -20,12 +21,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.PostConstruct;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -39,10 +38,11 @@ import java.util.stream.Collectors;
 public class QGDataExportManagerImpl implements QGDataExportManager {
     Logger logger = LoggerFactory.getLogger(QGDataExportManagerImpl.class);
 
-    private final Duration LOOP_DURATION = Duration.ofSeconds(5);
-    private final Duration WRITE_TIMEOUT_DURATION = Duration.ofSeconds(25);
+    private static final Duration LOOP_DURATION = Duration.ofSeconds(5);
+    private static final Duration WRITE_TIMEOUT_DURATION = Duration.ofSeconds(25);
+    private static final long DEFAULT_SLEEP_FETCH_RESULT_MS = 10;
 
-    Cache<String, QGTransferSession> qgTransferSessionByQueryIdCache;
+    private Cache<String, QGTransferSession> qgTransferSessionByQueryIdCache;
 
     @Autowired
     private WorkerManager workerManager;
@@ -52,20 +52,36 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
 
     @Value("${query-grid.transferTimeoutMs:15000}")
     private long executeTransferTimeoutMs;
+    
+    public QGDataExportManagerImpl() {
+	init();
+    }
 
     static class QGTransferSession {
+        String queryId;
         QGTransferRequestDTO qgTransferRequestDTO;
         Long transferBeginTime;
         Map<String, IngestTransferTaskStatusDTO> ingestTransferTaskStatusDTOByWorkerIdMap;
 
-        public QGTransferSession(QGTransferRequestDTO qgTransferRequestDTO, Long transferBeginTime) {
+        public QGTransferSession(String queryId,QGTransferRequestDTO qgTransferRequestDTO, Long transferBeginTime) {
+            this.queryId = queryId;
             this.qgTransferRequestDTO = qgTransferRequestDTO;
             this.transferBeginTime = transferBeginTime;
-            this.ingestTransferTaskStatusDTOByWorkerIdMap = new ConcurrentHashMap<>();
+            this.ingestTransferTaskStatusDTOByWorkerIdMap = new HashMap<>();
+        }
+
+        @Override
+        public String toString() {
+            return "QGTransferSession{" +
+                    "\n\t queryId='" + queryId + '\'' +
+                    ",\n\t qgTransferRequestDTO=" + qgTransferRequestDTO +
+                    ",\n\t transferBeginTime=" + transferBeginTime +
+                    ",\n\t elapsedMillis=" + (System.currentTimeMillis() - transferBeginTime )+
+                    ",\n\t ingestTransferTaskStatusDTOByWorkerIdMap=" + ingestTransferTaskStatusDTOByWorkerIdMap +
+                    '}';
         }
     }
 
-    @PostConstruct
     private void init() {
         qgTransferSessionByQueryIdCache = Caffeine.newBuilder()
                 .maximumSize(10_000)
@@ -114,21 +130,25 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         String streamId = transferRequestDTO.getStreamId();
         // Validate streamId
         checkIfStreamStateValid(streamId);
-        logger.info("Begin executeTransferAndGetStatus() - queryId: {},streamId: {}", queryId, streamId);
+        logger.info("executeTransferAndGetStatus()  begin - queryId: {},streamId: {}", queryId, streamId);
         QGTransferSession transferSession = qgTransferSessionByQueryIdCache.getIfPresent(queryId);
+        QGTransferResponseDTO qgTransferResponseDTO = null;
+
         if (transferSession == null) {
             try {
-                return this.registerNewTransferRequest(transferRequestDTO);
+                qgTransferResponseDTO = this.registerNewTransferRequest(transferRequestDTO);
             } catch (InvalidStreamStateException e) {
                 logger.warn("Failed executeTransferAndGetStatus() - queryId: {}", queryId, e);
-                return new QGTransferResponseDTO() {{
-                    this.setStatus(STATUS.FAILED);
-                    this.setError("FAILURE - " + e.getLocalizedMessage());
-                }};
+                qgTransferResponseDTO = new QGTransferResponseDTO();
+                qgTransferResponseDTO.setStatus(STATUS.FAILED);
+                qgTransferResponseDTO.setError("failed to execute Transfer - " + e.getLocalizedMessage());
             }
         } else {
-            return this.fetchTransferResults(transferRequestDTO);
+            qgTransferResponseDTO = this.fetchTransferResults(transferRequestDTO);
         }
+        logger.debug("executeTransferAndGetStatus()  return - queryId: {},streamId: {},qgTransferResponse: {}",
+                queryId, streamId, qgTransferResponseDTO);
+        return qgTransferResponseDTO;
     }
 
     QGTransferResponseDTO registerNewTransferRequest(QGTransferRequestDTO transferRequestDTO) throws InvalidStreamStateException, InvalidConfigException {
@@ -136,15 +156,15 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         logger.info("Begin registerNewTransferRequest() - queryId {}", queryId);
         String streamId = transferRequestDTO.getStreamId();
         // Fetch Active worker list for stream from WorkerManager
-        List<Worker> workerIdList = workerManager.getActiveWorkers(streamId);
+        List<Worker> workerList = workerManager.getActiveWorkers(streamId);
         // Send a transfer request to workers
 
-        boolean workSubmittedToAllWorkers = workerIdList.stream().allMatch(workerId -> {
+        boolean workSubmittedToAllWorkers = workerList.stream().allMatch(worker -> {
             try {
-                workerManager.submitAction(IngestWorkerTransferAction.from(transferRequestDTO));
+                workerManager.submitAction(IngestWorkerTransferAction.from(transferRequestDTO, worker.getId()));
                 return true;
             } catch (CapacityException | InvalidStreamStateException | InvalidWorkerStateException | InvalidConfigException e) {
-                logger.warn("Failed to submit new ingest task to worker, workerId: {}, streamId: {}", workerId, streamId);
+                logger.warn("Failed to submit new ingest task to worker, workerId: {}, streamId: {}", worker.getId(), streamId);
             }
             return false;
         });
@@ -155,81 +175,154 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                 this.setError("worker(s) inactive");
             }};
         }
-        // Map containing individual worker responses for the transfer request
-        Map<String, IngestTransferTaskStatusDTO> workerResponses
-                = new HashMap<>(workerIdList.stream().collect(Collectors.toMap(Worker::getId, null)));
-        Long beginTime = System.currentTimeMillis();
+
+        Long transferBeginTime = System.currentTimeMillis();
         // Save a transfer state in inMemory store with an expiry of 5 minutes
-        QGTransferSession transferSession = new QGTransferSession(transferRequestDTO, beginTime);
-        // Save state for future ref
+        QGTransferSession transferSession = new QGTransferSession(queryId,transferRequestDTO, transferBeginTime);
+        // Build the Map of workers and Expected responses
+        workerList.forEach(worker -> {
+            transferSession.ingestTransferTaskStatusDTOByWorkerIdMap.put(worker.getId(), null);
+        });        // Save state for future ref
         qgTransferSessionByQueryIdCache.put(queryId, transferSession);
         return new QGTransferResponseDTO() {{
             this.setStatus(STATUS.IN_PROGRESS);
         }};
     }
 
+    private boolean checkIfAnyWorkerFailedToTransfer(Map<String, IngestTransferTaskStatusDTO> workerResponses) {
+        // Loop through all worker responses
+        for (String workerId : workerResponses.keySet()) {
+            if (workerResponses.get(workerId) != null) {
+                IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO = workerResponses.get(workerId);
+                if (ingestTransferTaskStatusDTO.getTransferStatus() == IngestTransferTaskStatusDTO.Status.FAILURE) {
+                    logger.info("checkIfAnyResponsesFailed() failure response for workerId: {}", workerId);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean checkIfAllResponsesReceived(Map<String, IngestTransferTaskStatusDTO> workerResponses) {
+        // Loop through all worker responses
+        for (String workerId : workerResponses.keySet()) {
+            if (workerResponses.get(workerId) == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void logTransferSessionState(QGTransferSession transferSession) {
+        final StringBuffer qgSessionState = new StringBuffer();
+        logger.info("Session State details - qgTransferSession: {}",transferSession);
+    }
+
+    private void clearTransferSessionState(String queryId){
+        logger.debug("Cleaning Up inMemory state for queryId: {}", queryId);
+        qgTransferSessionByQueryIdCache.invalidate(queryId);
+    }
+
     QGTransferResponseDTO fetchTransferResults(QGTransferRequestDTO transferRequestDTO) {
         String queryId = transferRequestDTO.getQueryId();
         String streamId = transferRequestDTO.getStreamId();
-        logger.info("Begin fetchTransferResults() - queryId {}", queryId);
+        logger.info("fetchTransferResults() begin - queryId {}", queryId);
         // Get inMemory state
         QGTransferSession transferSession = qgTransferSessionByQueryIdCache.getIfPresent(queryId);
-        // Get Worker Response Map
         final Map<String, IngestTransferTaskStatusDTO> workerResponses =
                 transferSession.ingestTransferTaskStatusDTOByWorkerIdMap;
-        final long beginTime = System.currentTimeMillis();
+        // Wait for Worker Responses in a loop
+        // Quit the loop if any of following
+        //  - all worker responses have been received and all look good
+        //  - any of the worker responses indicates failure
+        //  - loop DURATION timeout
         boolean allResponsesReceived = false;
-        // Should clean up after completion
-        while (System.currentTimeMillis() - beginTime < LOOP_DURATION.toMillis()) {
-            // Check if all workers Replied
-            allResponsesReceived = workerResponses
-                    .entrySet()
-                    .stream().noneMatch(e -> e.getValue() == null);
-            if (allResponsesReceived) break;
+        boolean anyWorkerFailedToIngest = false;
+        final long loopBeginTime = System.currentTimeMillis();
+        while (true) {
+            // break if loop duration time out
+            if (System.currentTimeMillis() - loopBeginTime > LOOP_DURATION.toMillis()) break;
+            anyWorkerFailedToIngest = checkIfAnyWorkerFailedToTransfer(workerResponses);
+            // break if any failures detected
+            if(anyWorkerFailedToIngest) break;
+            allResponsesReceived = checkIfAllResponsesReceived(workerResponses);
+            // break if all responses received
+            if(allResponsesReceived) break;
+            // Sleep for a 10 ms
             try {
-                TimeUnit.MILLISECONDS.sleep(100);
+                TimeUnit.MILLISECONDS.sleep(DEFAULT_SLEEP_FETCH_RESULT_MS);
             } catch (InterruptedException e) {
-                logger.warn("Interrupted exception", e);
+                logger.warn("fetchTransferResults : loop Interrupted exception", e);
                 break;
             }
         }
-        boolean isTimeOut = System.currentTimeMillis() - transferSession.transferBeginTime > WRITE_TIMEOUT_DURATION.toMillis();
+        logger.debug("fetchTransferResults() wait done - queryId {}, " +
+                        "allResponsesReceived: {}, anyWorkerFailedToIngest: {} ",
+                queryId, allResponsesReceived,anyWorkerFailedToIngest);
+
+        // Responses
         QGTransferResponseDTO qgTransferResponseDTO = new QGTransferResponseDTO();
-        logger.debug("Transfer workerResponses: {}", workerResponses);
+        // Explicit - Failure
+        if (anyWorkerFailedToIngest) {
+            // Log session state
+            logTransferSessionState(transferSession);
+
+            qgTransferResponseDTO.setStatus(QGTransferResponseDTO.STATUS.FAILED);
+            // Which workers failed and why ?
+            List<String>
+                    transferErrorsList =
+                    workerResponses
+                            .entrySet()
+                            .stream()
+                            .filter(e -> e.getValue() != null
+                                    && e.getValue().getTransferStatus()
+                                    == IngestTransferTaskStatusDTO.Status.FAILURE)
+                            .map(e -> String.format("workerId: %s, reason: %s", e.getKey(), e.getValue().getTransferError()))
+                            .collect(Collectors.toList());
+            qgTransferResponseDTO.setError(String.join(", ", transferErrorsList));
+            logger.info("fetchTransferResults() failure - queryId {},transferErrorsList", queryId, transferErrorsList);
+            clearTransferSessionState(queryId);
+            return qgTransferResponseDTO;
+        }
+        // Success
         if (allResponsesReceived) {
-            boolean isSuccess = workerResponses
+            // All workers successful when none failed and none waiting for reply
+            //  - reply with success
+            qgTransferResponseDTO.setStatus(QGTransferResponseDTO.STATUS.SUCCESS);
+            int sumOfWorkerIngests = workerResponses
                     .values()
                     .stream()
-                    .map(ingestTransferTaskStatusDTO ->
-                            ingestTransferTaskStatusDTO.getTransferStatus()
-                                    == IngestTransferTaskStatusDTO.Status.SUCCESS)
-                    .reduce(true, (allOk, isThisOk) -> allOk && isThisOk);
-            logger.info("Worker Transfer status {}", isSuccess ? "OK" : "NOT OK");
-            if (isSuccess) {
-                long ingestCount = workerResponses
-                        .values()
-                        .stream()
-                        .map(IngestTransferTaskStatusDTO::getTransferredCount)
-                        .reduce(0L, Long::sum);
-                logger.info("Total transfer count {}", ingestCount);
-                qgTransferResponseDTO.setInsertCount(ingestCount);
-                qgTransferResponseDTO.setStatus(QGTransferResponseDTO.STATUS.SUCCESS);
-            } else {
-                qgTransferResponseDTO.setStatus(QGTransferResponseDTO.STATUS.FAILED);
-                qgTransferResponseDTO.setError("transfer failure in one or more workers");
-            }
-        } else if (isTimeOut) {
-            logger.warn("Transfer request timeout for queryId: {}", queryId);
+                    .map(IngestTransferTaskStatusDTO::getTransferredCount)
+                    .reduce(0, Integer::sum);
+            qgTransferResponseDTO.setInsertCount(sumOfWorkerIngests);
+            logger.debug("fetchTransferResults() OK - queryId {}", queryId);
+            clearTransferSessionState(queryId);
+            return qgTransferResponseDTO;
+        }
+        
+
+        // Timeout - Failure
+        if ((System.currentTimeMillis() - transferSession.transferBeginTime)
+                > WRITE_TIMEOUT_DURATION.toMillis()) {
+            // Log session state
+            logTransferSessionState(transferSession);
             qgTransferResponseDTO.setStatus(QGTransferResponseDTO.STATUS.FAILED);
-            qgTransferResponseDTO.setError("Transfer timeout");
-        } else {
-            logger.warn("Transfer request inprogress for queryId: {}", queryId);
-            qgTransferResponseDTO.setStatus(QGTransferResponseDTO.STATUS.IN_PROGRESS);
+            // Which workers timed out and which did not ?
+            List<String>
+                    transferErrorsList =
+                    workerResponses
+                            .entrySet()
+                            .stream()
+                            .map(e -> String.format("workerId: %s, isTimeout: %s", e.getKey(),
+                                    e.getValue() == null))
+                            .collect(Collectors.toList());
+            qgTransferResponseDTO.setError(String.join(", ", transferErrorsList));
+            logger.warn("fetchTransferResults() Timed out - queryId {},transferErrorsList: {}", queryId,transferErrorsList);
+            clearTransferSessionState(queryId);
+            return qgTransferResponseDTO;
         }
-        if (allResponsesReceived || isTimeOut) {
-            logger.debug("Cleaning Up inMemory state for queryId: {}", queryId);
-            qgTransferSessionByQueryIdCache.invalidate(queryId);
-        }
+        // Reply with in progress
+        qgTransferResponseDTO.setStatus(QGTransferResponseDTO.STATUS.IN_PROGRESS);
         return qgTransferResponseDTO;
     }
 

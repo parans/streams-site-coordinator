@@ -21,9 +21,6 @@ public class TaskRequestDTO {
     @Schema(description = "Status of  previous consume task from worker")
     private ConsumeTaskStatusDTO consumeTaskStatus;
 
-    @Schema(description = "Status of previous transfer task from worker")
-    private IngestTransferTaskStatusDTO ingestTransferTaskStatus;
-
     public String getIngestWorkerId() {
         return IngestWorkerId;
     }
@@ -46,13 +43,5 @@ public class TaskRequestDTO {
 
     public void setConsumeTaskStatus(ConsumeTaskStatusDTO consumeTaskStatus) {
         this.consumeTaskStatus = consumeTaskStatus;
-    }
-
-    public IngestTransferTaskStatusDTO getIngestTransferTaskStatus() {
-        return ingestTransferTaskStatus;
-    }
-
-    public void setIngestTransferTaskStatus(IngestTransferTaskStatusDTO ingestTransferTaskStatus) {
-        this.ingestTransferTaskStatus = ingestTransferTaskStatus;
     }
 }

@@ -2,10 +2,11 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.util.List;
+
 import javax.validation.Valid;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
-import java.util.List;
 
 @Schema(
         name = "StartStreamRequest",
@@ -76,11 +77,11 @@ public class StartStreamRequestDTO {
     @Valid
     @Schema(name = "streamRecordParsingConfig",
             description = "Configuration for parsing the stream record data to ingestible data format")
-    private StreamRecordParsingConfigDTO streamRecordParsingConfig;
+	private StreamRecordParsingConfigDTO streamRecordParsingConfig;
 
-    public String getStreamId() {
-        return streamId;
-    }
+	public String getStreamId() {
+		return streamId;
+	}
 
     public void setStreamId(String streamId) {
         this.streamId = streamId;

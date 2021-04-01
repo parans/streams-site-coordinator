@@ -2,6 +2,11 @@ package com.teradata.streams.sitecoordinator.models;
 
 import java.util.List;
 
+/**
+ * Contains the plan to divide the stream among workers
+ * @author sp186129
+ *
+ */
 public class StreamAllocationPlan {
 	public String streamId;
 	public int partitonSize;

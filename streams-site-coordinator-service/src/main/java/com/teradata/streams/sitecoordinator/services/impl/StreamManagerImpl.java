@@ -65,15 +65,18 @@ public class StreamManagerImpl implements StreamManager {
         Runnable startStreamTask = () -> {
 
             //StreamAllocationPlan is the output of function
-            StreamAllocationPlan sap = provisionerService.provision(stream);
-            stream.setStreamAllocationPlan(sap);
+			try {
+				StreamAllocationPlan sap = provisionerService.provision(stream);
+				stream.setStreamAllocationPlan(sap);
+			} catch (InvalidConfigException e1) {
+				logger.error("startStream() - StreamAllocationPlan failed streamId: {}", streamId, e1);
+			}
 
             logger.info("startStream()  StreamAllocation Plan Created streamId: {}", streamId);
 
             //Orchestrator service handles the allocation of workers asynchronously
             // This will get the workers provisioned
-            //  TODO: Define exceptions / catch if andy and report
-            workerOrchestratorService.orchestrate(sap);
+            workerOrchestratorService.orchestrate(stream);
             logger.info("startStream()  Resources Provisioned streamId: {}", streamId);
 
             //TODO : report status of stream PROVISIONED on Control Plane

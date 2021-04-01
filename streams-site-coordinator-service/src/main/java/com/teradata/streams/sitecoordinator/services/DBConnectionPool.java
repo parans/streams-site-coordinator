@@ -2,7 +2,6 @@ package com.teradata.streams.sitecoordinator.services;
 
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.models.Stream;
-import com.teradata.streams.sitecoordinator.models.StreamModel;
 
 import java.sql.Connection;
 

@@ -2,35 +2,70 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import java.util.LinkedList;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.IntStream;
 
 import com.teradata.streams.sitecoordinator.models.Stream;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrategy;
+import com.teradata.streams.sitecoordinator.models.KafkaStreamSourceConfig;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
-import com.teradata.streams.sitecoordinator.models.StreamModel;
 import com.teradata.streams.sitecoordinator.services.ProvisionerService;
 
 /**
- * 
+ * Default implementation of the Provisioner service.
  * @author sp186129
  *
  */
+interface ThroughputScheme {
+	int maxWorkersPerPartiton(int partitonCount);
+}
+
+class DefaultThroughputScheme implements ThroughputScheme {
+	@Override
+	public int maxWorkersPerPartiton(int partitionCount) {
+		return partitionCount;
+	}
+}
+
 @Service
 public class DefaultProvisionerService implements ProvisionerService {
-
+	
+	Logger logger = LoggerFactory.getLogger(DefaultProvisionerService.class);
+	
+	private ThroughputScheme throughputScheme;
+	
+	@Autowired
+	KafkaLookupService kafkaLookupService;
+	
+	public DefaultProvisionerService() {
+		throughputScheme = new DefaultThroughputScheme();
+	}
+	
+	private int numberOfWorkers(int partitionCount) {
+		return partitionCount/throughputScheme.maxWorkersPerPartiton(partitionCount);
+	}
+	
 	@Override
-	public StreamAllocationPlan provision(Stream stream) {
-		//This is a dummy implementation
+	public StreamAllocationPlan provision(Stream stream) throws InvalidConfigException {
+		logger.info("provison() - {}", stream.getId());
+		KafkaStreamSourceConfig kafka = (KafkaStreamSourceConfig) stream.getSourceConfig();
+		int partitionCount = kafkaLookupService.getTopicPartitionCount(kafka.getConnectionConfig(),
+				kafka.getConsumerConfig().getTopicName());
+		logger.info("provision() - Total number of partitions: {}", partitionCount);
+
 		List<String> workers = new LinkedList<>();
-		IntStream.range(0, 2).forEach( idx -> {
-			workers.add("worker" + idx);
-		});
-		StreamAllocationPlan sap = new StreamAllocationPlan(UUID.randomUUID().toString(), 
-				15, workers, new DefaultStreamAllocationStrategy(15, workers));
-		return sap;
+		int workerCount = numberOfWorkers(partitionCount);
+		logger.info("provision() - Worker count: {}", workerCount);
+		IntStream.range(0, workerCount).forEach(idx -> workers.add("worker" + idx));
+
+		return new StreamAllocationPlan(stream.getId(), partitionCount, workers,
+				new DefaultStreamAllocationStrategy(partitionCount, workers));
 	}
 
 }

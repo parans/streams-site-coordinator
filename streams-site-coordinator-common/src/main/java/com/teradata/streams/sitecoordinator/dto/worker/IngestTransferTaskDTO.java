@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.dto.worker;
 
+import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
@@ -10,6 +11,33 @@ import java.util.Map;
         name = "IngestTransferTask",
         description = "Ingest worker's task definition to push/transfer records to query grid")
 public class IngestTransferTaskDTO {
+
+
+    @Override
+    public String toString() {
+        return "IngestTransferTaskDTO{" +
+                "streamId='" + streamId + '\'' +
+                ", taskId='" + taskId + '\'' +
+                ", queryId='" + queryId + '\'' +
+                ", configInfo='" + configInfo + '\'' +
+                ", initiatorColumns='" + initiatorColumns + '\'' +
+                ", queryGridConfiguration=" + queryGridConfiguration +
+                '}';
+    }
+
+    public String getStreamId() {
+        return streamId;
+    }
+
+    public void setStreamId(String streamId) {
+        this.streamId = streamId;
+    }
+
+    @NotBlank
+    @Schema(example = "6356ef02-6273-11eb-ae93-0242ac130002",
+            description = "Unique Stream ID")
+    private String streamId;
+
     @NotBlank
     @Schema(example = "6356ef02-6273-11eb-ae93-0242ac130002",
             description = "Unique Task ID")
@@ -37,17 +65,6 @@ public class IngestTransferTaskDTO {
             example = "{\"loaderConnectorName\": \"\", \"defaultStringSize\": \"32000\",     \"enableLogging\": \"INFO\", \"shmPath\": \"/dev/shm/td_qg_ipc/5001/uds\"}",
             description = "Configuration for initiating communication with QG Fabric")
     private Map<String, String> queryGridConfiguration;
-
-    @Override
-    public String toString() {
-        return "IngestTransferTaskDTO{" +
-                "taskId='" + taskId + '\'' +
-                ", queryId='" + queryId + '\'' +
-                ", configInfo='" + configInfo + '\'' +
-                ", initiatorColumns='" + initiatorColumns + '\'' +
-                ", queryGridConfiguration=" + queryGridConfiguration +
-                '}';
-    }
 
     public Map<String, String> getQueryGridConfiguration() {
         return queryGridConfiguration;
@@ -87,6 +104,17 @@ public class IngestTransferTaskDTO {
 
     public void setInitiatorColumns(String initiatorColumns) {
         this.initiatorColumns = initiatorColumns;
+    }
+
+    public static IngestTransferTaskDTO from(QGTransferRequestDTO transferRequestDTO) {
+        IngestTransferTaskDTO ingestTransferTaskDTO = new IngestTransferTaskDTO();
+        ingestTransferTaskDTO.setTaskId(transferRequestDTO.getQueryId());
+        ingestTransferTaskDTO.setQueryId(transferRequestDTO.getQueryId());
+        ingestTransferTaskDTO.setInitiatorColumns(transferRequestDTO.getInitiatorColumns());
+        ingestTransferTaskDTO.setConfigInfo(transferRequestDTO.getConfigInfo());
+        ingestTransferTaskDTO.setStreamId(transferRequestDTO.getStreamId());
+        ingestTransferTaskDTO.setQueryGridConfiguration(transferRequestDTO.getQueryGridConfiguration());
+        return ingestTransferTaskDTO;
     }
 
 }

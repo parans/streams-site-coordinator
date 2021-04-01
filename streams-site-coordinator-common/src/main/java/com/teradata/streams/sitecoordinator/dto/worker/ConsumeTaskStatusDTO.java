@@ -19,7 +19,6 @@ public class ConsumeTaskStatusDTO {
             description = "A unique ID representing the stream that will be involved in the transfer")
     private String streamId;
 
-    @NotBlank
     @Schema(example = "CURRENT",
             description = "One of: ERROR,  FULL, or CURRENT")
     private Status consumeStatus;
@@ -28,12 +27,10 @@ public class ConsumeTaskStatusDTO {
             description = "Error message if status is ERROR")
     private String consumeError;
 
-    @NotBlank
-    @Schema(example = "99929922",
+    @Schema(example = "1024",
             description = "The number of records ready for ingest")
-    private Long consumeCount;
+    private Integer ingestReadyCount;
 
-    @NotBlank
     @Schema(example = "102410232",
             description = "The number of bytes ready for ingest")
     private Long consumeSize;
@@ -70,12 +67,12 @@ public class ConsumeTaskStatusDTO {
         this.consumeError = consumeError;
     }
 
-    public Long getConsumeCount() {
-        return consumeCount;
+    public Integer getIngestReadyCount() {
+        return ingestReadyCount;
     }
 
-    public void setConsumeCount(Long consumeCount) {
-        this.consumeCount = consumeCount;
+    public void setIngestReadyCount(Integer ingestReadyCount) {
+        this.ingestReadyCount = ingestReadyCount;
     }
 
     public Long getConsumeSize() {
@@ -93,7 +90,7 @@ public class ConsumeTaskStatusDTO {
                 ", streamId='" + streamId + '\'' +
                 ", consumeStatus=" + consumeStatus +
                 ", consumeError='" + consumeError + '\'' +
-                ", consumeCount=" + consumeCount +
+                ", ingestReadyCount=" + ingestReadyCount +
                 ", consumeSize=" + consumeSize +
                 '}';
     }

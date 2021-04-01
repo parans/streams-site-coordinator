@@ -22,6 +22,8 @@ import java.util.stream.Collectors;
 @Service
 public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
     private static final Logger logger = LoggerFactory.getLogger(DataIngestQueryManagerImpl.class);
+    
+    public static final String DI_SCHEDULE_OFF = "DI_SCHEDULE_OFF";
 
     @Autowired
     private DBConnectionPool dbConnectionPool;
@@ -29,9 +31,15 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
     @Autowired
     private StreamManager streamManager;
 
+    //Code refers to DI_SCHEDULE_OFF flag, setting it to true turns off the scheduling logic
+    
     @Override
     public void executeIngestQuery(Stream stream) throws IngestExecutionException, InvalidConfigException {
         String streamId = stream.getId();
+        if(System.getenv(DI_SCHEDULE_OFF)!=null){
+            logger.warn("DI_SCHEDULE_OFF flag is on , returning dummy success");
+            return;
+        }
         if (!streamManager.isAvailableForIngest(streamId)) {
             return;
         }
@@ -107,8 +115,9 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
         // Execute Update
         try(PreparedStatement preparedStatement  = connection.prepareStatement(query)) {
             // Blocking update - waits for all the ingest sequence to complete via QG - site coordinator - workers
+            logger.info("executeIngest() -> preparedStatement.executeUpdate()..");
             int rowsUpdated = preparedStatement.executeUpdate();
-            logger.info("Records imported into table: {}.{},  count: {}", databaseName, tableName, rowsUpdated);
+            logger.info("executeIngest() -> preparedStatement.executeUpdate() Records imported into table: {}.{},  count: {}", databaseName, tableName, rowsUpdated);
             return rowsUpdated;
         } catch (Throwable throwable) {
             logger.warn("Unable to execute INSERT SELECT query for stream- streamId: {}", streamId, throwable);

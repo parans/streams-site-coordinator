@@ -9,7 +9,7 @@ import java.util.Map;
         name = "KinesesConsumerConfig",
         description = "@TBD Configuration shard , offset map")
 public class KinesisConsumerConfigDTO {
-    @NotNull(message = "KinesesConsumerConfig->shardOffsets should not be null")
+    @NotNull(message = "KinesesConsumerOffsets->shardOffsets should not be null")
     @Schema(name = "shardOffsets",
             example = "{\"0\":\"100000\",\"1\":\"100000\",\"2\":\"0\"}",
             description = "Shard and readOffset map")

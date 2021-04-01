@@ -2,34 +2,22 @@ package com.teradata.streams.sitecoordinator.models;
 
 import java.util.List;
 
-import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.SystemType;
+import com.fasterxml.jackson.annotation.JsonSubTypes.Type;
 
-public class StreamSourceConfig {
-	protected String sourceName;
-	protected StartStreamRequestDTO.SystemType sourceSystemType;
-	protected List<String> partitionIds;
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "systemType")
+@JsonSubTypes({ @Type(value = KafkaStreamSourceConfig.class, name = "KAFKA"),
+	@Type(value = KinesisStreamSourceConfig.class, name = "KINESIS") })
+public abstract class StreamSourceConfig {
+	protected SystemType systemType;
 
-    public List<String> getPartitionIds() {
-		return partitionIds;
+	public abstract SystemType getSystemType();
+
+	public void setSystemType(SystemType systemType) {
+		this.systemType = systemType;
 	}
-
-	public void setPartitionIds(List<String> partitionIds) {
-		this.partitionIds = partitionIds;
-	}
-
-	public StartStreamRequestDTO.SystemType getSourceSystemType() {
-		return sourceSystemType;
-	}
-
-	public void setSourceSystemType(StartStreamRequestDTO.SystemType sourceSystemType) {
-		this.sourceSystemType = sourceSystemType;
-	}
-
-	public String getSourceName() {
-        return sourceName;
-    }
-
-    public void setSourceName(String sourceName) {
-        this.sourceName = sourceName;
-    }
+    
+	public abstract void setPartitons(List<String> partitons);
 }

@@ -3,14 +3,15 @@ package com.teradata.streams.sitecoordinator.dto.worker;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
-import java.util.Date;
+import javax.validation.constraints.NotNull;
 import java.util.Map;
 
 @Schema(
         name = "IngestTransferTaskStatus",
         description = "Ingest worker's transfer task status")
 public class IngestTransferTaskStatusDTO {
-    public enum Status {SUCCESS,FAILURE}
+    public enum Status {SUCCESS, FAILURE}
+
     @NotBlank
     @Schema(example = "6356ef02-6273-11eb-ae93-0242ac130002",
             description = "Unique Task ID")
@@ -26,40 +27,45 @@ public class IngestTransferTaskStatusDTO {
             description = "A unique ID associated with the QueryGrid query")
     private String queryId;
 
-    @NotBlank
     @Schema(example = "SUCCESS",
             description = "SUCCESS or FAILED")
     private Status transferStatus;
 
-    @NotBlank
     @Schema(example = "no error",
             description = "Error message if status is failed")
     private String transferError;
 
-    @NotBlank
     @Schema(example = "10242122",
             description = "The number of bytes transferred")
     private Long transferredBytes;
 
-    @NotBlank
     @Schema(example = "1024",
             description = "The number of records transferred")
-    private Long transferredCount;
+    private Integer transferredCount;
 
-    @NotBlank
-    @Schema(example = "2021-01-26T15:52:32.119Z",
-            description = "The start time of operation in ISO-8601 format")
-    private Date startTime;
+    @Schema(example = "123",
+            description = "Total Duration for QG Transfer for the query at the worker")
+    private Long durationMs;
 
-    @NotBlank
-    @Schema(example = "2021-01-26T15:52:34.002Z",
-            description = "The end time of the operation in ISO-8601 format")
-    private Date endTime;
-
-    @NotBlank
+    @NotNull
     @Schema(example = "{\"0\":\"100000\",\"1\":\"100000\",\"2\":\"0\"}",
             description = "The offsets associated with the last successfully transferred records")
     private Map<String, String> transferredOffsets;
+
+    @Override
+    public String toString() {
+        return "IngestTransferTaskStatusDTO{" +
+                "taskId='" + taskId + '\'' +
+                ", streamId='" + streamId + '\'' +
+                ", queryId='" + queryId + '\'' +
+                ", transferStatus=" + transferStatus +
+                ", transferError='" + transferError + '\'' +
+                ", transferredBytes=" + transferredBytes +
+                ", transferredCount=" + transferredCount +
+                ", durationMs=" + durationMs +
+                ", transferredOffsets=" + transferredOffsets +
+                '}';
+    }
 
     public String getTaskId() {
         return taskId;
@@ -109,28 +115,20 @@ public class IngestTransferTaskStatusDTO {
         this.transferredBytes = transferredBytes;
     }
 
-    public Long getTransferredCount() {
+    public Integer getTransferredCount() {
         return transferredCount;
     }
 
-    public void setTransferredCount(Long transferredCount) {
+    public void setTransferredCount(Integer transferredCount) {
         this.transferredCount = transferredCount;
     }
 
-    public Date getStartTime() {
-        return startTime;
+    public Long getDurationMs() {
+        return durationMs;
     }
 
-    public void setStartTime(Date startTime) {
-        this.startTime = startTime;
-    }
-
-    public Date getEndTime() {
-        return endTime;
-    }
-
-    public void setEndTime(Date endTime) {
-        this.endTime = endTime;
+    public void setDurationMs(Long durationMs) {
+        this.durationMs = durationMs;
     }
 
     public Map<String, String> getTransferredOffsets() {

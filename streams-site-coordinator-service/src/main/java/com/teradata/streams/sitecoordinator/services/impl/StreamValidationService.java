@@ -171,10 +171,10 @@ public class StreamValidationService {
     void validateSourceConfig(Stream stream) throws InvalidConfigException {
         String streamId = stream.getId();
         logger.debug("Validating source config for streamId: {}", streamId);
-        if(stream.getSourceConfig().getSourceSystemType() == StartStreamRequestDTO.SystemType.KAFKA){
+        if(stream.getSourceConfig().getSystemType() == StartStreamRequestDTO.SystemType.KAFKA){
             KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) stream.getSourceConfig();
-            KafkaConnectionConfigDTO kafkaConnectionConfigDTO = kafkaStreamSourceConfig.getKafkaConnectionConfigDTO();
-            KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getKafkaConsumerConfigDTO();
+            KafkaConnectionConfigDTO kafkaConnectionConfigDTO = kafkaStreamSourceConfig.getConnectionConfig();
+            KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
             String topic = kafkaConsumerConfigDTO.getTopicName();
             int partitionCount = kafkaLookupService.getTopicPartitionCount(kafkaConnectionConfigDTO, kafkaConsumerConfigDTO.getTopicName());
             logger.info("Validated Kafka Config -streamId: {}, topic: {}, partitionCount: {}",streamId,topic,partitionCount);

@@ -53,8 +53,8 @@ public class DataIngestSchedulerImpl implements DataIngestScheduler {
         };
         // @TODO - Scheduling at fixed interval . stop gap logic
         ScheduledFuture future = scheduledExecutorService.scheduleAtFixedRate(runnable,
-                streamSchedule.getIngestFrequency().toMillis(),
-                streamSchedule.getIngestFrequency().toMillis(),
+                20000L,
+                20000L,
                 TimeUnit.MILLISECONDS);
         futureRef.set(future);
         logger.warn("Registered the ingest Scheduled for Stream - streamId: {}", stream.getId());

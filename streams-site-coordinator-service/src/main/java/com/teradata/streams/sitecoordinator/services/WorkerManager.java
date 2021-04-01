@@ -60,12 +60,12 @@ public interface WorkerManager {
      *
      * @param streamId Unique Stream Id
      * @param workerId Worker Id for whom to fetch the work tasks
-     * @return List of Tasks for the worker
+     * @return Task for the worker
      * @throws InvalidStreamStateException when the stream is not active
      * @throws InvalidWorkerStateException when the worker Id is invalid or worker is in an ERROR state
      * @throws InvalidConfigException      when stream is not configured
      */
-    List<IngestWorkerAction> fetchActions(final String streamId, final String workerId) throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException;
+    IngestWorkerAction fetchActions(final String streamId, final String workerId) throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException;
 
     /**
      * Used by Site Coordinator
@@ -87,4 +87,17 @@ public interface WorkerManager {
      * @throws InvalidConfigException      when stream is not configured
      */
     void registerIngestWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException;
+
+    /**
+     *
+     * Gets worker Config
+     *
+     * @param streamId Unique Stream Id
+     * @param workerId Worker Id for whom to fetch the work tasks
+     * @return Worker Config
+     * @throws InvalidStreamStateException when the stream is not active
+     * @throws InvalidWorkerStateException when the worker Id is invalid or worker is in an ERROR state
+     * @throws InvalidConfigException      when stream is not configured
+     */
+    IngestWorkerAction fetchConfig(String streamId, String workerId) throws InvalidConfigException;
 }

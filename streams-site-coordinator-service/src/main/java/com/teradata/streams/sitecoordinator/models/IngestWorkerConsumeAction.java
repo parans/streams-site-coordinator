@@ -1,7 +1,6 @@
 package com.teradata.streams.sitecoordinator.models;
 
 public class IngestWorkerConsumeAction extends IngestWorkerAction {
-
     private StreamSourceConfig streamSourceConfig;
     private ShreddingConfig shreddingConfig;
 
@@ -28,5 +27,10 @@ public class IngestWorkerConsumeAction extends IngestWorkerAction {
         ingestWorkerConsumeAction.setStreamSourceConfig(stream.getSourceConfig());
         ingestWorkerConsumeAction.setShreddingConfig(stream.getShreddingConfig());
         return ingestWorkerConsumeAction;
+    }
+
+    @Override
+    public String getAction() {
+	return "consume";
     }
 }
