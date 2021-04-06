@@ -1,0 +1,61 @@
+pipeline {
+    agent {
+        docker {
+            image 'sdartifact.td.teradata.com:7001/streams-service/streams-build-image'
+            args '-v /var/run/docker.sock:/var/run/docker.sock'
+        }
+    }
+    environment {
+        ARTIFACTORY_API_USER = "va230079"
+        ARTIFACTORY_API_KEY = credentials("artifactory-api-key")
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [
+                        [name: '${ghprbActualCommit}']
+                    ],
+                    doGenerateSubmoduleConfigurations: false,
+                    extensions: [],
+                    submoduleCfg: [],
+                    userRemoteConfigs: [
+                        [
+                            credentialsId: 'streams-service-user',
+                            url: 'https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git'
+                        ]
+                    ]
+                ])
+            }
+        }
+        stage('Run Unit Tests') {
+            steps {
+                sh '''
+                    mvn \
+                        -Dartifactory.username=$ARTIFACTORY_API_USER \
+                        -Dartifactory.password=$ARTIFACTORY_API_KEY \
+                        clean install
+                '''
+            }
+        }
+        stage('sonar analysis') {
+            steps {
+                sh '''
+                    mvn sonar:sonar \
+                        -Dartifactory.username=$ARTIFACTORY_API_USER \
+                        -Dartifactory.password=$ARTIFACTORY_API_KEY \
+                        -Dsonar.pullrequest.base=${ghprbTargetBranch} \
+                        -Dsonar.pullrequest.branch=${ghprbSourceBranch} \
+                        -Dsonar.pullrequest.key=${ghprbPullId} \
+                        -Dsonar.pullrequest.github.repository=vantage-streams/streams-site-coordinator
+                '''
+            }
+        }
+    }
+    post {
+        always {
+            echo 'rm -rf *'
+        }
+    }
+}
