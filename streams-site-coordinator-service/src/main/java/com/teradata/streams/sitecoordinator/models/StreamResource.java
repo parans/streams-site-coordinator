@@ -18,6 +18,10 @@ public class StreamResource implements  Stream{
     public String getId() {
         return streamId;
     }
+    
+    public void setId(String streamId) {
+        this.streamId = streamId;
+    }
 
     @Override
     public String getControlPlaneTaskId() {

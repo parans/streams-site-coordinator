@@ -1,6 +1,5 @@
 package com.teradata.streams.sitecoordinator.services;
 
-import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.models.Stream;
 
 import java.sql.Connection;
@@ -21,5 +20,11 @@ public interface DBConnectionPool {
      * @throws Exception if unable to get a good connection for the Stream
      */
     Connection getJDBCConnection(Stream stream) throws Exception;
+    
+    /**
+     * 
+     * @param connection
+     */
+    void release(Stream stream, Connection connection);
 
 }

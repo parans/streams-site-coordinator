@@ -1,0 +1,156 @@
+package com.teradata.streams.sitecoordinator.services.scheduler;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+//import static org.junit.Assert.*;
+
+import java.sql.Connection;
+import java.util.Collections;
+import java.util.LinkedList;
+import java.util.stream.IntStream;
+
+//import org.junit.Test;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
+import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.StreamResource;
+import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
+import com.teradata.streams.sitecoordinator.services.scheduler.DatabaseIngestSchedulerImpl;
+import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
+import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask;
+
+public class DatabaseIngestSchedulerTest {
+
+    DatabaseIngestSchedulerImpl dbis;
+
+    LinkedList<String> data;
+
+    class DefaultTestStreamTask extends DefaultIngestTask {
+
+        String sid;
+
+        public DefaultTestStreamTask(Stream stream, long periodInMs) {
+            super(null, stream, periodInMs);
+            sid = stream.getId();
+        }
+
+        @Override
+        public void execute(Connection connection) {
+            try {
+                Thread.sleep(3000L);
+                System.out.println("Processing stream:" + sid);
+                data.add(sid);
+            } catch (InterruptedException e) {
+                // TODO Auto-generated catch block
+                e.printStackTrace();
+            }
+        }
+
+    }
+
+    public DatabaseIngestSchedulerTest() {
+        dbis = new DatabaseIngestSchedulerImpl(new DBConnectionPool() {
+            int cap = 3;
+            int size = 3;
+            Connection connection = Mockito.mock(Connection.class);
+
+            @Override
+            public Connection getJDBCConnection(Stream stream) throws Exception {
+                if (size == 0)
+                    return null;
+                size--;
+                return connection;
+            }
+
+            @Override
+            public void release(Stream stream, Connection connection) {
+                // TODO Auto-generated method stub
+                if (size == cap)
+                    return;
+                size++;
+            }
+        }, 3);
+        data = new LinkedList<>();
+        dbis.startUp();
+    }
+
+    @Test
+    public void testDataIngestScheduler() throws InterruptedException {
+        IntStream.range(0, 5).forEach(i -> {
+            StreamResource sr = new StreamResource();
+            sr.setId("stream" + i);
+            IngestTask st = new DefaultTestStreamTask(sr, 5000L);
+            try {
+                dbis.submit(st);
+            } catch (IngestSchedulerException e1) {
+                // TODO Auto-generated catch block
+                e1.printStackTrace();
+            }
+            try {
+                Thread.sleep(500L);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        });
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.signalReady("stream" + i);
+        });
+
+        Thread.sleep(15000);
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.signalTerminate("stream" + i);
+        });
+
+        dbis.shutDown();
+        Collections.sort(data);
+        IntStream.range(0, 5).forEach(i -> {
+            assertEquals("stream" + i, data.get(i));
+        });
+    }
+    
+    @Test
+    public void testDataIngestSchedulerRandomOder() throws InterruptedException {
+        IntStream.range(0, 5).forEach(i -> {
+            StreamResource sr = new StreamResource();
+            sr.setId("stream" + i);
+            IngestTask st = new DefaultTestStreamTask(sr, 5000L);
+            try {
+                dbis.submit(st);
+            } catch (IngestSchedulerException e1) {
+                // TODO Auto-generated catch block
+                e1.printStackTrace();
+            }
+            try {
+                Thread.sleep(500L);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        });
+
+        IntStream.range(0, 10).forEach(i -> {
+            dbis.signalReady("stream" + i%5);
+        });
+
+        Thread.sleep(5000);
+        
+        IntStream.range(0, 10).forEach(i -> {
+            dbis.signalReady("stream" + i%5);
+        });
+        
+        Thread.sleep(10000);
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.signalTerminate("stream" + i);
+        });
+
+        dbis.shutDown();
+        Collections.sort(data);
+        assertTrue(data.size() > 5);
+    }
+
+}

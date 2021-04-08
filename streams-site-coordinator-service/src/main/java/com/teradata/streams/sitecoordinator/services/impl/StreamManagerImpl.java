@@ -1,19 +1,23 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
+import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-
 @Service
 public class StreamManagerImpl implements StreamManager {
     Logger logger = LoggerFactory.getLogger(StreamManagerImpl.class);
+    
+    @Autowired
+    private DataIngestQueryManager dataIngestQueryManager;
 
     @Autowired
     private StreamValidationService streamValidationService;
@@ -28,7 +32,7 @@ public class StreamManagerImpl implements StreamManager {
     private WorkerOrchestratorService workerOrchestratorService;
 
     @Autowired
-    private  DataIngestScheduler dataIngestScheduler;
+    private DatabaseIngestScheduler dataIngestScheduler;
 
     @Autowired
     private SiteManager siteManager;
@@ -100,7 +104,12 @@ public class StreamManagerImpl implements StreamManager {
             // -  Number of records available to ingest
             // -  Stream Priority
             // -  Prior Error count / retries etc ...
-            dataIngestScheduler.submit(stream,new DefaultStreamSchedule());
+            try {
+                dataIngestScheduler.submit(new DefaultIngestTask(dataIngestQueryManager, stream));
+            } catch (IngestSchedulerException e) {
+                logger.error("Submit failed" + e);
+                return;
+            }
             // Set Stream State ACTIVE
             stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
 

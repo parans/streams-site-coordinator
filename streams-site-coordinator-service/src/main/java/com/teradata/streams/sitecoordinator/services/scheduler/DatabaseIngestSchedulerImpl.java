@@ -1,0 +1,263 @@
+package com.teradata.streams.sitecoordinator.services.scheduler;
+
+import java.sql.Connection;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import javax.annotation.PostConstruct;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
+import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
+import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
+import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask.IngestTaskStatus;
+
+/**
+ * A scheduler which facilitates the scheduling of database ingest tasks.
+ * Schedule m tasks on n resources. Where m = IngestTask and n = Number of
+ * Database connections.
+ * 
+ * @author sp186129
+ */
+
+@Service
+public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
+
+    private static Logger logger = LoggerFactory.getLogger(DatabaseIngestSchedulerImpl.class);
+
+    @Value("${site-coordinator.stream.db.maxConnectionsToPoolCount:20}")
+    private int maxThreadPoolSize;
+    
+    @Value("${site-coordinator.stream.db.schedulingIntervalMs:1000}")
+    private long schedulingIntervalMs;
+    
+    @Value("${site-coordinator.stream.db.initialDelayMs:5000}")
+    private long initialDelayMs;
+
+    //used by unit tests
+    public static final int DEFAULT_SCHEDULING_INTERVAL_MS = 1000;
+    public static final int DEFAULT_INITIAL_DELAY_MS = 5 * 1000;
+    
+    private Map<String, IngestTask> taskMap;
+    
+    @Autowired
+    private DBConnectionPool connectionPool;
+    
+    private ExecutorService taskExecutor;
+    private ScheduledExecutorService schedule;
+    private TaskQueue ingestTaskQueue;
+    private volatile boolean stop;
+
+    /**
+     * The scheduler logic. 
+     * 1.Picks tasks from the readyQueue 
+     * 2.Acquires a connection from the connection pool 
+     * 3.Hands off the task and the connection
+     * to a Java thread from a thread pool.
+     * 
+     * @return
+     */
+    void executeIngestTasks() {
+        while (!stop) {
+            logger.debug("scheduleLoop() - queue size : {}", ingestTaskQueue.size());
+            IngestTask streamTask = ingestTaskQueue.peek();
+            if (streamTask == null) {
+                break;
+            }
+
+            logger.debug("scheduleLoop() - streamId: {}, ready: {}", streamTask.getStream().getId(),
+                    streamTask.isRunnable());
+            if (!streamTask.isRunnable()) {
+                if (streamTask.getIngestTaskStatus() == IngestTaskStatus.TERMINATE) {
+                    ingestTaskQueue.poll();
+                    continue;
+                }
+                break;
+            }
+
+            Connection connection = null;
+            try {
+                connection = connectionPool.getJDBCConnection(streamTask.getStream());
+            } catch (InvalidConnectionStateException ice) {
+                //This exception is thrown if the connection for this stream is busy
+                logger.error("scheduleLoop() - acquire connection error: {}", ice);
+                // bump the scheduling criteria to so that this task is moved to later
+                streamTask.adjustSchedulingCriteria();
+                // continue picking the next task
+                continue;
+            } catch (Exception e) {
+                //This exception happens when a connection could not be opened
+                logger.error("scheduleLoop() - connection error: {}", e);
+                //No need to continue, coz a connection could not be acquired at this time
+                break;
+            }
+
+            logger.debug("scheduleLoop() - connection acquired:{}", connection);
+            try {
+                // Set the status of the task to running, if the status was set to terminate
+                // before the task began running then handle the exception and do not start the
+                // task
+                streamTask.setTaskStatus(IngestTaskStatus.RUNNING);
+            } catch (InvalidStateException e) {
+                // handle connection and handle task
+                logger.warn("Task is not in READY state, stream {} , {}", streamTask.getStream().getId(), e);
+                // release the acquired connection back to the pool
+                connectionPool.release(streamTask.getStream(), connection);
+                // we can continue to pick the next task
+                continue;
+            }
+
+            final Connection dbConnection = connection;
+            taskExecutor.submit(() -> {
+                this.work(streamTask, dbConnection);
+            });
+
+            logger.debug("scheduleLoop() - poll, stream : {}", streamTask.getStream().getId());
+            ingestTaskQueue.poll();
+        }
+    }
+    
+    
+    @PostConstruct
+    void init() {
+        this.stop = false;
+        this.taskMap = new ConcurrentHashMap<>();
+        this.ingestTaskQueue = new TaskQueue();
+        this.taskExecutor = Executors.newFixedThreadPool(maxThreadPoolSize);
+        this.schedule = Executors.newSingleThreadScheduledExecutor();
+    }
+
+    @Override
+    public void startUp() {
+        logger.info("startup() - starting up ingest scheduler");
+        Runnable scheduleLoop = () -> {
+            executeIngestTasks();
+        };
+        schedule.scheduleWithFixedDelay(scheduleLoop, initialDelayMs, schedulingIntervalMs,
+                TimeUnit.MILLISECONDS);
+    }
+    
+   /**
+    * The size of the thread pool must be same as size of the connection pool. If
+     * thread pool size is larger, additional threads will simply wait for a
+     * connection to be available
+    * @param connectionPool
+    * @param poolSize
+    */
+    public DatabaseIngestSchedulerImpl(DBConnectionPool connectionPool, int poolSize) {
+        this.connectionPool = connectionPool;
+        this.maxThreadPoolSize = poolSize;
+        this.initialDelayMs = DEFAULT_INITIAL_DELAY_MS;
+        this.schedulingIntervalMs = DEFAULT_SCHEDULING_INTERVAL_MS;
+        init();
+    }
+
+    public DatabaseIngestSchedulerImpl() {
+    }
+    
+    /**
+     * the unit of work that will be done by each thread in the thread pool. After task execution 
+     * release connection is called to release the connection back to the Connection pool
+     * thread pool.
+     * 
+     * @param ingestTask
+     * @param connection
+     * @return
+     */
+    private void work(final IngestTask ingestTask, final Connection connection) {
+        logger.debug("work() - begin execution, streamId: {}", ingestTask.getStream().getId());
+        
+         //This call does the actual work
+        ingestTask.execute(connection);
+
+         //Release the resource back into the pool
+        connectionPool.release(ingestTask.getStream(), connection);
+
+        logger.debug("work() - end execution, streamId: {}", ingestTask.getStream().getId());
+        
+        
+         //Set the status of the task to WAITING after execute, Do not put back into the
+         //ready queue yet
+        try {
+            ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
+        } catch (InvalidStateException e) {
+            logger.error("Invalid state, while running:" + e);
+            return;
+        }
+
+        if (ingestTask.isTerminated()) {
+            
+             //There was a stop while task was running, so do not put back into the queue or
+             //map, simply return
+            logger.info("Ingest Task terminated for streamId:{}", ingestTask.getStream().getId());
+            return;
+        }
+
+        // Adjust the scheduling criteria for this task for consecutive run
+        ingestTask.adjustSchedulingCriteria();
+
+        
+         //New ready signals while task was running, add back into the readyQueue
+        ingestTask.processPendingReadySignals(st -> ingestTaskQueue.offer(st));
+    }
+
+    @Override
+    public void submit(IngestTask ingestTask) throws IngestSchedulerException {
+        if (ingestTask == null) {
+            throw new IllegalArgumentException("null streamTask");
+        }
+        try {
+            ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
+        } catch (InvalidStateException e) {
+            logger.error("Cannot submit task, Task status invalid" + e);
+            throw new IngestSchedulerException("Cannot submit task", e);
+        }
+        logger.debug("submit() - stream streamId:{}, {}", ingestTask.getStream().getId(), ingestTask.getIngestTaskStatus());
+        taskMap.put(ingestTask.getStream().getId(), ingestTask);
+    }
+
+    @Override
+    public void signalReady(String streamId) {
+        logger.debug("Updating status to ready for streamId:{}", streamId);
+        if (streamId == null) {
+            throw new IllegalArgumentException("Streamid is null");
+        }
+        IngestTask ingestTask = taskMap.get(streamId);
+        boolean updated = false;
+        try {
+            updated = ingestTask.setTaskStatus(IngestTaskStatus.READY);
+        } catch (InvalidStateException e) {
+            logger.warn("Task status invalid" + e);
+        }
+        if (updated) {
+            ingestTaskQueue.offer(ingestTask);
+        }
+    }
+
+    @Override
+    public void signalTerminate(String streamId) {
+        logger.debug("Updating status to terminate for streamId:{}", streamId);
+        if (streamId == null) {
+            throw new IllegalArgumentException("Streamid is null");
+        }
+        IngestTask ingestTask = taskMap.remove(streamId);
+        ingestTask.setTaskStatus(IngestTaskStatus.TERMINATE);
+    }
+
+    @Override
+    public void shutDown() {
+        stop = true;
+        schedule.shutdown();
+    }
+}

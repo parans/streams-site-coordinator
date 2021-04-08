@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.RemovalCause;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import org.apache.commons.lang3.NotImplementedException;
@@ -20,12 +21,42 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
 public class DatabaseConnectionPoolImpl implements DBConnectionPool {
+    
     private  static  final Logger logger = LoggerFactory.getLogger(DatabaseConnectionPoolImpl.class);
+    
+    /**
+     * Wrapper over a Connection. The wrapper marks the connnection 
+     * as busy or free to use
+     *
+     */
+    private class StreamConnection {
 
-    private Cache<String, Connection> connectionByStreamIdMap;
+        private Connection connection;
+
+        private AtomicBoolean inUse;
+
+        public StreamConnection(Connection connection) {
+            this.connection = connection;
+            this.inUse = new AtomicBoolean(false);
+        }
+
+        Connection getConnectionAndMarkInUse() throws InvalidConnectionStateException {
+            if (!inUse.compareAndSet(false, true)) {
+                throw new InvalidConnectionStateException("Connection is busy");
+            }
+            return this.connection;
+        }
+
+        void markNotBusy() {
+            inUse.set(false);
+        }
+    }
+
+    private Cache<String, StreamConnection> connectionByStreamIdMap;
 
     @Value("${site-coordinator.stream.db.connectionTimeToLiveMinutes:5}")
     private int connectionTimeToLiveMinutes;
@@ -37,13 +68,16 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         connectionByStreamIdMap = Caffeine.newBuilder()
                 .maximumSize(maxConnectionsToPoolCount) // Maximum 20 active connections
                 .expireAfterAccess(connectionTimeToLiveMinutes, TimeUnit.MINUTES)
-                .removalListener((String steramId, Connection connection, RemovalCause cause) -> {
+                .removalListener((String streamId, StreamConnection connection, RemovalCause cause) -> {
                             if (connection != null) {
                                 try {
-                                    connection.close();
-                                    logger.info("Closed a previous connection for streamId: {}", steramId);
-                                } catch (Throwable t) {
+                                    connection.getConnectionAndMarkInUse().close();
+                                    logger.info("Closed a previous connection for streamId: {}", streamId);
+                                } catch (InvalidConnectionStateException e) {
                                     //Ignore
+                                    logger.warn("Connection not released, streamId: {}", streamId);
+                                } catch (SQLException sqle) {
+                                    logger.warn("SQLException while closing connection for streamId: {}", streamId, sqle);
                                 }
                             }
                         }
@@ -54,28 +88,33 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
 
     @Override
     public Connection getJDBCConnection(Stream stream) throws Exception {
+        Connection connection = null;
         String streamId = stream.getId();
         logger.debug("getJDBCConnection() begin - streamId: {}", streamId);
-        Connection connection = this.connectionByStreamIdMap.getIfPresent(streamId);
-        if (connection != null) {
+        StreamConnection streamConnection = this.connectionByStreamIdMap.getIfPresent(streamId);
+        if (streamConnection != null) {
             try {
+                connection = streamConnection.getConnectionAndMarkInUse();
                 connection.isValid(5);// Validate connection with 5 sec timeout
                 logger.debug("getJDBCConnection() returning cached connection- streamId: {}", streamId);
                 return connection;
+            } catch (InvalidConnectionStateException ex) {
+                logger.info("getJDBCConnection() Pooled connection is in use - streamId: {}", streamId);
+                throw ex;
             } catch (Exception ex) {
                 logger.info("getJDBCConnection() Pooled connection is invalid .. creating new - streamId: {}", streamId);
                 this.connectionByStreamIdMap.invalidate(streamId);
             }
         }
         connection = getFreshJDBCConnection(streamId, stream.getDatabaseConnectionConf());
-        connectionByStreamIdMap.put(streamId, connection);
+        streamConnection = new StreamConnection(connection);
+        connectionByStreamIdMap.put(streamId, new StreamConnection(connection));
         logger.debug("getJDBCConnection() returning new connection - streamId: {}", streamId);
-        return connection;
+        return streamConnection.getConnectionAndMarkInUse();
     }
-
+ 
     Connection getFreshJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception {
         Connection connection = createJDBCConnection(streamId, teradataConnectionConfDTO);
-        connectionByStreamIdMap.put(streamId, connection);
         logger.debug("getJDBCConnection() returning new connection streamId: {}", streamId);
         return connection;
     }
@@ -115,6 +154,7 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         if (teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("jwt")) {
             try {
                 connection = DriverManager.getConnection(url);
+                //TODO : set a connection timeout
             } catch (SQLException sqlException) {
                 throw new InvalidConfigException("Could not Connect to Destination DB", sqlException);
             }
@@ -128,5 +168,20 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
             }
         }
         return connection;
+    }
+
+    @Override
+    public void release(Stream stream, Connection connection) {
+        StreamConnection streamConnection = this.connectionByStreamIdMap.getIfPresent(stream.getId());
+        if (streamConnection != null) {
+            streamConnection.markNotBusy();
+        } else {
+            try {
+                connection.close();
+                logger.warn("release() - connection already removed from cache, streamId:{}", stream.getId());
+            } catch (SQLException e) {
+               logger.warn("release() - connection close error, streamId:{}", stream.getId(), e);
+            }
+        }
     }
 }

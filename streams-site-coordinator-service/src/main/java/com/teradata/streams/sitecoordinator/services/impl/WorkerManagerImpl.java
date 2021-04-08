@@ -1,9 +1,11 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
+import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO.Status;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
+import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
@@ -41,6 +43,9 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Autowired
     QGDataExportManager qgDataExportManager;
+    
+    @Autowired
+    private DatabaseIngestScheduler databaseIngestScheduler;
 
     @PostConstruct
     private void init() {
@@ -71,6 +76,7 @@ public class WorkerManagerImpl implements WorkerManager {
         }
 
     }
+    
     @Override
     public void reportConsumeStatus(String workerId,ConsumeTaskStatusDTO consumeTaskStatusDTO) throws InvalidStreamStateException, InvalidConfigException {
         logger.info("reportConsumeStatus() begin ,workerId: {}",workerId);
@@ -78,11 +84,14 @@ public class WorkerManagerImpl implements WorkerManager {
         // Validate Stream State
         checkIfStreamStateValid(streamId);
 
-        Stream stream = siteManager.getStream(streamId);
-        logger.debug("reportConsumeStatus() new consumeStatus ,workerId: {},consumeTaskStatusDTO: {}",workerId,consumeTaskStatusDTO);
+        logger.debug("reportConsumeStatus() new consumeStatus ,workerId: {},consumeTaskStatusDTO: {}", workerId,
+                consumeTaskStatusDTO);
         // Increment availability count
+        if (consumeTaskStatusDTO.getIngestReadyCount() > 0 && consumeTaskStatusDTO.getConsumeStatus() != Status.ERROR) {
+            databaseIngestScheduler.signalReady(streamId);
 
-
+        }
+        logger.debug("reportConsumeStatus() - signalReady(), streamId:{}", streamId);
     }
 
     @Override

@@ -4,7 +4,6 @@ import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRul
 import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.Stream;
-import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import com.teradata.streams.sitecoordinator.services.DataIngestQueryManager;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import org.slf4j.Logger;
@@ -26,15 +25,12 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
     public static final String DI_SCHEDULE_OFF = "DI_SCHEDULE_OFF";
 
     @Autowired
-    private DBConnectionPool dbConnectionPool;
-
-    @Autowired
     private StreamManager streamManager;
 
     //Code refers to DI_SCHEDULE_OFF flag, setting it to true turns off the scheduling logic
     
     @Override
-    public void executeIngestQuery(Stream stream) throws IngestExecutionException, InvalidConfigException {
+    public void executeIngestQuery(Stream stream, Connection connection) throws IngestExecutionException, InvalidConfigException {
         String streamId = stream.getId();
         if(System.getenv(DI_SCHEDULE_OFF)!=null){
             logger.warn("DI_SCHEDULE_OFF flag is on , returning dummy success");
@@ -49,7 +45,7 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
         int ingestCount;
         try {
             // Run Transacted
-            ingestCount = this.executeIngest(stream);
+            ingestCount = this.executeIngest(stream, connection);
             success = true;
         } catch (Throwable thr) {
             logger.warn("Ingest task failed for the stream - streamId: {}", stream.getId(), thr);
@@ -89,7 +85,7 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
         return querySb.toString();
     }
 
-    private int executeIngest(Stream stream) throws Exception {
+    private int executeIngest(Stream stream, Connection connection) throws Exception {
         String streamId = stream.getId();
 
         logger.info("executeIngest() Begin - streamId: {}", streamId);
@@ -107,10 +103,9 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
                 stream.getTargetTableConf().getTableName(),
                 streamId,
                 columnNames);
-        // Get Connection
-        Connection connection = dbConnectionPool.getJDBCConnection(stream);
+        
         if(connection == null){
-            throw new Exception( "Failed to get JDBC connection for the stream");
+            throw new Exception( "Connection parameter is null");
         }
         // Execute Update
         try(PreparedStatement preparedStatement  = connection.prepareStatement(query)) {
