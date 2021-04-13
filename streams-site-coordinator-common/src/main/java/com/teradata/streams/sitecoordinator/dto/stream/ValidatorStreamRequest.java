@@ -209,7 +209,7 @@ public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRe
             }
 
 
-            if (startStreamRequestDTO.getKinesisConsumerConfig() == null) {
+            if (startStreamRequestDTO.getKinesisConsumerOffsets() == null) {
                 addValidationErrorMessage(constraintValidatorContext,
                         "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.kinesisConsumerOffsets");
                 return false;

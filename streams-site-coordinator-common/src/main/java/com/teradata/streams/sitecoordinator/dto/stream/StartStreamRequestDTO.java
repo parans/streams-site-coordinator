@@ -53,7 +53,7 @@ public class StartStreamRequestDTO {
     @Valid
     @Schema(name = "kinesisConsumerOffsets",
             description = "Kinesis Consumer Offsets")
-    private KinesisConsumerConfigDTO kinesisConsumerConfig;
+    private KinesisConsumerConfigDTO kinesisConsumerOffsets;
 
     @NotNull(message = "StartStreamRequest->teradataConnectionConf should not be null")
     @Valid
@@ -127,12 +127,12 @@ public class StartStreamRequestDTO {
         this.kinesisConnectionConfig = kinesisConnectionConfig;
     }
 
-    public KinesisConsumerConfigDTO getKinesisConsumerConfig() {
-        return kinesisConsumerConfig;
+    public KinesisConsumerConfigDTO getKinesisConsumerOffsets() {
+        return kinesisConsumerOffsets;
     }
 
-    public void setKinesisConsumerConfig(KinesisConsumerConfigDTO kinesisConsumerConfig) {
-        this.kinesisConsumerConfig = kinesisConsumerConfig;
+    public void setKinesisConsumerOffsets(KinesisConsumerConfigDTO kinesisConsumerOffsets) {
+        this.kinesisConsumerOffsets = kinesisConsumerOffsets;
     }
 
     public TeradataConnectionConfDTO getTeradataConnectionConf() {
@@ -176,7 +176,7 @@ public class StartStreamRequestDTO {
                 ", kafkaConnectionConfig=" + kafkaConnectionConfig +
                 ", kafkaConsumerConfig=" + kafkaConsumerConfig +
                 ", kinesisConnectionConfig=" + kinesisConnectionConfig +
-                ", kinesisConsumerConfig=" + kinesisConsumerConfig +
+                ", kinesisConsumerConfig=" + kinesisConsumerOffsets +
                 ", teradataConnectionConf=" + teradataConnectionConf +
                 ", targetTableConf=" + targetTableConf +
                 ", transformationRules=" + transformationRules +

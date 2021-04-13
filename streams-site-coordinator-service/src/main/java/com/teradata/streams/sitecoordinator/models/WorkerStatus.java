@@ -7,7 +7,7 @@ import java.time.Duration;
  * @author  av25051
  */
 public class WorkerStatus {
-    public enum STATE {NEW,ONLINE,OFFLINE,ERROR}
+    public enum STATE {NEW,ONLINE,OFFLINE,ERROR,STOPPING}
     private STATE state;
     private long updatedTime;
     private  String errorStatusString;

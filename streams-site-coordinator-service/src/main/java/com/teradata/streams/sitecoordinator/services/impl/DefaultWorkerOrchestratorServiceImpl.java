@@ -17,4 +17,9 @@ public class DefaultWorkerOrchestratorServiceImpl implements WorkerOrchestratorS
 		 */
 	}
 
+	@Override
+	public void removeResources(Stream stream) {
+		// TODO - remove the worker containers for this stream from ECS/AWS/GCP etc ...
+	}
+
 }

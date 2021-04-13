@@ -1,12 +1,10 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.sitecoordinator.exceptions.CapacityException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidWorkerStateException;
-import com.teradata.streams.sitecoordinator.models.IngestWorkerConsumeAction;
 import com.teradata.streams.sitecoordinator.models.Stream;
-import com.teradata.streams.sitecoordinator.models.StreamSourceConfig;
+import com.teradata.streams.sitecoordinator.models.StreamStatus;
+import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
 import org.slf4j.Logger;
@@ -14,29 +12,27 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import javax.annotation.PostConstruct;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 @Service
 public class SiteManagerImpl implements SiteManager {
-    Logger logger = LoggerFactory.getLogger(SiteManagerImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(SiteManagerImpl.class);
 
-    private final static int THREAD_POOL_SIZE = 10;
-    private ExecutorService executorService;
+    private Map<String, Stream> streamByStreamIdMap;
 
-    Map<String, Stream> streamByStreamIdMap;
+    @Autowired
+    private DatabaseIngestScheduler databaseIngestScheduler;
+
+    @Autowired
+    private ScheduledExecutorService scheduledExecutorService;
 
     @Autowired
     private WorkerManager workerManager;
 
-    @PostConstruct
-    private void init() {
-        executorService = Executors.newFixedThreadPool(THREAD_POOL_SIZE);
-        streamByStreamIdMap = new HashMap<>();
+    public SiteManagerImpl() {
+        this.streamByStreamIdMap = new HashMap<>();
     }
 
     @Override
@@ -48,14 +44,31 @@ public class SiteManagerImpl implements SiteManager {
         try {
             workerManager.registerIngestWorkers(stream.getId());
             logger.info("Registered Workers with Worker Manager - streamId: {}", streamId);
-        } catch (Throwable e) {
-            logger.warn("registerStream() Failed (possible that the stream with same id was already registered) - streamId: {}", streamId,e);
-            throw new InvalidConfigException("Failed to register stream(possible duplicate)", e);
+        } catch (InvalidStreamStateException e) {
+            throw new InvalidConfigException("Failed to register Stream",e);
         }
 
         logger.info("registerStream() - Stream Registered streamId: {}",streamId);
 
         // TODO Notify Control plane of STREAM Started
+    }
+
+    @Override
+    public void unregisterStream(String streamId) throws InvalidConfigException, InvalidStreamStateException {
+        logger.info("invalidateStream() Begin - streamId: {}", streamId);
+        // Validate stream exists
+        Stream stream= getStream(streamId);
+        if(stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED){
+            logger.warn("invalidateStream() - stream is in STOPPED state, streamId: {}", streamId);
+            throw new InvalidConfigException("Stream is already in STOPPED state");
+        }
+        // Invalidate workers
+        workerManager.unregisterIngestWorkers(streamId);
+        // Remove stream
+        streamByStreamIdMap.remove(streamId);
+        logger.info("invalidateStream() Completed - streamId: {}", streamId);
+        // TODO Notify Control plane of STREAM invalidated
+
     }
 
     @Override

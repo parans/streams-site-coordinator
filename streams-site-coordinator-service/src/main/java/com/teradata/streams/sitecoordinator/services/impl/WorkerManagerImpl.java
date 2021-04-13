@@ -3,57 +3,68 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO.Status;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
-import com.teradata.streams.sitecoordinator.exceptions.*;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
-import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.PostConstruct;
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 
 @Service
 public class WorkerManagerImpl implements WorkerManager {
-
-    private final static Logger logger = LoggerFactory.getLogger(WorkerManagerImpl.class);
-    public static long DEFAULT_POLL_INTERVAL = 10L;
-    // Check worker health every 2 minutes
-    public static final  Duration WORKER_HEALTH_CHECK_INTERVAL = Duration.ofMinutes(2);
-    public static int MAX_COUNT = 5;
-
+    private static final Logger logger = LoggerFactory.getLogger(WorkerManagerImpl.class);
+    public static final long DEFAULT_POLL_INTERVAL = 10L;
     // streamId -> Map<workerId,Worker>
     private Map<String, Map<String, Worker>> workersByWorkerIdMapByStreamIdMap;
 
+    @Value("${site-coordinator.stream.worker.workerActiveCheckIntervalMinutes:2}")
+    private int workerActiveCheckIntervalMinutes;
+
     @Autowired
+    @Lazy
     SiteManager siteManager;
 
     @Autowired
-    QGDataExportManager qgDataExportManager;
-    
-    @Autowired
     private DatabaseIngestScheduler databaseIngestScheduler;
+
+    @Autowired
+    private ScheduledExecutorService scheduledExecutorService;
+
+    public WorkerManagerImpl(
+                             DatabaseIngestScheduler databaseIngestScheduler,
+                             ScheduledExecutorService scheduledExecutorService) {
+        this.databaseIngestScheduler = databaseIngestScheduler;
+        this.scheduledExecutorService = scheduledExecutorService;
+    }
 
     @PostConstruct
     private void init() {
-        workersByWorkerIdMapByStreamIdMap = new ConcurrentHashMap<>();
+        this.workersByWorkerIdMapByStreamIdMap = new ConcurrentHashMap<>();
+        // Register health check scheduled task
+        this.scheduledExecutorService.scheduleAtFixedRate(
+                this::checkWorkerHealth,
+                workerActiveCheckIntervalMinutes,
+                workerActiveCheckIntervalMinutes,
+                TimeUnit.MINUTES);
     }
 
     @Override
-    public void reportStatus(TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidConfigException, IngestExecutionException {
+    public void reportStatus(TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidConfigException {
         String workerId = taskRequestDTO.getIngestWorkerId();
         logger.info("reportStatus() Begin, workerId: {}",workerId);
 
@@ -62,54 +73,80 @@ public class WorkerManagerImpl implements WorkerManager {
         }
     }
 
-    private void checkIfStreamStateValid(String streamId) throws InvalidConfigException,InvalidStreamStateException{
+    /**
+     * Validates that the Stream exists and is not STOPPED
+     * @param streamId of the stream
+     * @return Valid Stream
+     * @throws InvalidConfigException when stream not configured
+     * @throws InvalidStreamStateException when stream is in STOPPED state
+     *
+     */
+    private Stream getStreamIfStreamIsValid(String streamId) throws InvalidConfigException,InvalidStreamStateException{
         if(siteManager.getStream(streamId) == null){
-            logger.info("Invalid Stream Id, streamId: {}",streamId);
+            logger.info("getStreamIfStreamIsValid() - Invalid Stream Id, streamId: {}",streamId);
             throw new InvalidConfigException("Invalid stream Id");
         }
-        if(siteManager.getStream(streamId).getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED){
-            logger.info("Invalid Stream state, streamId: {},state: {}, reason: {}",
+        // Implicitly checks stream existence
+        Stream stream = siteManager.getStream(streamId);
+        if(stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED){
+            logger.info("getStreamIfStreamIsValid() - Invalid Stream state, streamId: {},state: {}, reason: {}",
                     streamId,
                     siteManager.getStream(streamId).getStreamStatus().getCurrentState().get(),
                     siteManager.getStream(streamId).getStreamStatus().getReason());
             throw new InvalidStreamStateException("Invalid stream Id");
         }
-
+        return stream;
     }
-    
+
+    private Worker getWorkerIfWorkerIsValid(Stream stream, String workerId) throws InvalidStreamStateException {
+        String streamId = stream.getId();
+        // Get Map of all workers assigned to the Stream
+        if (!workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
+            logger.warn("getWorkerIfWorkerValid() - Stream does not have workers assigned streamId: {}, workerId: {}", streamId, workerId);
+            throw new InvalidStreamStateException("stream does not have workers assigned to it");
+        }
+        Map<String, Worker> ingestWorkerByWorkerIdMap = workersByWorkerIdMapByStreamIdMap.get(streamId);
+        //Get Worker
+        if(!ingestWorkerByWorkerIdMap.containsKey(workerId)){
+            logger.warn("getWorkerIfWorkerValid() - Worker Id is not valid for this stream streamId: {}, workerId: {}", streamId, workerId);
+            throw new InvalidStreamStateException("workerId is not valid for the stream");
+        }
+        Worker worker = ingestWorkerByWorkerIdMap.get(workerId);
+        // Check if the Worker is not in a STOPPING state
+        if(worker.getWorkerStatus().getState() == WorkerStatus.STATE.STOPPING){
+            logger.warn("submitAction() - worker is in a STOPPING state, no more actions possible. streamId: {}, workerId: {}", streamId, workerId);
+            throw new InvalidStreamStateException("worker is in invalid state");
+        }
+        return  worker;
+    }
+
     @Override
     public void reportConsumeStatus(String workerId,ConsumeTaskStatusDTO consumeTaskStatusDTO) throws InvalidStreamStateException, InvalidConfigException {
         logger.info("reportConsumeStatus() begin ,workerId: {}",workerId);
         String streamId = consumeTaskStatusDTO.getStreamId();
-        // Validate Stream State
-        checkIfStreamStateValid(streamId);
-
+        // Get Validated Stream
+        Stream stream = getStreamIfStreamIsValid(streamId);
+        // Get Validated Worker
+        getWorkerIfWorkerIsValid(stream,workerId);
         logger.debug("reportConsumeStatus() new consumeStatus ,workerId: {},consumeTaskStatusDTO: {}", workerId,
                 consumeTaskStatusDTO);
         // Increment availability count
         if (consumeTaskStatusDTO.getIngestReadyCount() > 0 && consumeTaskStatusDTO.getConsumeStatus() != Status.ERROR) {
             databaseIngestScheduler.signalReady(streamId);
-
         }
         logger.debug("reportConsumeStatus() - signalReady(), streamId:{}", streamId);
     }
 
     @Override
-    public boolean submitAction(IngestWorkerAction ingestWorkerAction) throws InvalidStreamStateException, InvalidConfigException {
+    public boolean submitAction(IngestWorkerAction ingestWorkerAction)
+            throws InvalidStreamStateException, InvalidConfigException {
         logger.info("Submit IngestWorkerAction action");
         String streamId = ingestWorkerAction.getStreamId();
         String workerId = ingestWorkerAction.getWorkerId();
-        // Validate Stream State
-        checkIfStreamStateValid(streamId);
-
-        // Get Map of all workers assigned to the Stream
-        if (!workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
-            logger.warn("submitAction() - Unable to validate worker. Possibly stream allocation plan not yet registered, " +
-                    "workerId: {}, streamId: {}", workerId, streamId);
-            throw new InvalidStreamStateException("Unable to validate workerId");
-        }
-        Map<String, Worker> streamWorkersByWorkerIdMap = workersByWorkerIdMapByStreamIdMap.get(streamId);
-        Worker worker = streamWorkersByWorkerIdMap.getOrDefault(workerId, new WorkerResource(workerId));
+        // Get Validated Stream
+        Stream stream = getStreamIfStreamIsValid(streamId);
+        // Get Validated Worker
+        Worker worker = getWorkerIfWorkerIsValid(stream,workerId);
         // Add task to Worker TaskQueue
         return worker.offerToDo(ingestWorkerAction);
     }
@@ -117,33 +154,30 @@ public class WorkerManagerImpl implements WorkerManager {
     @Override
     public IngestWorkerAction fetchActions(String streamId, String workerId) throws InvalidStreamStateException, InvalidConfigException {
         logger.info("Fetching IngestWorkerActions streamId: {}, workerId: {}", streamId, workerId);
-        // Validate Stream State
-        checkIfStreamStateValid(streamId);
-        // Get Map of all workers assigned to the Stream
-        if (!workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
-            logger.warn("Unable to validate worker. Possibly stream allocation plan not yet registered, " +
-                    "workerId: {}, streamId: {}", workerId, streamId);
-            throw new InvalidStreamStateException("Unable to validate workerId");
+        // Get Validated Stream
+        Stream stream = getStreamIfStreamIsValid(streamId);
+        // Get Validated Worker
+        Worker worker = getWorkerIfWorkerIsValid(stream,workerId);
+        // Add task to Worker TaskQueue
+        IngestWorkerAction action = null;
+        try {
+            action = worker.getTodoQueue().poll(DEFAULT_POLL_INTERVAL, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            logger.info("Fetching IngestWorkerActions - no new actions available. streamId: {}, workerId: {}", streamId, workerId);
+            Thread.currentThread().interrupt();
         }
-        Map<String, Worker> streamWorkersByWorkerIdMap = workersByWorkerIdMapByStreamIdMap.get(streamId);
-        Worker worker = streamWorkersByWorkerIdMap.getOrDefault(workerId, new WorkerResource(workerId));
-            IngestWorkerAction action = null;
-            try {
-                action = worker.getTodoQueue().poll(DEFAULT_POLL_INTERVAL, TimeUnit.MILLISECONDS);
-            } catch (InterruptedException e) {
-                logger.info("Fetching IngestWorkerActions - no new actions available. streamId: {}, workerId: {}", streamId, workerId);
-            }
         return action;
     }
 
     @Override
     public List<Worker> getActiveWorkers(String streamId) throws InvalidConfigException, InvalidStreamStateException {
         if (!this.workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
-            logger.warn("Workers not registerd with Work Manager for stream streamId: {}", streamId);
+            logger.warn("Workers not registered with Work Manager for stream streamId: {}", streamId);
             throw new InvalidConfigException("Stream not configured");
         }
-        // Validate Stream State
-        checkIfStreamStateValid(streamId);
+        // Get Validated Stream
+        getStreamIfStreamIsValid(streamId);
+
         return workersByWorkerIdMapByStreamIdMap
                 .get(streamId)
                 .values()
@@ -153,48 +187,78 @@ public class WorkerManagerImpl implements WorkerManager {
     }
 
     @Override
+    public void unregisterIngestWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException {
+        logger.debug("inValidateIngestWorkers() begin - streamId: {}",streamId);
+        // Get Validated Stream
+        getStreamIfStreamIsValid(streamId);
+
+        // Get Map of all workers assigned to the Stream
+        if (!workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
+            logger.warn("inValidateIngestWorkers() - Stream does not have workers assigned  " +
+                    "streamId: {}", streamId);
+            throw new InvalidStreamStateException("stream does not have workers assigned to it");
+        }
+
+        List<String> allWorkerIdList = new ArrayList<>(workersByWorkerIdMapByStreamIdMap
+                .get(streamId).keySet());
+        // Send a stop action to all the workers
+        allWorkerIdList.forEach(workerId ->{
+            try {
+                submitAction(new IngestWorkerStopAction(streamId,workerId));
+            } catch (InvalidStreamStateException|InvalidConfigException e) {
+                logger.warn("inValidateIngestWorkers() - Could not submit stop action " +
+                        "streamId: {}, workerId: {}", streamId,workerId,e);
+            }
+        });
+        // Wait for a maximum of 1 minute to let the workers pick the stop task
+        // Workers will be force terminated by container runtime anyways
+        long timeNow = System.currentTimeMillis();
+        while(System.currentTimeMillis() -timeNow < Duration.ofMinutes(1).toMillis()){
+            Iterator<Map.Entry<String, Worker>> iterator = workersByWorkerIdMapByStreamIdMap
+                    .get(streamId)
+                    .entrySet()
+                    .iterator();
+            // Remove workers in NON active state and those that are ACTIVE but picked up the stop action
+            iterator.forEachRemaining(workerIdAndIngestWorker->{
+                if(workerIdAndIngestWorker.getValue().getWorkerStatus().getState()!= WorkerStatus.STATE.ONLINE
+                        || workerIdAndIngestWorker.getValue().getTodoQueue().isEmpty()){
+                    iterator.remove();
+                    logger.info("inValidateIngestWorkers() - Worker Invalidated " +
+                            "streamId: {}, workerId: {}", streamId,workerIdAndIngestWorker.getKey());                }
+            });
+            if (workersByWorkerIdMapByStreamIdMap
+                    .get(streamId).size() ==0){
+                workersByWorkerIdMapByStreamIdMap.remove(streamId);
+                logger.info("inValidateIngestWorkers() - All workers invalidated");
+                break;
+            }
+            // Wait a few seconds
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        logger.debug("inValidateIngestWorkers() completed - streamId: {}",streamId);
+    }
+
+    @Override
     public void registerIngestWorkers(String streamId) throws InvalidStreamStateException ,InvalidConfigException{
+        logger.debug("registerIngestWorkers() begin - streamId: {}",streamId);
+        //Get stream - implicitly checks stream exists
+        Stream stream = siteManager.getStream(streamId);
+
+        // Check if workers already assigned
         if (workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
             logger.warn("Workers already registered for the stream streamId: {}", streamId);
             throw new InvalidStreamStateException("Can not re-register a stream allocation plan for a stream");
         }
-        Stream stream = siteManager.getStream(streamId);
-        // Get Map of all workers assigned to the Stream
-        Map<String, Worker> streamWorkersByWorkerIdMap = new HashMap<>();
+        Map<String, Worker> ingestWorkerByWorkerIdMap = new HashMap<>();
+
         StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
-        streamAllocationPlan.workers.forEach(workerId -> streamWorkersByWorkerIdMap.put(workerId, new WorkerResource(workerId)));
-        workersByWorkerIdMapByStreamIdMap.put(streamId,streamWorkersByWorkerIdMap);
-        logger.debug("Added Ingest Workers for Stream - streamId: {}, workers: {}",streamId,streamWorkersByWorkerIdMap);
-        //Create consume action for each worker, submitConsumeTaskToEachWorkerInStream(streamId);
-
-    }
-
-    private void submitConsumeTaskToEachWorkerInStream(String streamId) throws InvalidConfigException {
-        logger.info("submitConsumeTaskToEachWorkerInStream() Begin - streamId: {}",streamId);
-        Stream stream = siteManager.getStream(streamId);
-        StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
-        List<String> workerIds = streamAllocationPlan.workers;
-        boolean workSubmittedToAllWorkers = workerIds.stream().allMatch(workerId -> {
-            try {
-                submitNewConsumeAction(streamId,workerId);
-                return true;
-            } catch ( InvalidStreamStateException | InvalidConfigException e) {
-                logger.warn("registerStream() - Failed to submit new consume task to worker, workerId: {}, streamId: {}", workerId, streamId, e);
-            }
-            return false;
-        });
-        logger.info("After workSubmittedToAllWorkers {}",workSubmittedToAllWorkers);
-        if (!workSubmittedToAllWorkers) {
-            logger.warn("registerStream() - Could not enqueue consume task for all workers(possible misconfiguration). streamId: {}", streamId);
-            throw new InvalidConfigException("Could not enqueue consume task for all workers(possible misconfiguration)");
-        }
-    }
-
-    private  void submitNewConsumeAction(String streamId,String workerId) throws InvalidConfigException, InvalidStreamStateException {
-        logger.info("submitNewConsumeAction() Begin - streamId: {},workerId: {}",streamId,workerId);
-
-        this.submitAction(fetchConfig(streamId,workerId));
-        logger.info("submitNewConsumeAction() OK - streamId: {},workerId: {}",streamId,workerId);
+        streamAllocationPlan.workers.forEach(workerId -> ingestWorkerByWorkerIdMap.put(workerId, new WorkerResource(workerId)));
+        workersByWorkerIdMapByStreamIdMap.put(streamId,ingestWorkerByWorkerIdMap);
+        logger.debug("registerIngestWorkers() added workers - streamId: {}, worker list: {}",streamId,streamAllocationPlan.workers);
     }
 
     @Override
@@ -210,25 +274,21 @@ public class WorkerManagerImpl implements WorkerManager {
         return ingestWorkerConsumeAction;
     }
 
-    // Every 5 minutes
-    @Scheduled(fixedDelay = 5*60*1000, initialDelay = 5*60*1000)
     private void checkWorkerHealth() {
-    // Loop through all the workers and if a worker has a last update older than 1 minute then mark it offline
-        long inActiveIfUpdatedBefore = System.currentTimeMillis() - WORKER_HEALTH_CHECK_INTERVAL.toMillis();
+        // Loop through all the workers and if a worker has a last update older than 1 minute then mark it offline
+        long inactiveIfNotUpdatedSince = System.currentTimeMillis() -
+                Duration.ofMinutes(workerActiveCheckIntervalMinutes).toMillis();
+        // TODO - What should we do when a worker remains inactive for extended duration of time
+        // JIRA - https://jira.td.teradata.com/jira/browse/STREAMING-603
         workersByWorkerIdMapByStreamIdMap
                 .forEach((streamId, value) -> {
                     logger.info("Checking worker health for streamId: {}", streamId);
                     for (Map.Entry<String, Worker> workerEntry : value.entrySet()) {
                         String workerId = workerEntry.getKey();
                         logger.info("Checking worker health for streamId: {}, workerId: {}", streamId, workerId);
-                        if (workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inActiveIfUpdatedBefore)) {
+                        // if worker did not ping Site coordinator with in workerActiveCheckIntervalMinutes
+                        if (workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inactiveIfNotUpdatedSince)) {
                             logger.warn("Worker marked inactive  streamId: {}, workerId: {}", streamId, workerId);
-                            // Enqueue a consume action for when the worker retries to connect again
-                            try {
-                                submitNewConsumeAction(streamId, workerId);
-                            } catch (InvalidConfigException | InvalidStreamStateException e) {
-                                logger.warn("Failed to set REVIVE task for INACTIVE worker for streamId: {}, workerId: {}", streamId, workerId, e);
-                            }
                         }
                     }
                 });

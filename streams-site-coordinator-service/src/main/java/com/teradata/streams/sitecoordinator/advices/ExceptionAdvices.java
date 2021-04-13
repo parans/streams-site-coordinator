@@ -1,38 +1,96 @@
 package com.teradata.streams.sitecoordinator.advices;
 
+import com.teradata.streams.api.common.external.ErrorDto;
+import com.teradata.streams.sitecoordinator.exceptions.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.ObjectError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.context.request.WebRequest;
 
-import com.teradata.streams.api.common.external.ErrorDto;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @ControllerAdvice
 public class ExceptionAdvices {
 	
-	private static Logger logger = LoggerFactory.getLogger(ExceptionAdvices.class);
+	private static final Logger logger = LoggerFactory.getLogger(ExceptionAdvices.class);
 
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<ErrorDto> handleValidationExceptions(InvalidRequestException ex) {
-
+        logger.warn("handleValidationExceptions() - message: {}",ex.getMessage());
         ErrorDto errorDto = new ErrorDto();
         errorDto.setMessage(ex.getMessage());
-        String errorMessage = "Request has validation errors.";
-        logger.error(errorMessage, ex);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDto);
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorDto> handleExceptions(Exception ex) {
-        String errorMessage = "Error occurred while processing request";
-        logger.error(errorMessage, ex);
+        logger.warn("handleExceptions() - message: {}",ex.getMessage());
         ErrorDto errorDto = new ErrorDto();
-        errorDto.setMessage(errorMessage);
+        errorDto.setMessage(ex.getMessage());
         return new ResponseEntity<>(errorDto, HttpStatus.INTERNAL_SERVER_ERROR);
     }
+
+    /**
+     * Error Handler for Validation failures
+     */
+    @ExceptionHandler(value = {MethodArgumentNotValidException.class})
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
+        logger.warn("handleMethodArgumentNotValid() in VALIDATION - message: {}",ex.getMessage());
+        // @TODO Add this error to metrics monitoring
+        ErrorDto errorDto = new ErrorDto();
+        StringBuilder errorMessageString = new StringBuilder();
+        errorMessageString.append("Schema Validation Error -")
+                .append(ex.getMessage()).append("; ");
+        List<String> details = ex.getAllErrors()
+                .stream()
+                .map(ObjectError::getDefaultMessage)
+                .collect(Collectors.toList());
+        errorMessageString.append(String.join(";",details));
+        errorDto.setMessage(errorMessageString.toString());
+        return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
+
+    }
+
+    @ExceptionHandler(value
+            = {SQLException.class, RuntimeException.class,
+            AssertionError.class, InterruptedException.class, Throwable.class})
+    protected ResponseEntity<Object> handleRequestProcessingException(
+            Throwable ex, WebRequest request) {
+        logger.warn("handleRequestProcessingException() in VALIDATION - message: {}",ex.getMessage());
+        // @TODO Add this error to metrics monitoring
+        ErrorDto errorDto = new ErrorDto();
+        errorDto.setMessage(ex.getMessage());
+        return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
+    }
+
+
+    @ExceptionHandler(value
+            = {InvalidConfigException.class, CapacityException.class, IngestExecutionException.class,
+            InvalidWorkerStateException.class, InvalidStreamStateException.class})
+    protected ResponseEntity<Object> handleApplicationErrors(
+            Throwable ex, WebRequest request) {
+        logger.warn("handleApplicationErrors() in VALIDATION - message: {}",ex.getMessage());
+        // @TODO Add this error to metrics monitoring
+        ErrorDto errorDto = new ErrorDto();
+        StringBuilder errorMessageString = new StringBuilder();
+        errorMessageString.append(ex.getClass().getSimpleName()).append(" - ")
+                .append(ex.getMessage()).append("; ");
+        if(ex.getStackTrace()!=null){
+            StackTraceElement stackTraceElement = ex.getStackTrace()[0];
+            errorMessageString.append(String.format("Code location: %s -> %s() [ line - %s ]",
+                    stackTraceElement.getClassName(),stackTraceElement.getMethodName(),stackTraceElement.getLineNumber()));
+        }
+        errorDto.setMessage(errorMessageString.toString());
+        return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
+    }
+
 }

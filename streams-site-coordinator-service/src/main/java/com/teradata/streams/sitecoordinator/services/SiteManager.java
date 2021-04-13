@@ -15,15 +15,23 @@ public interface SiteManager {
 
     /**
      *
-     * Registers a Stream and Stream Allocation Plan
-     * + schedules various ingest tasks for the Stream
-     * + TODO occasionally logs metrics about the Steam Data Transfers
+     * Registers a Stream and creates site coordinator resources needed for it.
      *
      * @param stream  New Stream
-     * @throws InvalidConfigException if Stream is not Found
+     * @throws InvalidConfigException if stream configuration is not correct
      *
      */
     void registerStream(Stream stream) throws InvalidConfigException;
+
+    /**
+     *
+     * Invalidates and cleans up stream resources on site coordinator
+     * NOTE - This operation does not stop the container processes
+     * @param streamId Unique Stream Id
+     * @throws InvalidConfigException if Stream is not Found
+     *
+     */
+    void unregisterStream(String streamId) throws InvalidConfigException, InvalidStreamStateException;
 
     /**
      *

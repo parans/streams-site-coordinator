@@ -18,6 +18,9 @@
         <Logger name="com.teradata.streams" level="DEBUG" additivity="false">
             <AppenderRef ref="Console"/>
         </Logger>
+        <Logger name="com.teradata.streams.sitecoordinator.services.scheduler" level="INFO" additivity="false">
+            <AppenderRef ref="Console"/>
+        </Logger>
     </loggers>
 
 </configuration>

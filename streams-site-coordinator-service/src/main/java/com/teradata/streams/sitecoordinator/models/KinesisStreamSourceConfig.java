@@ -9,37 +9,37 @@ import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.SystemType;
 
 public class KinesisStreamSourceConfig extends StreamSourceConfig {
-	private KinesisConnectionConfigDTO kinesisConnectionConfigDTO;
-	private KinesisConsumerConfigDTO kinesisConsumerConfigDTO;
-	
-	public KinesisConnectionConfigDTO getKinesisConnectionConfigDTO() {
-		return kinesisConnectionConfigDTO;
-	}
-	public void setKinesisConnectionConfigDTO(KinesisConnectionConfigDTO kinesisConnectionConfigDTO) {
-		this.kinesisConnectionConfigDTO = kinesisConnectionConfigDTO;
-	}
-	public KinesisConsumerConfigDTO getKinesisConsumerConfigDTO() {
-		return kinesisConsumerConfigDTO;
-	}
-	public void setKinesisConsumerConfigDTO(KinesisConsumerConfigDTO kinesisConsumerConfigDTO) {
-		this.kinesisConsumerConfigDTO = kinesisConsumerConfigDTO;
-	}
-	@Override
-	public void setPartitons(List<String> partitons) {
-		//TODO: kinesis is currently unsupported
-		throw new UnsupportedOperationException("Kinesis is not supported");
-	}
-	
-	@Override
-	public SystemType getSystemType() {
-		return SystemType.KINESIS;
-	}
-	
-	public static StreamSourceConfig from(StartStreamRequestDTO startStreamRequestDTO) {
+    private KinesisConnectionConfigDTO kinesisConnectionConfigDTO;
+    private KinesisConsumerConfigDTO kinesisConsumerConfigDTO;
+
+    public KinesisConnectionConfigDTO getKinesisConnectionConfigDTO() {
+        return kinesisConnectionConfigDTO;
+    }
+    public void setKinesisConnectionConfigDTO(KinesisConnectionConfigDTO kinesisConnectionConfigDTO) {
+        this.kinesisConnectionConfigDTO = kinesisConnectionConfigDTO;
+    }
+    public KinesisConsumerConfigDTO getKinesisConsumerConfigDTO() {
+        return kinesisConsumerConfigDTO;
+    }
+    public void setKinesisConsumerConfigDTO(KinesisConsumerConfigDTO kinesisConsumerConfigDTO) {
+        this.kinesisConsumerConfigDTO = kinesisConsumerConfigDTO;
+    }
+    @Override
+    public void setPartitons(List<String> partitons) {
+        //TODO: kinesis is currently unsupported
+        throw new UnsupportedOperationException("Kinesis is not supported");
+    }
+
+    @Override
+    public SystemType getSystemType() {
+        return SystemType.KINESIS;
+    }
+
+    public static StreamSourceConfig from(StartStreamRequestDTO startStreamRequestDTO) {
         KinesisStreamSourceConfig kinesisStreamSourceConfig = new KinesisStreamSourceConfig();
         // @TODO get source system name
         kinesisStreamSourceConfig.setKinesisConnectionConfigDTO(startStreamRequestDTO.getKinesisConnectionConfig());
-        kinesisStreamSourceConfig.setKinesisConsumerConfigDTO(startStreamRequestDTO.getKinesisConsumerConfig());
+        kinesisStreamSourceConfig.setKinesisConsumerConfigDTO(startStreamRequestDTO.getKinesisConsumerOffsets());
         return kinesisStreamSourceConfig;
     }
 }

@@ -1,23 +1,27 @@
 package com.teradata.streams.sitecoordinator;
-import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 
+import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.ApplicationArguments;
-import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.context.event.EventListener;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+
+import javax.annotation.PreDestroy;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+
 @Configuration
-public class AppConfig implements ApplicationRunner {
-    public static Logger logger = LoggerFactory.getLogger(AppConfig.class);
+public class AppConfig {
+    public static final Logger logger = LoggerFactory.getLogger(AppConfig.class);
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
@@ -43,19 +47,28 @@ public class AppConfig implements ApplicationRunner {
         bean.setValidationMessageSource(messageSource());
         return bean;
     }
-    
+
+    /**
+     * Singleton single threaded Executor used for running short lived Site Coordinator tasks
+     * used across Site Coordinator Services
+     */
     @Bean
-    public static PropertySourcesPlaceholderConfigurer propertySourcesPlaceholderConfigurer() {
-        return new PropertySourcesPlaceholderConfigurer();
+    public ScheduledExecutorService scheduledExecutorService(){
+        return Executors.newSingleThreadScheduledExecutor();
     }
-    
+
     @Autowired
     DatabaseIngestScheduler databaseIngestScheduler;
-    
-    @Override
-    public void run(ApplicationArguments args) throws Exception {
+
+    @EventListener
+    public void onApplicationReadyEvent(ApplicationReadyEvent event) {
         logger.info("startup()");
         databaseIngestScheduler.startUp();
     }
-    // TODO Add shutdown hook to call shutdown
+    @PreDestroy
+    private void shutdown(){
+        logger.info("shutdown()");
+        databaseIngestScheduler.shutDown();
+    }
+
 }

@@ -3,6 +3,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
 import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class StreamManagerImpl implements StreamManager {
-    Logger logger = LoggerFactory.getLogger(StreamManagerImpl.class);
+    private static final Logger logger = LoggerFactory.getLogger(StreamManagerImpl.class);
     
     @Autowired
     private DataIngestQueryManager dataIngestQueryManager;
@@ -43,15 +44,9 @@ public class StreamManagerImpl implements StreamManager {
      * @throws InvalidConfigException      when stream is not configured
      */
     void validateConfiguration(Stream stream) throws InvalidConfigException {
-        try {
-            streamValidationService.validateSourceConfig(stream);
-            streamValidationService.validateColumnConfig(stream);
-        } catch (Throwable th) {
-            logger.warn("Failed to validate resources needed for stream activation, stream: {}", stream, th);
-            throw new InvalidConfigException("Failed to validate resources needed for stream activation");
-        }
+        streamValidationService.validateSourceConfig(stream);
+        streamValidationService.validateColumnConfig(stream);
     }
-
 
     @Override
     public void startStream(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException{
@@ -61,67 +56,77 @@ public class StreamManagerImpl implements StreamManager {
         StreamResource stream = StreamResource.from(startStreamRequestDTO);
         // Validate Stream
         logger.debug("startStream() Begin Validation streamId: {}", streamId);
+        validateConfiguration(stream);
 
-        streamValidationService.validateSourceConfig(stream);
-        streamValidationService.validateColumnConfig(stream);
         logger.debug("startStream() Validation OK streamId: {}", streamId);
 
+        // Async - Start Stream
         Runnable startStreamTask = () -> {
-
-            //StreamAllocationPlan is the output of function
-			try {
-				StreamAllocationPlan sap = provisionerService.provision(stream);
-				stream.setStreamAllocationPlan(sap);
-			} catch (InvalidConfigException e1) {
-				logger.error("startStream() - StreamAllocationPlan failed streamId: {}", streamId, e1);
-			}
-
-            logger.info("startStream()  StreamAllocation Plan Created streamId: {}", streamId);
-
-            //Orchestrator service handles the allocation of workers asynchronously
-            // This will get the workers provisioned
-            workerOrchestratorService.orchestrate(stream);
-            logger.info("startStream()  Resources Provisioned streamId: {}", streamId);
-
-            //TODO : report status of stream PROVISIONED on Control Plane
-
-            /*
-                Register the Stream with Site Manager.
-                Site Manager will take care of setting up worker configuration
-                and notifying the Control plane on task completion
-             */
             try {
-                siteManager.registerStream(stream);
-                logger.info("startStream()  Stream Registered streamId: {}", streamId);
-
-            } catch (InvalidConfigException e) {
-                logger.error("startStream()  Failed to start stream streamId: {}", streamId, e);
+                startStreamSequence(startStreamRequestDTO);
+            } catch (Exception e) {
+                // Start Stream Task is async.Just log the error here.
+                // We are not checking the status of startStreamTask as of now.
+                // There is no use of rethrowing this error
+                logger.warn("startStream() - FAILED to start stream streamId: {}",streamId,e);
             }
-
-            // stop gap
-            // @TODO - Implement Logic to schedule the ingests on the Stream based on some strategy
-            // which could include parameters such as
-            // -  Number of records available to ingest
-            // -  Stream Priority
-            // -  Prior Error count / retries etc ...
-            try {
-                dataIngestScheduler.submit(new DefaultIngestTask(dataIngestQueryManager, stream));
-            } catch (IngestSchedulerException e) {
-                logger.error("Submit failed" + e);
-                return;
-            }
-            // Set Stream State ACTIVE
-            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
-
         };
         siteCoordinatorScheduler.submitTask(startStreamTask);
 
     }
+    void startStreamSequence(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException,
+            IngestSchedulerException {
+        String streamId = startStreamRequestDTO.getStreamId();
+        logger.info("startStreamSequence() begin - streamId: {}",streamId);
+        StreamResource stream = StreamResource.from(startStreamRequestDTO);
+        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
+        // 1. Get stream allocation plan
+        StreamAllocationPlan streamAllocationPlan = provisionerService.provision(stream);
+        stream.setStreamAllocationPlan(streamAllocationPlan);
+        // 2. Register Stream with Site Manager - this registers workers too
+        this.siteManager.registerStream(stream);
+        // 3. Provision Workers for the Stream
+        this.workerOrchestratorService.orchestrate(stream);
+        // 4. Register ingest tasks
+        dataIngestScheduler.submit(new DefaultIngestTask(dataIngestQueryManager, stream));
+        // 5. Mark Stream as STARTED
+        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
+        logger.info("startStreamSequence() completed - streamId: {}",streamId);
+    }
 
     @Override
     public void stopStream(String streamId) throws InvalidConfigException {
-        // @TODO
+        logger.info("stopStream() begin - streamId: {}",streamId);
+        // Get validated stream
+        final Stream stream = siteManager.getStream(streamId);
+        // Async - Start Stream
+        Runnable stopStreamTask = () -> {
+            try {
+                stopStreamSequence(stream);
+            } catch (Exception e) {
+                // Stop Stream Task is async.Just log the error here.
+                // We are not checking the status of stopStreamTask as of now.
+                // There is no use of rethrowing this error
+                logger.warn("stopStream() - FAILED to stop stream streamId: {}",streamId,e);
+            }
+        };
+        siteCoordinatorScheduler.submitTask(stopStreamTask);
     }
+
+    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException {
+        String streamId = stream.getId();
+        logger.info("stopStreamAction() begin - streamId: {}",streamId);
+        // 1. Remove scheduled tasks for the worker
+        this.dataIngestScheduler.signalTerminate(streamId);
+        // 2. Invalidate Stream with Site Manager - this invalidates workers too
+        this.siteManager.unregisterStream(streamId);
+        // 3. Deallocate Provisioned Containers for the Stream
+        this.workerOrchestratorService.removeResources(stream);
+        // 4. Set Stream state to STOPPED
+        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.STOPPED);
+        logger.info("stopStreamAction() completed - streamId: {}",streamId);
+    }
+
 
     @Override
     public void updateConsumeStatus(String streamId, int readyForIngestCount) throws InvalidConfigException {

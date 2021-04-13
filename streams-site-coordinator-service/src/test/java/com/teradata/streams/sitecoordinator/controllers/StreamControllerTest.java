@@ -3,6 +3,7 @@ package com.teradata.streams.sitecoordinator.controllers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventType;
+import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
@@ -11,9 +12,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -28,8 +30,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@ActiveProfiles("test")
+@SpringBootTest(classes = ApplicationLauncher.class)
 @AutoConfigureMockMvc
-@WebMvcTest(controllers = StreamController.class)
 public class StreamControllerTest {
     public static final String METRIC_API_ENDPOINT = "/api/v1/streams/metrics";
 

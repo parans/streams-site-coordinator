@@ -127,7 +127,7 @@ public class StreamValidationService {
     }
 
 
-    void validateColumnConfig(Stream stream) throws InvalidConfigException {
+    public void validateColumnConfig(Stream stream) throws InvalidConfigException {
         String streamId = stream.getId();
         String tableName = stream.getTargetTableConf().getTableName();
 
@@ -168,7 +168,7 @@ public class StreamValidationService {
     }
 
 
-    void validateSourceConfig(Stream stream) throws InvalidConfigException {
+    public void validateSourceConfig(Stream stream) throws InvalidConfigException {
         String streamId = stream.getId();
         logger.debug("Validating source config for streamId: {}", streamId);
         if(stream.getSourceConfig().getSystemType() == StartStreamRequestDTO.SystemType.KAFKA){
