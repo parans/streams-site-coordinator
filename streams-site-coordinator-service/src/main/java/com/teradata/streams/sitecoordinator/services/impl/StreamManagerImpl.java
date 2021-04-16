@@ -45,7 +45,11 @@ public class StreamManagerImpl implements StreamManager {
      */
     void validateConfiguration(Stream stream) throws InvalidConfigException {
         streamValidationService.validateSourceConfig(stream);
+        logger.debug("validateConfiguration() Source Config OK - streamId: {}", stream.getId());
         streamValidationService.validateColumnConfig(stream);
+        logger.debug("validateConfiguration() Translation Rules OK - streamId: {}", stream.getId());
+        streamValidationService.validateErrorTableColumnConfig(stream);
+        logger.debug("validateConfiguration() Error Config OK - streamId: {}", stream.getId());
     }
 
     @Override
@@ -53,17 +57,15 @@ public class StreamManagerImpl implements StreamManager {
         final String streamId = startStreamRequestDTO.getStreamId();
         logger.info("startStream()  Begin streamId: {}", streamId);
 
-        StreamResource stream = StreamResource.from(startStreamRequestDTO);
+        Stream stream = new StreamResource(startStreamRequestDTO);
         // Validate Stream
         logger.debug("startStream() Begin Validation streamId: {}", streamId);
         validateConfiguration(stream);
-
-        logger.debug("startStream() Validation OK streamId: {}", streamId);
-
+        logger.info("startStream() Validation OK - streamId: {}", streamId);
         // Async - Start Stream
         Runnable startStreamTask = () -> {
             try {
-                startStreamSequence(startStreamRequestDTO);
+                startStreamSequence(stream);
             } catch (Exception e) {
                 // Start Stream Task is async.Just log the error here.
                 // We are not checking the status of startStreamTask as of now.
@@ -74,11 +76,10 @@ public class StreamManagerImpl implements StreamManager {
         siteCoordinatorScheduler.submitTask(startStreamTask);
 
     }
-    void startStreamSequence(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException,
+    void startStreamSequence(Stream stream) throws InvalidConfigException,
             IngestSchedulerException {
-        String streamId = startStreamRequestDTO.getStreamId();
+        String streamId = stream.getId();
         logger.info("startStreamSequence() begin - streamId: {}",streamId);
-        StreamResource stream = StreamResource.from(startStreamRequestDTO);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
         // 1. Get stream allocation plan
         StreamAllocationPlan streamAllocationPlan = provisionerService.provision(stream);

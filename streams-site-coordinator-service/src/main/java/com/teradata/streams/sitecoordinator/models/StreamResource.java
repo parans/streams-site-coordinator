@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.models;
 
+import com.teradata.streams.sitecoordinator.dto.stream.RecordErrorHandlingConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
@@ -11,21 +12,22 @@ public class StreamResource implements  Stream{
     private ShreddingConfig shreddingConfig;
     private TargetTableConfDTO targetTableConf;
     private TeradataConnectionConfDTO databaseConnectionConf;
-    private String controlPlaneTaskId;
+    private String managementPlaneTaskId;
     private StreamAllocationPlan streamAllocationPlan;
+    private RecordErrorHandlingConfigDTO recordErrorHandlingConfig;
 
     @Override
     public String getId() {
         return streamId;
     }
-    
-    public void setId(String streamId) {
-        this.streamId = streamId;
-    }
 
     @Override
-    public String getControlPlaneTaskId() {
-        return controlPlaneTaskId;
+    public String getManagementPlaneTaskId() {
+        return managementPlaneTaskId;
+    }
+
+    public void setId(String streamId) {
+        this.streamId = streamId;
     }
 
     @Override
@@ -58,28 +60,33 @@ public class StreamResource implements  Stream{
         return streamAllocationPlan;
     }
 
-    public static StreamResource from(StartStreamRequestDTO startStreamRequestDTO) {
-        StreamResource streamResource = new StreamResource();
-        streamResource.streamId = startStreamRequestDTO.getStreamId();
-        // Control Plane task Id for Indempotency
-        streamResource.controlPlaneTaskId = startStreamRequestDTO.getTaskId();
-
-        if(startStreamRequestDTO.getSourceSystemType() == StartStreamRequestDTO.SystemType.KAFKA )
-            streamResource.sourceConfig  = KafkaStreamSourceConfig.from(startStreamRequestDTO);
-        else
-            streamResource.sourceConfig  = KinesisStreamSourceConfig.from(startStreamRequestDTO);
-
-        streamResource.shreddingConfig = ShreddingConfig.from(startStreamRequestDTO);
-
-        streamResource.databaseConnectionConf = startStreamRequestDTO.getTeradataConnectionConf();
-        streamResource.targetTableConf = startStreamRequestDTO.getTargetTableConf();
-
-        streamResource.streamStatus = new StreamStatus();
-
-        return  streamResource;
-
+    @Override
+    public RecordErrorHandlingConfigDTO getRecordErrorHandlingConfig() {
+        return recordErrorHandlingConfig;
     }
 
+    public StreamResource() {
+    }
+
+    public StreamResource(StartStreamRequestDTO startStreamRequestDTO) {
+        this.streamId = startStreamRequestDTO.getStreamId();
+        if(startStreamRequestDTO.getSourceSystemType() == StartStreamRequestDTO.SystemType.KAFKA ){
+            this.sourceConfig  = KafkaStreamSourceConfig.from(startStreamRequestDTO);
+        }
+        else{
+            this.sourceConfig  = KinesisStreamSourceConfig.from(startStreamRequestDTO);
+        }
+        this.shreddingConfig = ShreddingConfig.from(startStreamRequestDTO);
+        this.targetTableConf = startStreamRequestDTO.getTargetTableConf();
+        this.databaseConnectionConf = startStreamRequestDTO.getTeradataConnectionConf();
+        this.managementPlaneTaskId = startStreamRequestDTO.getTaskId();
+        this.recordErrorHandlingConfig = startStreamRequestDTO.getRecordErrorHandlingConfig();
+
+        this.streamStatus = new StreamStatus();
+        this.streamAllocationPlan = null;
+    }
+
+    @Override
     public void setStreamAllocationPlan(StreamAllocationPlan sap) {
         this.streamAllocationPlan = sap;
     }

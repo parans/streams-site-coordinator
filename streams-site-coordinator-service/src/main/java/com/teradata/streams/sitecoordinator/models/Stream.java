@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.models;
 
+import com.teradata.streams.sitecoordinator.dto.stream.RecordErrorHandlingConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 
@@ -9,11 +10,13 @@ import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO
  */
 public interface Stream {
     String getId();
-    String getControlPlaneTaskId();
+    String getManagementPlaneTaskId();
     StreamSourceConfig getSourceConfig();
     ShreddingConfig getShreddingConfig();
     TeradataConnectionConfDTO getDatabaseConnectionConf();
     TargetTableConfDTO getTargetTableConf();
     StreamStatus getStreamStatus();
     StreamAllocationPlan getStreamAllocationPlan();
+    RecordErrorHandlingConfigDTO getRecordErrorHandlingConfig();
+    void setStreamAllocationPlan(StreamAllocationPlan streamAllocationPlan);
 }

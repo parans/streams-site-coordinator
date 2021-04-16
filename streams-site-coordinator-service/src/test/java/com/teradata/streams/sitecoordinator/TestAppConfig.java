@@ -58,9 +58,10 @@ public class TestAppConfig {
 	@Bean
 	@Primary
 	public StreamValidationService mockStreamValidationService() throws InvalidConfigException, IOException {
-		StreamValidationService streamValidationService = mock(StreamValidationService.class);
+		StreamValidationService streamValidationService = spy(new StreamValidationService());
 		doNothing().when(streamValidationService).validateColumnConfig(any(Stream.class));
 		doNothing().when(streamValidationService).validateSourceConfig(any(Stream.class));
+		doNothing().when(streamValidationService).validateErrorTableColumnConfig(any(Stream.class));
 		return  streamValidationService;
 	}
 

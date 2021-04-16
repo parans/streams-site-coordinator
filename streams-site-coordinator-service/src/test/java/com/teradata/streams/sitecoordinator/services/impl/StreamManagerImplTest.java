@@ -6,11 +6,11 @@ import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,25 +37,25 @@ class StreamManagerImplTest {
 	SiteManager siteManager;
 
 	@Test
-	void testStartStream() throws InvalidConfigException, IOException, InvalidStreamStateException, IngestSchedulerException {
+	void testStartStream() throws InvalidConfigException, IOException, IngestSchedulerException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		streamManager.startStream(startStreamRequestDTO);
+		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 	}
 
 	@Test
-	void testStartStreamSequence() throws IOException, InvalidConfigException, IngestSchedulerException, InvalidStreamStateException {
+	void testStartStreamSequence() throws IOException, InvalidConfigException, IngestSchedulerException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		streamManager.startStreamSequence(startStreamRequestDTO);
+		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 	}
 
 	@Test
-	void testStopStream()throws IOException, InvalidConfigException, IngestSchedulerException, InvalidStreamStateException {
+	void testStopStream()throws IOException, InvalidConfigException, IngestSchedulerException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		streamManager.startStream(startStreamRequestDTO);
+		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Cleanup
@@ -69,7 +69,7 @@ class StreamManagerImplTest {
 	void testStopStreamSequence() throws IOException, InvalidConfigException, IngestSchedulerException, InvalidStreamStateException {
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		streamManager.startStreamSequence(startStreamRequestDTO);
+		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		streamManager.stopStreamSequence(stream);

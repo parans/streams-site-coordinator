@@ -1,17 +1,18 @@
 package com.teradata.streams.sitecoordinator.dto.stream;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 
-// @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-254] Externalize the validation messages to message.properties
+// @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-254] Externalize the validation messages to message
+//  .properties
 @Schema(
         name = "RecordFieldTranslationRule",
         description = "Translation rule for mapping Record field to Table Column")
 public class RecordFieldTranslationRuleDTO {
     @Schema(name = "propertyPath",
             example = "event.event_time",
-            defaultValue = "",
             description = "JSON path of this field used when record format is JSON")
     private String propertyPath;
 
@@ -33,16 +34,11 @@ public class RecordFieldTranslationRuleDTO {
             description = "The SQLType of the target column")
     private String dataType;
 
-    @Schema(name = "dataTypeCode",
-            example = "91",
-            description = "The SQLType code for the data type")
-    private Integer dataTypeCode;
-
-    @Schema(name = "allowBlank",
+    @Schema(name = "required",
             example = "false",
             defaultValue = "false",
-            description = "allow the value to be blank in the source record")
-    private Boolean allowBlank;
+            description = "if required then the value needs to be not null")
+    private Boolean required;
 
     @Schema(name = "format",
             example = "DD-MM-YY",
@@ -61,20 +57,123 @@ public class RecordFieldTranslationRuleDTO {
             description = "the scale (m) for number and decimal data types")
     private Integer scale;
 
-    @Schema(name = "length",
+    @Schema(name = "minLength",
             example = "8",
-            description = "the length (n) for char and varchar data types (also functions as max length for these types)")
-    private Integer length;
+            description = "the minimum valid length for text and byte array data types")
+    private Integer minLength;
 
-    @Schema(name = "maxValue",
-            example = "99999.0",
-            description = "maximum allowable value of the column for numeric/date data types")
-    private String maxValue;
+    @Schema(name = "maxLength",
+            example = "128",
+            description = "the maximum valid length for text and byte array data types")
+    private Integer maxLength;
 
     @Schema(name = "minValue",
             example = "0.0",
-            description = "minimum allowable value of the column for numeric/date data types")
+            description = "minimum valid value of the column for numeric and date time data types")
     private String minValue;
+
+    /**
+     * SQL code used internally for mapping SQL Datatype code  to QG Data type code
+     * We are currently using the response metadata of the query "SELECT * FROM TARGET_TABLE"
+     * to determine the ResultsetMetadata.getColumnTypeCode(ix)  to get sql type  of various columns and then
+     * using the below mapping to determine the QG Global type for that column .
+     * @see <a href="https://github.td.teradata.com/querygrid/connectors/blob/master/PostgresqlConnector/RemoteConnector/src/main/java/com/teradata/querygrid/qgc/postgresql/remote/PostgresqlUtils.java#L58">Postgres Connector -> QG Type mapping</a>
+     * @see <a href="https://docs.oracle.com/javase/8/docs/api/java/sql/ResultSetMetaData.html#getColumnType-int-">Resultset Column Type</a>
+     *
+     * @TODO https://jira.td.teradata.com/jira/browse/STREAMING-248
+     * Perhaps a better approach is to use the Query <code>SELECT * FROM DBC.COLUMNS WHERE TableName = [TABLENAME] and DatabaseName = [DBNAME]</code>
+     * and then map the resulting ColumnType for each column using the below mapping
+     * @see <a href="https://github.td.teradata.com/querygrid/connectors/blob/master/TeradataConnector/RemoteConnector/src/main/java/com/teradata/querygrid/qgc/td/DatatypeConverter.java">Teradata Data Type to QG Type Map</a>
+     */
+    @JsonIgnore
+    private Integer dataTypeCode;
+
+    /**
+     * Flag to indicate whether this rule is valid for target DB table column
+     * This flag is populated in the validation stage and used internally during start stream process
+     */
+    @JsonIgnore
+    private boolean ruleValid;
+
+    /**
+     * validation error details in case this rule fails validation
+     * This field is populated in the validation stage and used internally during start stream process
+     */
+    @JsonIgnore
+    private String validationError;
+
+    @Schema(name = "maxValue",
+            example = "99999.0",
+            description = "maximum valid value of the column for numeric and date time data types")
+    private String maxValue;
+
+    public RecordFieldTranslationRuleDTO() {
+    }
+
+    public RecordFieldTranslationRuleDTO(@NotBlank(message =
+            "RecordFieldTranslationRule->targetColumn should not be blank") String targetColumn,
+                                         @NotBlank(message =
+                                                 "RecordFieldTranslationRule->dataType should not be blank") String dataType,
+                                         Boolean required,
+                                         Integer maxLength) {
+        this.targetColumn = targetColumn;
+        this.dataType = dataType;
+        this.required = required;
+        this.maxLength = maxLength;
+    }
+
+    @Override
+    public String toString() {
+        return "RecordFieldTranslationRuleDTO{" +
+                "propertyPath='" + propertyPath + '\'' +
+                ", propertyIndex=" + propertyIndex +
+                ", targetColumn='" + targetColumn + '\'' +
+                ", dataType='" + dataType + '\'' +
+                ", required=" + required +
+                ", format='" + format + '\'' +
+                ", precision=" + precision +
+                ", scale=" + scale +
+                ", minLength=" + minLength +
+                ", maxLength=" + maxLength +
+                ", minValue='" + minValue + '\'' +
+                ", dataTypeCode=" + dataTypeCode +
+                ", ruleValid=" + ruleValid +
+                ", validationError='" + validationError + '\'' +
+                ", maxValue='" + maxValue + '\'' +
+                '}';
+    }
+
+    public boolean isRuleValid() {
+        return ruleValid;
+    }
+
+    public void setRuleValid(boolean ruleValid) {
+        this.ruleValid = ruleValid;
+    }
+
+    public String getValidationError() {
+        return validationError;
+    }
+
+    public void setValidationError(String validationError) {
+        this.validationError = validationError;
+    }
+
+    public Integer getMinLength() {
+        return minLength;
+    }
+
+    public void setMinLength(Integer minLength) {
+        this.minLength = minLength;
+    }
+
+    public Integer getMaxLength() {
+        return maxLength;
+    }
+
+    public void setMaxLength(Integer maxLength) {
+        this.maxLength = maxLength;
+    }
 
     public Integer getPropertyIndex() {
         return propertyIndex;
@@ -116,12 +215,12 @@ public class RecordFieldTranslationRuleDTO {
         this.dataTypeCode = dataTypeCode;
     }
 
-    public Boolean getAllowBlank() {
-        return allowBlank;
+    public Boolean getRequired() {
+        return required;
     }
 
-    public void setAllowBlank(Boolean allowBlank) {
-        this.allowBlank = allowBlank;
+    public void setRequired(Boolean required) {
+        this.required = required;
     }
 
     public String getFormat() {
@@ -148,14 +247,6 @@ public class RecordFieldTranslationRuleDTO {
         this.scale = scale;
     }
 
-    public Integer getLength() {
-        return length;
-    }
-
-    public void setLength(Integer length) {
-        this.length = length;
-    }
-
     public String getMaxValue() {
         return maxValue;
     }
@@ -170,23 +261,5 @@ public class RecordFieldTranslationRuleDTO {
 
     public void setMinValue(String minValue) {
         this.minValue = minValue;
-    }
-
-    @Override
-    public String toString() {
-        return "RecordFieldTranslationRuleDTO{" +
-                "propertyPath='" + propertyPath + '\'' +
-                ", propertyIndex=" + propertyIndex +
-                ", targetColumn='" + targetColumn + '\'' +
-                ", dataType='" + dataType + '\'' +
-                ", dataTypeCode=" + dataTypeCode +
-                ", allowBlank=" + allowBlank +
-                ", format='" + format + '\'' +
-                ", precision=" + precision +
-                ", scale=" + scale +
-                ", length=" + length +
-                ", maxValue='" + maxValue + '\'' +
-                ", minValue='" + minValue + '\'' +
-                '}';
     }
 }

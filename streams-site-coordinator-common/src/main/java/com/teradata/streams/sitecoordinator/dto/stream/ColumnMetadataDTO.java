@@ -19,15 +19,15 @@ public class ColumnMetadataDTO {
 
     @Schema(example = "20",
             description = "The length of the column")
-    private Integer Length;
+    private Integer length;
 
     @Schema(example = "0",
             description = "The total precision associated with the column (e.g. number of digits on both sides of decimal point)")
-    private Integer Precision;
+    private Integer precision;
 
     @Schema(example = "0",
             description = "The scale associated with the column (e.g. the number of digits on the right side of the decimal point)")
-    private Integer Scale;
+    private Integer scale;
 
     public String getName() {
         return name;
@@ -42,9 +42,9 @@ public class ColumnMetadataDTO {
         return "ColumnMetadataDTO{" +
                 "name='" + name + '\'' +
                 ", sqlType=" + sqlType +
-                ", Length=" + Length +
-                ", Precision=" + Precision +
-                ", Scale=" + Scale +
+                ", Length=" + length +
+                ", Precision=" + precision +
+                ", Scale=" + scale +
                 '}';
     }
 
@@ -57,38 +57,38 @@ public class ColumnMetadataDTO {
     }
 
     public Integer getLength() {
-        return Length;
+        return length;
     }
 
     public void setLength(Integer length) {
-        Length = length;
+        this.length = length;
     }
 
     public Integer getPrecision() {
-        return Precision;
+        return precision;
     }
 
     public void setPrecision(Integer precision) {
-        Precision = precision;
+        this.precision = precision;
     }
 
     public Integer getScale() {
-        return Scale;
+        return scale;
     }
 
     public void setScale(Integer scale) {
-        Scale = scale;
+        this.scale = scale;
     }
 
+    public ColumnMetadataDTO(RecordFieldTranslationRuleDTO recordFieldTranslationRuleDTO){
+        this.setLength(recordFieldTranslationRuleDTO.getMaxLength());
+        this.setName(recordFieldTranslationRuleDTO.getTargetColumn());
+        this.setSqlType(recordFieldTranslationRuleDTO.getDataTypeCode());
+        this.setPrecision(recordFieldTranslationRuleDTO.getPrecision());
+        this.setScale(recordFieldTranslationRuleDTO.getScale());
+    }
     public static ColumnMetadataDTO from(RecordFieldTranslationRuleDTO recordFieldTranslationRuleDTO){
-        return new ColumnMetadataDTO(){{
-            this.setLength(recordFieldTranslationRuleDTO.getLength());
-            this.setName(recordFieldTranslationRuleDTO.getTargetColumn());
-            this.setSqlType(recordFieldTranslationRuleDTO.getDataTypeCode());
-            this.setPrecision(recordFieldTranslationRuleDTO.getPrecision());
-            this.setScale(recordFieldTranslationRuleDTO.getScale());
-        }};
-
+        return  new ColumnMetadataDTO(recordFieldTranslationRuleDTO);
     }
 }
 

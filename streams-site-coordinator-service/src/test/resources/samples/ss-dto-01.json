@@ -57,56 +57,57 @@
   },
   "transformationRules": [
     {
-      "allowBlank": "false",
+      "required": true,
       "targetColumn": "Event_Id",
-      "maxValue": 0,
       "dataType": "VARCHAR",
       "precision": 0,
-      "length": 32,
+      "minLength": 8,
+      "maxLength": 16,
       "scale": 0,
       "propertyPath": "/Event_Id",
       "format": ""
     },
     {
-      "allowBlank": "false",
+      "required": false,
       "targetColumn": "Venue_Id",
       "maxValue": 0,
       "dataType": "INTEGER",
-      "precision": 10,
-      "length": 0,
+      "precision": 4,
       "scale": 0,
       "propertyPath": "/Venue_Id",
-      "format": ""
+      "format": "",
+      "minValue": 100,
+      "maxValue": 5000
     },
     {
-      "allowBlank": "false",
+      "required": false,
       "targetColumn": "First_Name",
-      "maxValue": 0,
       "dataType": "VARCHAR",
       "precision": 0,
-      "length": 32,
+      "minLength": 1,
+      "maxLength": 32,
       "scale": 0,
       "propertyPath": "/firstname",
       "format": ""
     },
     {
-      "allowBlank": "true",
+      "required": true,
       "targetColumn": "Last_Name",
-      "maxValue": 0,
       "dataType": "VARCHAR",
       "precision": 0,
-      "length": 32,
+      "minLength": 1,
+      "maxLength": 32,
       "scale": 0,
       "propertyPath": "/surname",
       "format": ""
     },
     {
-      "allowBlank": "true",
+      "required": true,
       "targetColumn": "Comments",
-      "maxValue": 0,
       "dataType": "VARCHAR",
       "precision": 0,
-      "length": 255,
+      "minLength": 1,
+      "maxLength": 255,
       "scale": 0,
       "propertyPath": "/favorite_quote",
       "format": ""
@@ -122,5 +123,10 @@
     "rawBinaryTimestampColumnName": "E_TIME",
     "rawTextBodyColumnName": "E_BODY",
     "rawTextTimestampColumnName": "E_TIME"
+  },
+  "recordErrorHandlingConfig": {
+    "errorThresholdPercentForNotification": 10,
+    "errorThresholdPercentForStopStream": 10,
+    "errorTableName": "ERROR_RECORDS_TABLE"
   }
 }

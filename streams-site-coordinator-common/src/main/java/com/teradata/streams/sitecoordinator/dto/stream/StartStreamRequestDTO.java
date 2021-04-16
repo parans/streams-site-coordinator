@@ -69,15 +69,43 @@ public class StartStreamRequestDTO {
 
     @NotNull(message = "StartStreamRequest->transformationRules should not be null")
     @Schema(name = "transformationRules",
-            example = "[{\"allowBlank\":\"false\",\"dataTypeCode\":12,\"targetColumn\":    \"Event_Id\",\"maxValue\":0,\"dataType\":\"VARCHAR\",\"precision\":0,\"length\":50,\"scale\":0,\"propertyPath\":    \"event.Event_Id\",\"errorHandling\":\"use default value\",\"formatting\":\"\"},{\"allowBlank\":\"false\",\"dataTypeCode\":4,    \"targetColumn\":\"Venue_Id\",\"maxValue\":0,\"dataType\":\"INTEGER\",\"precision\":10,\"length\":0,\"scale\":0,    \"propertyPath\":\"event.Venue_Id\",\"errorHandling\":\"use default value\",\"formatting\":\"\"},    {\"allowBlank\":\"false\",\"dataTypeCode\":12,\"targetColumn\":\"First_Name\",\"maxValue\":0,\"dataType\":\"VARCHAR\"    ,\"precision\":0,\"length\":250,\"scale\":0,\"propertyPath\":\"event.First_Name\",\"errorHandling\":\"use default value\",    \"formatting\":\"\"}]",
+            example = "[\n" +
+                    "    {\n" +
+                    "      \"required\": true,\n" +
+                    "      \"targetColumn\": \"Event_Id\",\n" +
+                    "      \"dataType\": \"VARCHAR\",\n" +
+                    "      \"precision\": 0,\n" +
+                    "      \"minLength\": 8,\n" +
+                    "      \"maxLength\": 16,\n" +
+                    "      \"scale\": 0,\n" +
+                    "      \"propertyPath\": \"/Event_Id\",\n" +
+                    "      \"format\": \"\"\n" +
+                    "    },\n" +
+                    "    {\n" +
+                    "      \"required\": false,\n" +
+                    "      \"targetColumn\": \"Venue_Id\",\n" +
+                    "      \"maxValue\": 0,\n" +
+                    "      \"dataType\": \"INTEGER\",\n" +
+                    "      \"precision\": 4,\n" +
+                    "      \"scale\": 0,\n" +
+                    "      \"propertyPath\": \"/Venue_Id\",\n" +
+                    "      \"format\": \"\",\n" +
+                    "      \"minValue\": 100,\n" +
+                    "      \"maxValue\": 5000\n" +
+                    "    }]",
             description = "Data mapping rules to read source record fields and map their values to objects compatible with target table columns")
     private List<RecordFieldTranslationRuleDTO> transformationRules;
 
     @NotNull(message = "StartStreamRequest->streamRecordParsingConfig should not be null")
     @Valid
     @Schema(name = "streamRecordParsingConfig",
-            description = "Configuration for parsing the stream record data to ingestible data format")
+            description = "Configuration for parsing the stream record data to ingestable data format")
 	private StreamRecordParsingConfigDTO streamRecordParsingConfig;
+
+    @Valid
+    @Schema(name = "recordErrorHandlingConfig",
+            description = "Configuration for handling the failures in processing stream records")
+    private RecordErrorHandlingConfigDTO recordErrorHandlingConfig;
 
 	public String getStreamId() {
 		return streamId;
@@ -109,6 +137,32 @@ public class StartStreamRequestDTO {
 
     public void setKafkaConnectionConfig(KafkaConnectionConfigDTO kafkaConnectionConfig) {
         this.kafkaConnectionConfig = kafkaConnectionConfig;
+    }
+
+    @Override
+    public String toString() {
+        return "StartStreamRequestDTO{" +
+                "streamId='" + streamId + '\'' +
+                ", taskId='" + taskId + '\'' +
+                ", sourceSystemType=" + sourceSystemType +
+                ", kafkaConnectionConfig=" + kafkaConnectionConfig +
+                ", kafkaConsumerConfig=" + kafkaConsumerConfig +
+                ", kinesisConnectionConfig=" + kinesisConnectionConfig +
+                ", kinesisConsumerOffsets=" + kinesisConsumerOffsets +
+                ", teradataConnectionConf=" + teradataConnectionConf +
+                ", targetTableConf=" + targetTableConf +
+                ", transformationRules=" + transformationRules +
+                ", streamRecordParsingConfig=" + streamRecordParsingConfig +
+                ", recordErrorHandlingConfig=" + recordErrorHandlingConfig +
+                '}';
+    }
+
+    public RecordErrorHandlingConfigDTO getRecordErrorHandlingConfig() {
+        return recordErrorHandlingConfig;
+    }
+
+    public void setRecordErrorHandlingConfig(RecordErrorHandlingConfigDTO recordErrorHandlingConfig) {
+        this.recordErrorHandlingConfig = recordErrorHandlingConfig;
     }
 
     public KafkaConsumerConfigDTO getKafkaConsumerConfig() {
@@ -167,20 +221,4 @@ public class StartStreamRequestDTO {
         this.streamRecordParsingConfig = streamRecordParsingConfig;
     }
 
-    @Override
-    public String toString() {
-        return "StartStreamRequestDTO{" +
-                "streamId='" + streamId + '\'' +
-                ", taskId='" + taskId + '\'' +
-                ", sourceSystemType=" + sourceSystemType +
-                ", kafkaConnectionConfig=" + kafkaConnectionConfig +
-                ", kafkaConsumerConfig=" + kafkaConsumerConfig +
-                ", kinesisConnectionConfig=" + kinesisConnectionConfig +
-                ", kinesisConsumerConfig=" + kinesisConsumerOffsets +
-                ", teradataConnectionConf=" + teradataConnectionConf +
-                ", targetTableConf=" + targetTableConf +
-                ", transformationRules=" + transformationRules +
-                ", streamRecordParsingConfig=" + streamRecordParsingConfig +
-                '}';
-    }
 }

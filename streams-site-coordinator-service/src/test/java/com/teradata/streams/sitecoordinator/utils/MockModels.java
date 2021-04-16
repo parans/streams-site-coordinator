@@ -3,12 +3,10 @@ package com.teradata.streams.sitecoordinator.utils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
-import com.teradata.streams.sitecoordinator.models.StreamAllocationStrategy;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 
 import java.io.IOException;
 import java.util.Collections;
-import java.util.List;
 
 public class MockModels {
 	private static final MockModels singleton = new MockModels();
@@ -27,7 +25,7 @@ public class MockModels {
 
 	public StreamResource getStreamWithPlan() throws IOException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		StreamResource stream = StreamResource.from(startStreamRequestDTO);
+		StreamResource stream = new StreamResource(startStreamRequestDTO);
 		stream.setStreamAllocationPlan(getPlan(stream.getId()));
 		return stream;
 	}
