@@ -35,6 +35,7 @@ pipeline {
                     mvn \
                         -Dartifactory.username=$ARTIFACTORY_API_USER \
                         -Dartifactory.password=$ARTIFACTORY_API_KEY \
+                        -Ddockerfile.skip=true \
                         clean install
                 '''
             }
