@@ -21,6 +21,9 @@ pipeline {
                     
                     cd streams-site-coordinator
                     
+                    docker login -u $STREAMS_SERVICE_CRED_USR -p $ARTIFACTORY_API_KEY \
+                        sdartifact.td.teradata.com:7002
+                    
                     # These exports are used by release plugins
                     export GIT_USERNAME="${STREAMS_SERVICE_CRED_USR}"
                     export GIT_PASSWORD="${STREAMS_SERVICE_CRED_PSW}"

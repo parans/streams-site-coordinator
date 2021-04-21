@@ -44,6 +44,19 @@ mvn clean install && \
 mvn  spring-boot:run -pl streams-site-coordinator-service
 
 ```
+Note: The project is configured to pull the base docker image of openjdk 11 from
+sdartifact.td.teradata.com:7002 while building the docker image of the current project build. We can
+either do a docker login using the following command:
+
+```
+docker login -u {quick_look_id} -p {password} sdartifact.td.teradata.com:7002
+```
+
+Or skip the docker image build step using the following command:
+
+```
+mvn -Ddockerfile.skip=true clean install
+```
 
 Swagger Test UI - [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
 
