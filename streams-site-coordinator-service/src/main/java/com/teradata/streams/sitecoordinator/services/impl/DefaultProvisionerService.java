@@ -48,7 +48,7 @@ public class DefaultProvisionerService implements ProvisionerService {
 	}
 	
 	private int numberOfWorkers(int partitionCount) {
-		return partitionCount/throughputScheme.maxWorkersPerPartiton(partitionCount);
+	    return partitionCount/throughputScheme.maxWorkersPerPartiton(partitionCount);
 	}
 	
 	@Override
@@ -58,14 +58,16 @@ public class DefaultProvisionerService implements ProvisionerService {
 		int partitionCount = kafkaLookupService.getTopicPartitionCount(kafka.getConnectionConfig(),
 				kafka.getConsumerConfig().getTopicName());
 		logger.info("provision() - Total number of partitions: {}", partitionCount);
-
+		
 		List<String> workers = new LinkedList<>();
 		int workerCount = numberOfWorkers(partitionCount);
 		logger.info("provision() - Worker count: {}", workerCount);
 		IntStream.range(0, workerCount).forEach(idx -> workers.add("worker" + idx));
-
-		return new StreamAllocationPlan(stream.getId(), partitionCount, workers,
-				new DefaultStreamAllocationStrategy(partitionCount, workers));
+		
+		StreamAllocationPlan sap =  new StreamAllocationPlan(stream.getId(), partitionCount, workerCount,
+				new DefaultStreamAllocationStrategy(partitionCount));
+		sap.setWorkerIds(workers);
+		return sap;
 	}
 
 }

@@ -1,16 +1,25 @@
 package com.teradata.streams.sitecoordinator;
 
+import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
+import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
+import com.teradata.streams.sitecoordinator.services.impl.AwsWorkerOrchestratorService;
+import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServiceImpl;
+import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
+import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorService;
+
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.event.EventListener;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
@@ -47,7 +56,57 @@ public class AppConfig {
         bean.setValidationMessageSource(messageSource());
         return bean;
     }
+    
+    /**
+     * Conditionally initialize Orchestrator service. On a VRA setup
+     *  {site-coordinator.stream.orchestrator.platform=VRA}
+     *  This property will be initialized.
+     * @return
+     */
+    @Primary
+    @Bean(name = "vraWorkerOrchestratorService")
+    @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "VRA")
+    public WorkerOrchestratorService vraWorkerOrchestrator() {
+        return new VraWorkerOrchestratorService();
+    }
 
+    /**
+     * Conditionally initialize Orchestrator service. On an AWS setup
+     *  {site-coordinator.stream.orchestrator.platform=AWS}
+     *  This property will be initialized.
+     * @return
+     */
+    @Primary
+    @Bean(name = "awsWorkerOrchestratorService")
+    @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "AWS")
+    public WorkerOrchestratorService awsWorkerOrchestrator() {
+        return new AwsWorkerOrchestratorService();
+    }
+    
+    /**
+     * Conditionally initialize CoordinatorManager. In a dev/local setup
+     * NoopCoordinatorManagerImpl will be initialized
+     * {site-coordinator.managementplane.enabled=false} property is set
+     * @return
+     */
+    @Bean(name = "noopCoordinatorManagerService")
+    @ConditionalOnProperty(prefix = "site-coordinator.managementplane", name = "enabled", havingValue = "false")
+    public CoordinatorManagerService noopCoordinatorManagerService() {
+        return new NoopCoordinatorManagerService();
+    }
+
+    /**
+     * Conditionally initialize CoordinatorManager. In a integration/production setup
+     * CoordinatorManagerImpl will be initialized
+     * {site-coordinator.managementplane.enabled=true} property is set
+     * @return
+     */
+    @Bean(name = "coordinatorManagerService")
+    @ConditionalOnProperty(prefix = "site-coordinator.managementplane", name = "enabled", havingValue = "true")
+    public CoordinatorManagerService coordinatorManagerService() {
+        return new CoordinatorManagerServiceImpl();
+    }
+    
     /**
      * Singleton single threaded Executor used for running short lived Site Coordinator tasks
      * used across Site Coordinator Services

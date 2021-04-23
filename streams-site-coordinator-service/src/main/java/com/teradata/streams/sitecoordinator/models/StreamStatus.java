@@ -17,7 +17,8 @@ public class StreamStatus {
         ACTIVE,// Resources provisioned , tasks scheduled
         DATA_TRANSFER_ACTIVE,// Resources provisioned , tasks scheduled
         STOPPED, // Resources provisioned, tasks not scheduled
-        DELETED// Resources de provisioned
+        DELETED,// Resources de provisioned
+        ERROR //When stream has errored out
         }
 
     public StreamStatus() {

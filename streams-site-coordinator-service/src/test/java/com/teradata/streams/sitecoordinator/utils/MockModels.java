@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.utils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrategy;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 
@@ -30,10 +31,11 @@ public class MockModels {
 		return stream;
 	}
 	public StreamAllocationPlan getPlan(String streamId){
-		return new StreamAllocationPlan(
+		StreamAllocationPlan sap = new StreamAllocationPlan(
 				streamId,
 				1,
-				Collections.singletonList("worker0"),
-				workerId -> Collections.singletonList("0"));
+				1, new DefaultStreamAllocationStrategy(1));
+		sap.setWorkerIds(Collections.singletonList("worker0"));
+		return sap;
 	}
 }

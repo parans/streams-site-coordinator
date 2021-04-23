@@ -3,5 +3,8 @@ package com.teradata.streams.sitecoordinator.models;
 import java.util.List;
 
 public interface StreamAllocationStrategy {
-	List<String> getPartitions(String workerId);
+
+    void setWorkerIds(List<String> workerIds);
+    
+    List<String> getPartitions(String workerId);
 }

@@ -1,9 +1,22 @@
 package com.teradata.streams.sitecoordinator.services;
 
+import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
 import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 
 public interface WorkerOrchestratorService {
-	void orchestrate(Stream stream);
+    
+    /**
+     * spawn workers based on {@link StreamAllocationPlan}
+     * @param stream
+     * @throws WorkerOrchestratorException
+     */
+    void spawnWorkers(Stream stream) throws WorkerOrchestratorException;
 
-	void removeResources(Stream stream);
+    /**
+     * destroy workers, handle implementation details for each platform
+     * @param stream
+     * @throws WorkerOrchestratorException
+     */
+    void destroyWorkers(Stream stream) throws WorkerOrchestratorException;
 }

@@ -1,9 +1,11 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
+import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
 import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
@@ -37,7 +39,19 @@ public class StreamManagerImpl implements StreamManager {
 
     @Autowired
     private SiteManager siteManager;
+    
+    @Autowired
+    private CoordinatorManagerService managementPlane;
 
+    private void setAndReportError(Stream stream, String message) {
+        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
+        stream.getStreamStatus().setReason(message);
+        try {
+            managementPlane.reportStreamStatus(stream);
+        } catch (CoordinatorManagerException e) {
+           logger.error("Error reporting to management plane:{}", e);
+        }
+    }
     /**
      *
      * @param stream Stream
@@ -71,13 +85,14 @@ public class StreamManagerImpl implements StreamManager {
                 // We are not checking the status of startStreamTask as of now.
                 // There is no use of rethrowing this error
                 logger.warn("startStream() - FAILED to start stream streamId: {}",streamId,e);
+                setAndReportError(stream, e.getMessage());
             }
         };
         siteCoordinatorScheduler.submitTask(startStreamTask);
 
     }
     void startStreamSequence(Stream stream) throws InvalidConfigException,
-            IngestSchedulerException {
+            IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException {
         String streamId = stream.getId();
         logger.info("startStreamSequence() begin - streamId: {}",streamId);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
@@ -87,7 +102,9 @@ public class StreamManagerImpl implements StreamManager {
         // 2. Register Stream with Site Manager - this registers workers too
         this.siteManager.registerStream(stream);
         // 3. Provision Workers for the Stream
-        this.workerOrchestratorService.orchestrate(stream);
+        this.workerOrchestratorService.spawnWorkers(stream);
+        //report status of the stream to the control plane
+        this.managementPlane.reportStreamStatus(stream);
         // 4. Register ingest tasks
         dataIngestScheduler.submit(new DefaultIngestTask(dataIngestQueryManager, stream));
         // 5. Mark Stream as STARTED
@@ -114,7 +131,7 @@ public class StreamManagerImpl implements StreamManager {
         siteCoordinatorScheduler.submitTask(stopStreamTask);
     }
 
-    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException {
+    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException {
         String streamId = stream.getId();
         logger.info("stopStreamAction() begin - streamId: {}",streamId);
         // 1. Remove scheduled tasks for the worker
@@ -122,7 +139,7 @@ public class StreamManagerImpl implements StreamManager {
         // 2. Invalidate Stream with Site Manager - this invalidates workers too
         this.siteManager.unregisterStream(streamId);
         // 3. Deallocate Provisioned Containers for the Stream
-        this.workerOrchestratorService.removeResources(stream);
+        this.workerOrchestratorService.destroyWorkers(stream);
         // 4. Set Stream state to STOPPED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.STOPPED);
         logger.info("stopStreamAction() completed - streamId: {}",streamId);
