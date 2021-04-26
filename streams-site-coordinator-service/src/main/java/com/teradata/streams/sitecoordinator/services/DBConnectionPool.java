@@ -1,19 +1,19 @@
 package com.teradata.streams.sitecoordinator.services;
 
+import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.models.Stream;
 
 import java.sql.Connection;
 
 /**
- * Gets a reusable Connection from Connection pool
- * - Provides a cached connection
- * - validates connection before offering
- * - Closes idle connections after a default timeout of 5 minutes
- *
- * @author av250051
+ * Manages a Pool of connections one per stream for the Site
  */
 public interface DBConnectionPool {
     /**
+     * Gets a reusable Connection from Connection pool
+     * - Provides a cached connection
+     * - validates connection before offering
+     * - Closes idle connections after a default timeout of 5 minutes
      *
      * @param stream The Stream for which this connection is requested for
      * @return Valid JDBC Connection
@@ -27,4 +27,13 @@ public interface DBConnectionPool {
      */
     void release(Stream stream, Connection connection);
 
-}
+    /**
+     * Get a non pooled connection for the Database
+     * @param streamId used for logging purposes
+     * @param teradataConnectionConfDTO  Connection Parameters
+     * @return A fresh JDBC Connection to the TD
+     * @throws Exception if connection can not be created
+     */
+    Connection getFreshJDBCConnection(String streamId,
+                                      TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception ;
+    }

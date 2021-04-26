@@ -112,8 +112,9 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         logger.debug("getJDBCConnection() returning new connection - streamId: {}", streamId);
         return streamConnection.getConnectionAndMarkInUse();
     }
- 
-    Connection getFreshJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception {
+
+    @Override
+    public Connection getFreshJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception {
         Connection connection = createJDBCConnection(streamId, teradataConnectionConfDTO);
         logger.debug("getJDBCConnection() returning new connection streamId: {}", streamId);
         return connection;

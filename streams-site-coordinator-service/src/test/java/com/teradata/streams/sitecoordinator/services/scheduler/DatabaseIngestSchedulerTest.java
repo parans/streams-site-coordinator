@@ -11,6 +11,7 @@ import java.util.LinkedList;
 import java.util.stream.IntStream;
 
 //import org.junit.Test;
+import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -71,6 +72,11 @@ public class DatabaseIngestSchedulerTest {
                 if (size == cap)
                     return;
                 size++;
+            }
+
+            @Override
+            public Connection getFreshJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception {
+                return null;
             }
         }, 3);
         data = new LinkedList<>();

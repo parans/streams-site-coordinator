@@ -46,7 +46,7 @@ public class StreamValidationService {
      * </pre>
      * @return rules list for error table
      */
-    private static final List<RecordFieldTranslationRuleDTO> getErrorTableColumnMappingConfig() {
+    private static List<RecordFieldTranslationRuleDTO> getErrorTableColumnMappingConfig() {
         List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = new ArrayList<>();
         recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("RecordTimestamp", "TIMESTAMP", true,
                 0));
@@ -68,65 +68,47 @@ public class StreamValidationService {
      */
     public List<DBTableColumnMetadata> getTableColumnMetadata(Stream stream,String tableName) throws InvalidConfigException {
         String databaseName = stream.getTargetTableConf().getDatabaseName();
-        Connection connection;
-        try {
-            connection = databaseConnectionPool.getJDBCConnection(stream);
+        ResultSetMetaData rsMetadata;
+        List<DBTableColumnMetadata> tableColumnInfo = new ArrayList<>();
+        // @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-248] Revisit the logic to lookup the Table Columns
+        String query = "Select * from ?.?";
+        logger.info("Fetching result set for Query Select * from {}.{}",databaseName,tableName);
+        try(Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
+                stream.getDatabaseConnectionConf());
+            PreparedStatement preparedStatement = connection.prepareStatement(query)
+            ) {
+            preparedStatement.setString(1,databaseName);
+            preparedStatement.setString(2,tableName);
+            preparedStatement.setMaxRows(0);
+            try (ResultSet rs= preparedStatement.executeQuery()){
+                rs.next();
+                // Get Resultset metadata to get Column definitions
+                rsMetadata = rs.getMetaData();
+                logger.info("Got result set with column count {}", rsMetadata.getColumnCount());
+                for (int i = 1; i <= rsMetadata.getColumnCount(); i++) {
+                    String columnName = rsMetadata.getColumnName(i);
+                    String columnSQLType = rsMetadata.getColumnTypeName(i);
+                    int columnSQLTypeCode = rsMetadata.getColumnType(i);
+                    int columnPrecision = rsMetadata.getPrecision(i);
+                    int columnLength = SQL_TYPES_WITH_VAR_LENGTH.contains(columnSQLType) ? columnPrecision : 0;
+                    int columnScale = rsMetadata.getScale(i);
+                    boolean isNullable = rsMetadata.isNullable(i) == ResultSetMetaData.columnNullable;
+                    tableColumnInfo.add(
+                            new DBTableColumnMetadata(
+                                    columnName,
+                                    columnSQLType,
+                                    columnSQLTypeCode,
+                                    isNullable,
+                                    columnPrecision,
+                                    columnScale,
+                                    columnLength
+                            ));
+                }
+            }
         } catch (Exception e) {
             throw new InvalidConfigException("Failed to get DB Connection",e);
         }
 
-        ResultSet rs = null;
-        PreparedStatement preparedStatement = null;
-        ResultSetMetaData rsMetadata;
-        List<DBTableColumnMetadata> tableColumnInfo = new ArrayList<>();
-        try {
-            // @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-248] Revisit the logic to lookup the Table Columns
-            String query = "Select * from " + databaseName + "." + tableName;
-            preparedStatement = connection.prepareStatement(query);
-            logger.info("Fetching result set for Query {}", query);
-            preparedStatement.setMaxRows(0);
-            rs = preparedStatement.executeQuery();
-            rs.next();
-            // Get Resultset metadata to get Column definitions
-            rsMetadata = rs.getMetaData();
-            logger.info("Got result set with column count {}", rsMetadata.getColumnCount());
-            for (int i = 1; i <= rsMetadata.getColumnCount(); i++) {
-                String columnName = rsMetadata.getColumnName(i);
-                String columnSQLType = rsMetadata.getColumnTypeName(i);
-                int columnSQLTypeCode = rsMetadata.getColumnType(i);
-                int columnPrecision = rsMetadata.getPrecision(i);
-                int columnLength = SQL_TYPES_WITH_VAR_LENGTH.contains(columnSQLType) ? columnPrecision : 0;
-                int columnScale = rsMetadata.getScale(i);
-                boolean isNullable = rsMetadata.isNullable(i) == ResultSetMetaData.columnNullable;
-                tableColumnInfo.add(
-                        new DBTableColumnMetadata(
-                                columnName,
-                                columnSQLType,
-                                columnSQLTypeCode,
-                                isNullable,
-                                columnPrecision,
-                                columnScale,
-                                columnLength
-                        ));
-            }
-        } catch (Exception throwable) {
-            logger.warn("Unable to fetch table Columns for tableName: {},databaseName: {}", tableName, databaseName, throwable);
-        } finally {
-            if (rs != null) {
-                try {
-                    rs.close();
-                } catch (SQLException sqlException) {
-                    //Ignore
-                }
-            }
-            if (preparedStatement != null) {
-                try {
-                    preparedStatement.close();
-                } catch (SQLException sqlException) {
-                    //Ignore
-                }
-            }
-        }
         logger.info("Table Columns databaseName: {},tableName: {}, columnInfo: {}", databaseName, tableName, tableColumnInfo);
         return tableColumnInfo;
     }
