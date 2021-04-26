@@ -1,0 +1,190 @@
+Description: >
+  This template deploys a highly available ECS cluster using an AutoScaling Group, with 
+  ECS hosts.
+  
+Parameters:
+  Environment:
+    Description: Environment that will be prefixed to resource name
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - stable
+      - preprod
+      - prod
+
+  VPC:
+    Type: AWS::EC2::VPC::Id
+    Description: Choose in which VPC, Application will be deployed
+
+  PublicSubnets:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Choose public subnet ids
+
+Mappings:
+  EnvProperties:
+    "dev":
+      "KeyName": "stream-dev-ecs"
+      "DesiredCapacity": 1
+      "MaxSize": 2
+      "InstanceType": "t2.large"
+      "DockerImageAccountId": "839396675571"
+      "DockerRepoRegion": "us-west-2"
+      "MaxCapacity": 2
+      "MinCapacity": 1
+      "ContainerPort": 8080
+      "HostPort": 80
+      "LogRetentionInDays": 30
+      "VPC": "vpc-05ea1e8d49a495ae8"
+      "PublicSubnets": "subnet-094945ebca790f850, subnet-0315e2cd5d3ddc9b1"
+      "CPU": 2048
+      "Memory": 4096
+    "stable":
+      "KeyName": "stream-stable-ecs"
+      "DesiredCapacity": 1
+      "MaxSize": 2
+      "InstanceType": "t2.large"
+      "DockerImageAccountId": "<StableAccId>"
+      "DockerRepoRegion": "us-west-2"
+      "MaxCapacity": 2
+      "MinCapacity": 1
+      "ContainerPort": 8080
+      "HostPort": 80
+      "LogRetentionInDays": 30
+      # Need to change Vpc and subnets as per the env
+      "VPC": "vpc-05ea1e8d49a495ae8"
+      "PublicSubnets": "subnet-094945ebca790f850, subnet-0315e2cd5d3ddc9b1"
+      "CPU": 2048
+      "Memory": 4096
+    "preprod":
+      "KeyName": "stream-preprod-ecs"
+      "DesiredCapacity": 1
+      "MaxSize": 2
+      "InstanceType": "t2.large"
+      "DockerImageAccountId": "<PreProdAccId>"
+      "DockerRepoRegion": "us-west-2"
+      "MaxCapacity": 2
+      "MinCapacity": 1
+      "ContainerPort": 8080
+      "HostPort": 80
+      "LogRetentionInDays": 30
+      # Need to change Vpc and subnets as per the env
+      "VPC": "vpc-05ea1e8d49a495ae8"
+      "PublicSubnets": "subnet-094945ebca790f850, subnet-0315e2cd5d3ddc9b1"
+      "CPU": 2048
+      "Memory": 4096
+    "prod":
+      "KeyName": "stream-prod-ecs"
+      "DesiredCapacity": 1
+      "MaxSize": 2
+      "InstanceType": "t2.large"
+      "DockerImageAccountId": "<ProdAccId>"
+      "DockerRepoRegion": "us-west-2"
+      "MaxCapacity": 2
+      "MinCapacity": 1
+      "ContainerPort": 8080
+      "HostPort": 80
+      "LogRetentionInDays": 30
+      # Need to change Vpc and subnets as per the env
+      "VPC": "vpc-05ea1e8d49a495ae8"
+      "PublicSubnets": "subnet-094945ebca790f850, subnet-0315e2cd5d3ddc9b1"
+      "CPU": 2048
+      "Memory": 4096
+
+Resources:
+  SiteCoordinatorSecurityGroups:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${Environment}/infrastructure/streams-site-coordinator-security-group.yaml
+      Parameters:
+        Environment: !Ref 'Environment'
+        VPC: !Ref VPC
+
+  SiteCoordinatorALB:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${Environment}/infrastructure/streams-site-coordinator-alb.yaml
+      Parameters:
+        Environment: !Ref 'Environment'
+        VPC: !Ref VPC
+        Subnets: !Join
+          - ","
+          - !Ref PublicSubnets
+        SiteCoordinatorSecurityGroup: !GetAtt SiteCoordinatorSecurityGroups.Outputs.SiteCoordinatorALBSecurityGroupOutput
+        HostPort: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'HostPort'
+
+  SiteCoordinatorECS:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${Environment}/infrastructure/streams-site-coordinator-ecs.yaml
+      Parameters:
+        InstanceType: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'InstanceType'
+        ClusterMaxSize: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'MaxCapacity'
+        ClusterMinSize: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'MinCapacity'
+        DesireCount: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'DesiredCapacity'
+        Environment: !Ref 'Environment'
+        VPC: !Ref VPC
+        Subnets: !Join
+          - ","
+          - !Ref PublicSubnets
+        SiteCoordinatorSecurityGroup: !GetAtt SiteCoordinatorSecurityGroups.Outputs.SiteCoordinatorECSHostSecurityGroupOutput
+
+  SiteCoordinatorService:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${Environment}/infrastructure/streams-site-coordinator-service.yaml
+      Parameters:
+        VPC: !Ref VPC
+        SiteCoordinatorCluster: !GetAtt SiteCoordinatorECS.Outputs.SiteCoordinatorCluster
+        DesiredCount: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'DesiredCapacity'
+        SiteCoordinatorListener: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBListenerOutput
+        Path: /
+        SiteCoordinatorContainerPort: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'ContainerPort'
+        SiteCoordinatorHostPort: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'HostPort'
+        CPU: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'CPU'
+        Memory: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'Memory'
+        LogRetentionPeriod: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'LogRetentionInDays'
+        DockerImageAccountId: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'DockerImageAccountId'
+        DockerRepoRegion: "us-west-2"
+        DockerImage: 'vantage-streams/streams-site-coordinator'
+
+Outputs:
+  SiteCoordinatorServiceUrl:
+    Description: The URL endpoint for the SiteCoordinator service
+    Value: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBUrl

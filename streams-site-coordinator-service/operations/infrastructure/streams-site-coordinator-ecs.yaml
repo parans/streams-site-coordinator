@@ -1,0 +1,212 @@
+Description: >
+  This template deploys an ECS cluster to the provided VPC and subnets
+  using an Auto Scaling Group
+Parameters:
+  Environment:
+    Description: Environment to deploy service
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - stable
+      - preprod
+      - prod
+
+  ServiceName:
+    Description: ServiceName to add as prefix to aws resource
+    Type: String
+    Default: Streams-SC
+
+  InstanceType:
+    Description: Which instance type should we use to build the ECS cluster?
+    Type: String
+    Default: c4.large
+
+  ClusterMaxSize:
+    Description: How many max ECS hosts do you want to initially deploy?
+    Type: Number
+    Default: 2
+
+  ClusterMinSize:
+    Description: How many min ECS hosts do you want to initially deploy?
+    Type: Number
+    Default: 2
+
+  DesireCount:
+    Description: How many no of tasks should be running?
+    Type: Number
+    Default: 2
+
+  VPC:
+    Description: Choose which VPC this ECS cluster should be deployed to
+    Type: AWS::EC2::VPC::Id
+
+  PublicSubnets:
+    Description: Choose which subnets this ECS cluster should be deployed to
+    Type: CommaDelimitedList
+
+  SiteCoordinatorSecurityGroup:
+    Description: Select the Security Group to use for the ECS cluster hosts
+    Type: AWS::EC2::SecurityGroup::Id
+
+  ECSAMI:
+    Description: ECS-Optimized AMI ID
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ecs/optimized-ami/amazon-linux/recommended/image_id
+
+  ASGCreationTimeout:
+    Description: Timeout to create autoscaling group
+    Type: String
+    Default: PT15M  # Default value is 15 min
+
+  PauseTimeForRollout:
+    Description: Timeout to pause the stack after new creation
+    Type: String
+    Default: PT15M  # Default value is 15 min
+
+Resources:
+  SiteCoordinatorECSCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub ${ServiceName}-Cluster-${Environment}
+
+  SiteCoordinatorAutoScalingGroup:
+    DependsOn: SiteCoordinatorECSCluster
+    Type: AWS::AutoScaling::AutoScalingGroup
+    Properties:
+      VPCZoneIdentifier: !Ref 'PublicSubnets'
+      LaunchConfigurationName: !Ref 'SiteCoordinatorLaunchConfiguration'
+      MinSize: !Ref 'ClusterMinSize'
+      MaxSize: !Ref 'ClusterMaxSize'
+      DesiredCapacity: !Ref 'DesireCount'
+      Tags:
+        - Key: Name
+          Value: !Sub ${ServiceName}-EC2-host
+          PropagateAtLaunch: true
+    CreationPolicy:
+      ResourceSignal:
+        Timeout: !Ref 'ASGCreationTimeout'
+    UpdatePolicy:
+      AutoScalingRollingUpdate:
+        MinInstancesInService: 1
+        MaxBatchSize: 1
+        PauseTime: !Ref 'PauseTimeForRollout'
+        SuspendProcesses:
+          - HealthCheck
+          - ReplaceUnhealthy
+          - AZRebalance
+          - AlarmNotification
+          - ScheduledActions
+        WaitOnResourceSignals: true
+
+  SiteCoordinatorLaunchConfiguration:
+    Type: AWS::AutoScaling::LaunchConfiguration
+    Properties:
+      ImageId: !Ref 'ECSAMI'
+      InstanceType: !Ref 'InstanceType'
+      SecurityGroups:
+        - !Ref 'SiteCoordinatorSecurityGroup'
+      IamInstanceProfile: !Ref 'SiteCoordinatorInstanceProfile'
+      UserData: !Base64
+        'Fn::Join':
+          - ''
+          - - |
+              #!/bin/bash -x
+            - "echo ECS_CLUSTER="
+            - !Ref 'SiteCoordinatorECSCluster'
+            - " >> /etc/ecs/ecs.config\n"
+            - "yum install -y aws-cfn-bootstrap\n"
+            - "/opt/aws/bin/cfn-signal -e $? "
+            - "         --stack "
+            - !Ref "AWS::StackName"
+            - "         --resource SiteCoordinatorAutoScalingGroup "
+            - "         --region "
+            - !Ref 'AWS::Region'
+            - "\n"
+
+  SiteCoordinatorEC2Role: # Will be attached to task to execute it.
+    Type: AWS::IAM::Role
+    Properties:
+      Path: /
+      RoleName: !Sub ${ServiceName}-EC2Role-${Environment}
+      AssumeRolePolicyDocument: |
+        {
+          "Statement": [{
+            "Action": "sts:AssumeRole",
+            "Effect": "Allow",
+            "Principal": {
+              "Service": "ec2.amazonaws.com"
+            }
+          }]
+        }
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonEC2RoleforSSM
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+      Policies:
+        - PolicyName: ecs-service
+          PolicyDocument: |
+            {
+                "Statement": [{
+                    "Effect": "Allow",
+                    "Action": [
+                        "ecs:CreateCluster",
+                        "ecs:DeregisterContainerInstance",
+                        "ecs:DiscoverPollEndpoint",
+                        "ecs:Poll",
+                        "ecs:RegisterContainerInstance",
+                        "ecs:StartTelemetrySession",
+                        "ecs:Submit*",
+                        "ecr:BatchCheckLayerAvailability",
+                        "ecr:BatchGetImage",
+                        "ecr:GetDownloadUrlForLayer",
+                        "ecr:GetAuthorizationToken"
+                    ],
+                    "Resource": "*"
+                }]
+            }
+  SiteCoordinatorInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Path: /
+      Roles:
+        - !Ref SiteCoordinatorEC2Role
+
+  SiteCoordinatorServiceAutoScalingRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          Action:
+            - "sts:AssumeRole"
+          Effect: Allow
+          Principal:
+            Service:
+              - application-autoscaling.amazonaws.com
+      Path: /
+      Policies:
+        - PolicyName: ecs-service-autoscaling
+          PolicyDocument:
+            Statement:
+              Effect: Allow
+              Action:
+                - application-autoscaling:*
+                - cloudwatch:DescribeAlarms
+                - cloudwatch:PutMetricAlarm
+                - ecs:DescribeServices
+                - ecs:UpdateService
+                - cloudformation:SignalResource
+              Resource: "*"
+
+Outputs:
+  SiteCoordinatorCluster:
+    Description: A reference to the ECS cluster
+    Value: !Ref SiteCoordinatorECSCluster
+
+  SCServiceAutoScalingRole:
+    Description: A reference to ECS service auto scaling role
+    Value: !GetAtt SiteCoordinatorServiceAutoScalingRole.Arn
+
+  SCAutoScalingGroupName:
+    Description: A reference to ECS AutoScaling Group Name
+    Value: !Ref SiteCoordinatorAutoScalingGroup

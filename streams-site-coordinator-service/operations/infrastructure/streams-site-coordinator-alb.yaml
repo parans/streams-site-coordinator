@@ -1,0 +1,87 @@
+Description: >
+  This template deploys an Application Load Balancer that exposes our Site Coordinator Service.
+  We create them in a seperate nested template,
+  so it can be referenced by all of the other nested templates.
+Parameters:
+  Environment:
+    Description: Environment to deploy service
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - stable
+      - preprod
+      - prod
+
+  ServiceName:
+    Description: ServiceName to add as prefix to aws resource
+    Type: String
+    Default: Streams-SC
+
+  VPC:
+    Type: AWS::EC2::VPC::Id
+    Description: Choose which VPC the Application Load Balancer should be deployed to
+
+  PublicSubnets:
+    Description: Choose which subnets the Application Load Balancer should be deployed to
+    Type: CommaDelimitedList
+
+  SiteCoordinatorSecurityGroup:
+    Description: Select the Security Group to apply to the Application Load Balancer
+    Type: AWS::EC2::SecurityGroup::Id
+
+  HostPort:
+    Description: Port on which external API will be published
+    Type: Number
+    Default: 80
+
+  NetworkProtocol:
+    Description: Protocol which will be used to send requests
+    Type: String
+    Default: HTTP
+
+Resources:
+  SiteCoordinatorLoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub '${ServiceName}-ALB-${Environment}'
+      Subnets: !Ref 'PublicSubnets'
+      SecurityGroups:
+        - !Ref 'SiteCoordinatorSecurityGroup'
+      Tags:
+        - Key: Name
+          Value: !Sub '${ServiceName}-ALB-${Environment}'
+
+  SiteCoordinatorALBListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref 'SiteCoordinatorLoadBalancer'
+      Port: !Ref 'HostPort'
+      Protocol: !Ref 'NetworkProtocol'
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref 'DefaultTargetGroup'
+
+  # We define a default target group here, as this is a mandatory Parameters
+  # when creating an Application Load Balancer Listener. This is not used, instead
+  # a target group can be created per-service in each service template
+  DefaultTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub 'Default-SC-TG-${Environment}'
+      VpcId: !Ref 'VPC'
+      Port: !Ref 'HostPort'
+      Protocol: !Ref 'NetworkProtocol'
+
+Outputs:
+  SiteCoordinatorALBOutput:
+    Description: A reference to the Application Load Balancer
+    Value: !Ref 'SiteCoordinatorLoadBalancer'
+
+  SiteCoordinatorALBUrl:
+    Description: The URL of the ALB
+    Value: !GetAtt SiteCoordinatorLoadBalancer.DNSName
+
+  SiteCoordinatorALBListenerOutput:
+    Description: A reference to a port 80 listener
+    Value: !Ref 'SiteCoordinatorALBListener'

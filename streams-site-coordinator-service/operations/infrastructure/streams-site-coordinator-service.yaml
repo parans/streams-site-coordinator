@@ -1,0 +1,197 @@
+Description: >
+  This is CFT for streams site coordinator service,
+  which is a core component of Teradata Vantage Streaming Service.
+Parameters:
+  Environment:
+    Description: Environment to deploy service
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - stable
+      - preprod
+      - prod
+
+  ServiceName:
+    Description: ServiceName to add as prefix to aws resource
+    Type: String
+    Default: Streams-SC
+
+  VPC:
+    Description: The VPC that the ECS cluster is deployed to
+    Type: AWS::EC2::VPC::Id
+
+  SiteCoordinatorCluster:
+    Description: Please provide the ECS Cluster ID that this service should run on
+    Type: String
+
+  DesiredCount:
+    Description: How many instances of this task should we run across our cluster?
+    Type: Number
+    Default: 2
+
+  SiteCoordinatorListener:
+    Description: The Application Load Balancer listener to register with
+    Type: String
+
+  Path:
+    Description: The path to register with the Application Load Balancer
+    Type: String
+    Default: /
+
+  SiteCoordinatorContainerPort:
+    Description: The port on which service will be running inside the container
+    Type: Number
+    Default: 8080
+
+  SiteCoordinatorHostPort:
+    Description: The port on which API will be accessible
+    Type: Number
+    Default: 80
+
+  CPU:
+    Description: The CPU value needs to be defined for container definition
+    Type: Number
+    Default: 2048
+
+  Memory:
+    Description: The Memory value needs to be defined for container definition
+    Type: Number
+    Default: 4096
+  
+  LogRetentionPeriod:
+    Description: The Retention period to save cloudwatch logs(in days)
+    Type: Number
+    Default: 365
+
+  DockerImageAccountId:
+    Description: The Docker image accountId, where ECR repo is available
+    Type: String
+
+  DockerRepoRegion:
+    Description: The Docker image Region, where ECR repo is available
+    Type: String
+
+  DockerImage:
+    Description: The Docker image path created in ECR
+    Type: String
+    Default: 'vantage-streams/streams-site-coordinator'
+
+Resources:
+  SiteCoordinatorService:
+    Type: AWS::ECS::Service
+    DependsOn: SiteCoordinatorListenerRule
+    Properties:
+      Cluster: !Ref SiteCoordinatorCluster
+      ServiceName: !Join
+        - '-'
+        - - !Ref 'ServiceName'
+          - 'Service'
+          - !Ref 'Environment'
+      Role: !Ref SiteCoordinatorServiceRole
+      DesiredCount: !Ref DesiredCount
+      TaskDefinition: !Ref SiteCoordinatorTaskDefinition
+      LoadBalancers:
+        - ContainerName: !Sub ${ServiceName}-service-container-${Environment}
+          ContainerPort: !Ref 'SiteCoordinatorContainerPort'
+          TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
+
+  SiteCoordinatorTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub ${ServiceName}-service-${Environment}
+      ContainerDefinitions:
+        - Name: !Sub ${ServiceName}-service-container-${Environment}
+          Essential: true
+          Image: !Join
+            - '/'
+            - - !Join
+                - '.'
+                - - !Ref 'DockerImageAccountId'
+                  - 'dkr.ecr'
+                  - !Ref 'DockerRepoRegion'
+                  - 'amazonaws.com'
+              - !Ref 'Environment'
+              - !Ref 'DockerImage'
+          Memory: !Ref 'Memory'
+          Cpu: !Ref 'CPU'
+          PortMappings:
+            - ContainerPort: !Ref 'SiteCoordinatorContainerPort'
+            - HostPort: !Ref 'SiteCoordinatorHostPort'
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref CloudWatchLogsGroup
+              awslogs-region: !Ref AWS::Region
+
+  CloudWatchLogsGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Ref AWS::StackName
+      RetentionInDays: !Ref 'LogRetentionPeriod'
+
+  SiteCoordinatorTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref VPC
+      Port: !Ref 'SiteCoordinatorHostPort'
+      Protocol: HTTP
+      Matcher:
+        HttpCode: 200-299
+      HealthCheckIntervalSeconds: 10
+      HealthCheckPath: /actuator/health
+      HealthCheckProtocol: HTTP
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+
+  SiteCoordinatorListenerRule: # This is to allow certain path 
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref 'SiteCoordinatorListener'
+      Priority: 2
+      Conditions:
+        - Field: path-pattern
+          Values:
+            - !Ref Path # Getting path values which needs to be allowed
+      Actions:
+        - TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
+          Type: forward
+
+  SiteCoordinatorServiceRole: # Will be attached to service to manages aws resources
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${ServiceName}-service-role
+      Path: /
+      AssumeRolePolicyDocument: |
+        {
+            "Statement": [{
+                "Effect": "Allow",
+                "Principal": { "Service": [ "ecs.amazonaws.com" ]},
+                "Action": [ "sts:AssumeRole" ]
+            }]
+        }
+      Policies:
+        - PolicyName: !Sub ${ServiceName}-service-policy
+          PolicyDocument:
+            {
+              "Version": "2012-10-17",
+              "Statement":
+                [
+                  {
+                    "Effect": "Allow",
+                    "Action":
+                      [
+                        "ec2:AuthorizeSecurityGroupIngress",
+                        "ec2:Describe*",
+                        "elasticloadbalancing:DeregisterInstancesFromLoadBalancer",
+                        "elasticloadbalancing:Describe*",
+                        "elasticloadbalancing:RegisterInstancesWithLoadBalancer",
+                        "elasticloadbalancing:DeregisterTargets",
+                        "elasticloadbalancing:DescribeTargetGroups",
+                        "elasticloadbalancing:DescribeTargetHealth",
+                        "elasticloadbalancing:RegisterTargets"
+                      ],
+                    "Resource": "*"
+                  }
+                ]
+            }
