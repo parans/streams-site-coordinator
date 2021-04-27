@@ -60,27 +60,26 @@ public class StreamValidationService {
         recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("BatchId", "VARCHAR", true, 36));
         return recordFieldTranslationRuleDTOList;
     }
+
     /**
-     * @param stream Stream
+     * @param stream    Stream
      * @param tableName table Name for getting the column metadata
-     * @return  List of DBTableColumnMetadata from querying DB Table
+     * @return List of DBTableColumnMetadata from querying DB Table
      * @throws InvalidConfigException if unable to connect or table does not exist
      */
-    public List<DBTableColumnMetadata> getTableColumnMetadata(Stream stream,String tableName) throws InvalidConfigException {
+    public List<DBTableColumnMetadata> getTableColumnMetadata(Stream stream, String tableName) throws InvalidConfigException {
         String databaseName = stream.getTargetTableConf().getDatabaseName();
         ResultSetMetaData rsMetadata;
         List<DBTableColumnMetadata> tableColumnInfo = new ArrayList<>();
         // @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-248] Revisit the logic to lookup the Table Columns
-        String query = "Select * from ?.?";
-        logger.info("Fetching result set for Query Select * from {}.{}",databaseName,tableName);
-        try(Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
+        String query = String.format("Select * from %s.%s", databaseName, tableName);
+        logger.info("Fetching result set for Query Select * from {}.{}", databaseName, tableName);
+        try (Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
                 stream.getDatabaseConnectionConf());
-            PreparedStatement preparedStatement = connection.prepareStatement(query)
-            ) {
-            preparedStatement.setString(1,databaseName);
-            preparedStatement.setString(2,tableName);
+             PreparedStatement preparedStatement = connection.prepareStatement(query)
+        ) {
             preparedStatement.setMaxRows(0);
-            try (ResultSet rs= preparedStatement.executeQuery()){
+            try (ResultSet rs = preparedStatement.executeQuery()) {
                 rs.next();
                 // Get Resultset metadata to get Column definitions
                 rsMetadata = rs.getMetaData();
@@ -104,12 +103,21 @@ public class StreamValidationService {
                                     columnLength
                             ));
                 }
+            } catch (SQLException sqlException) {
+                throw new InvalidConfigException(String.format("Failed to read column metadata for table from %s.%s", databaseName, tableName),
+                        sqlException);
             }
-        } catch (Exception e) {
-            throw new InvalidConfigException("Failed to get DB Connection",e);
+        } catch (InvalidConfigException e) {
+            throw e;
+        } catch (SQLException sqlException){
+            throw new InvalidConfigException(String.format("Failed to query column metadata for table %s.%s", databaseName, tableName),
+                    sqlException);
+        } catch (Exception e){
+            throw new InvalidConfigException("DB Connection error", e);
         }
 
-        logger.info("Table Columns databaseName: {},tableName: {}, columnInfo: {}", databaseName, tableName, tableColumnInfo);
+        logger.info("Table Columns databaseName: {},tableName: {}, columnInfo: {}", databaseName, tableName,
+                tableColumnInfo);
         return tableColumnInfo;
     }
 
