@@ -1,7 +1,10 @@
 package com.teradata.streams.sitecoordinator.models;
 
+import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class StreamStatus {
@@ -25,6 +28,7 @@ public class StreamStatus {
         this.currentState = new AtomicReference<>(STATE.NEW);
         this.readyForIngestRecordCount = new AtomicInteger(0);
         this.ingestRetryFailureCount = new AtomicInteger(0);
+        this.errorCounts = new EnumMap<>(StreamRuntimeError.class);
     }
     private AtomicReference<STATE> currentState;
     // Timestamps
@@ -35,6 +39,7 @@ public class StreamStatus {
     private AtomicInteger ingestRetryFailureCount;
     private AtomicInteger readyForIngestRecordCount;
     private String reason;
+    private Map<StreamRuntimeError,StreamErrorCount> errorCounts;
 
     public long getLastUpdated() {
         return lastUpdated;
@@ -78,5 +83,17 @@ public class StreamStatus {
 
     public AtomicInteger getReadyForIngestRecordCount() {
         return readyForIngestRecordCount;
+    }
+
+    public void clearRuntimeError(StreamRuntimeError streamRuntimeError){
+        this.errorCounts.remove(streamRuntimeError);
+    }
+    public void incrementErrorCount(StreamRuntimeError streamRuntimeError){
+        StreamErrorCount errorCount = this.errorCounts.computeIfAbsent(streamRuntimeError,k-> new StreamErrorCount());
+        errorCount.increaseCount(1);
+    }
+
+    public Map<StreamRuntimeError, StreamErrorCount> getErrorCounts() {
+        return errorCounts;
     }
 }

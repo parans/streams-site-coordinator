@@ -4,7 +4,6 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.RemovalCause;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
@@ -87,24 +86,16 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
     }
 
     @Override
-    public Connection getJDBCConnection(Stream stream) throws Exception {
-        Connection connection = null;
+    public Connection getJDBCConnection(Stream stream) throws SQLException, InvalidConnectionStateException {
+        Connection connection;
         String streamId = stream.getId();
         logger.debug("getJDBCConnection() begin - streamId: {}", streamId);
         StreamConnection streamConnection = this.connectionByStreamIdMap.getIfPresent(streamId);
         if (streamConnection != null) {
-            try {
-                connection = streamConnection.getConnectionAndMarkInUse();
-                connection.isValid(5);// Validate connection with 5 sec timeout
-                logger.debug("getJDBCConnection() returning cached connection- streamId: {}", streamId);
-                return connection;
-            } catch (InvalidConnectionStateException ex) {
-                logger.info("getJDBCConnection() Pooled connection is in use - streamId: {}", streamId);
-                throw ex;
-            } catch (Exception ex) {
-                logger.info("getJDBCConnection() Pooled connection is invalid .. creating new - streamId: {}", streamId);
-                this.connectionByStreamIdMap.invalidate(streamId);
-            }
+            connection = streamConnection.getConnectionAndMarkInUse();
+            connection.isValid(5);// Validate connection with 5 sec timeout
+            logger.debug("getJDBCConnection() returning cached connection- streamId: {}", streamId);
+            return connection;
         }
         connection = getFreshJDBCConnection(streamId, stream.getDatabaseConnectionConf());
         streamConnection = new StreamConnection(connection);
@@ -114,26 +105,25 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
     }
 
     @Override
-    public Connection getFreshJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception {
+    public Connection getFreshJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws SQLException {
         Connection connection = createJDBCConnection(streamId, teradataConnectionConfDTO);
         logger.debug("getJDBCConnection() returning new connection streamId: {}", streamId);
         return connection;
     }
 
-    private Connection createJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception {
+    private Connection createJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws SQLException {
         logger.debug("Begin getJDBCConnection() streamId: {}", streamId);
         Map<String, String> properties = new HashMap<>(teradataConnectionConfDTO.getExtraConnectionProperties());
 
         if (!teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("td2")) {
-            logger.warn("Unsupported LOGMECH for Teradata Connection " + teradataConnectionConfDTO.getLogmech());
+            logger.warn("Unsupported LOGMECH for Teradata Connection - logmech: {}", teradataConnectionConfDTO.getLogmech());
             throw new NotImplementedException("Unsupported LOGMECH for Teradata Connection " + teradataConnectionConfDTO.getLogmech());
         }
 
         try {
             Class.forName("com.teradata.jdbc.TeraDriver"); //Load Teradata JDBC driver
         } catch (ClassNotFoundException e) {
-            logger.error("Unable to load Teradata JDBC Driver", e);
-            throw new Exception(e);
+            throw new RuntimeException("Teradata JDBC Driver not found",e);
         }
         String url = "jdbc:teradata://" + teradataConnectionConfDTO.getHost();
         // @TODO - Figure where to insert Port
@@ -153,20 +143,12 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         logger.info("Attempting to connect to database.");
         Connection connection;
         if (teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("jwt")) {
-            try {
-                connection = DriverManager.getConnection(url);
-                //TODO : set a connection timeout
-            } catch (SQLException sqlException) {
-                throw new InvalidConfigException("Could not Connect to Destination DB", sqlException);
-            }
+            //TODO : set a connection timeout
+            connection = DriverManager.getConnection(url);
         } else {
-            try {
-                connection = DriverManager.getConnection(url,
-                        teradataConnectionConfDTO.getUsername(),
-                        teradataConnectionConfDTO.getPassword());
-            } catch (SQLException sqlException) {
-                throw new InvalidConfigException("Could not Connect to Destination DB", sqlException);
-            }
+            connection = DriverManager.getConnection(url,
+                    teradataConnectionConfDTO.getUsername(),
+                    teradataConnectionConfDTO.getPassword());
         }
         return connection;
     }

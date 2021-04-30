@@ -3,6 +3,8 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
+import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DataIngestQueryManager;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
@@ -21,35 +23,37 @@ import java.util.stream.Collectors;
 @Service
 public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
     private static final Logger logger = LoggerFactory.getLogger(DataIngestQueryManagerImpl.class);
-    
-    public static final String DI_SCHEDULE_OFF = "DI_SCHEDULE_OFF";
 
     @Autowired
     private StreamManager streamManager;
 
-    //Code refers to DI_SCHEDULE_OFF flag, setting it to true turns off the scheduling logic
-    
     @Override
-    public void executeIngestQuery(Stream stream, Connection connection) throws IngestExecutionException, InvalidConfigException {
+    public void executeIngestQuery(Stream stream, Connection connection) throws InvalidConfigException {
         String streamId = stream.getId();
-        if(System.getenv(DI_SCHEDULE_OFF)!=null){
-            logger.warn("DI_SCHEDULE_OFF flag is on , returning dummy success");
-            return;
-        }
-        if (!streamManager.isAvailableForIngest(streamId)) {
-            return;
-        }
         logger.debug("executeIngestQuery() Begin - streamId: {}", streamId);
         long startTime = System.currentTimeMillis();
         boolean success = false;
-        int ingestCount;
+        int ingestCount = -1;
+        StreamRuntimeError streamRuntimeError = null;
         try {
+            if (!streamManager.isAvailableForIngest(streamId)) {
+                return;
+            }
             // Run Transacted
             ingestCount = this.executeIngest(stream, connection);
             success = true;
-        } catch (Throwable thr) {
-            logger.warn("Ingest task failed for the stream - streamId: {}", stream.getId(), thr);
-            throw new IngestExecutionException("Ingest task failed", thr);
+        } catch (InvalidConfigException invalidConfigException) {
+            // This exception means that the Stream is not currently configured
+            throw invalidConfigException;
+        } catch (InvalidConnectionStateException invalidConnectionStateException) {
+            logger.warn("Ingest task failed - streamId: {}", streamId,invalidConnectionStateException);
+            streamRuntimeError = StreamRuntimeError.CONNECTION_ERROR;
+        } catch (IngestExecutionException ingestExecutionException) {
+            logger.warn("Ingest task failed - streamId: {}", streamId,ingestExecutionException);
+            streamRuntimeError = StreamRuntimeError.INGEST_ERROR;
+        } catch (Throwable throwable) {
+            logger.warn("Ingest task failed with unchecked exception- streamId: {}", streamId,throwable);
+            streamRuntimeError = StreamRuntimeError.UNCHECKED_ERROR;
         } finally {
             logger.info(String.format("Completed method: %32s, status: %8s, durationMs: %8d",
                     "executeIngestQuery",
@@ -57,7 +61,7 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
                     System.currentTimeMillis() - startTime));
         }
         // Update ingest status in stream
-        streamManager.updateIngestStatus(streamId, success, ingestCount);
+        streamManager.updateIngestStatus(streamId, ingestCount,streamRuntimeError);
     }
 
     private String generateInsertSelectSQL(String databaseName, String tableName, String streamName, List<String> columnNames) {
@@ -66,7 +70,7 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
             String s = escapeObjectName(columnName);
             escapedColumnNamesList.add(s);
         }
-        StringBuffer querySb = new StringBuffer();
+        StringBuilder querySb = new StringBuilder();
         querySb
                 .append("INSERT INTO ")
                 .append(escapeObjectName(databaseName))
@@ -85,7 +89,7 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
         return querySb.toString();
     }
 
-    private int executeIngest(Stream stream, Connection connection) throws Exception {
+    private int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, IngestExecutionException {
         String streamId = stream.getId();
 
         logger.info("executeIngest() Begin - streamId: {}", streamId);
@@ -103,9 +107,9 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
                 stream.getTargetTableConf().getTableName(),
                 streamId,
                 columnNames);
-        
+
         if(connection == null){
-            throw new Exception( "Connection parameter is null");
+            throw new InvalidConnectionStateException( "Connection parameter is null");
         }
         // Execute Update
         try(PreparedStatement preparedStatement  = connection.prepareStatement(query)) {
@@ -114,9 +118,9 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
             int rowsUpdated = preparedStatement.executeUpdate();
             logger.info("executeIngest() -> preparedStatement.executeUpdate() Records imported into table: {}.{},  count: {}", databaseName, tableName, rowsUpdated);
             return rowsUpdated;
-        } catch (Throwable throwable) {
-            logger.warn("Unable to execute INSERT SELECT query for stream- streamId: {}", streamId, throwable);
-            throw new IngestExecutionException("Failed to execute Ingest", throwable);
+        } catch (SQLException sqlException) {
+            throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s",
+                    sqlException.getErrorCode(),sqlException.getSQLState()), sqlException);
         }
 
     }

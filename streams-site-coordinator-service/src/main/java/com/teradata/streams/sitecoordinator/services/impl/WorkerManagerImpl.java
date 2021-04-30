@@ -5,9 +5,11 @@ import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO.Stat
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
+import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
+import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +46,9 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Autowired
     private ScheduledExecutorService scheduledExecutorService;
+
+    @Autowired
+    private StreamManager streamManager;
 
     public WorkerManagerImpl(
                              DatabaseIngestScheduler databaseIngestScheduler,
@@ -130,10 +135,14 @@ public class WorkerManagerImpl implements WorkerManager {
         getWorkerIfWorkerIsValid(stream,workerId);
         logger.debug("reportConsumeStatus() new consumeStatus ,workerId: {},consumeTaskStatusDTO: {}", workerId,
                 consumeTaskStatusDTO);
-        // Increment availability count
+        // signal ingest data ready to scheduler
         if (consumeTaskStatusDTO.getIngestReadyCount() > 0 && consumeTaskStatusDTO.getConsumeStatus() != Status.ERROR) {
             databaseIngestScheduler.signalReady(streamId);
         }
+        // Report Consume status to Stream Manager
+        streamManager.updateConsumeStatus(streamId,consumeTaskStatusDTO.getIngestReadyCount(),
+                Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()? StreamRuntimeError.CONSUME_ERROR :
+                        StreamRuntimeError.NO_ERROR);
         logger.debug("reportConsumeStatus() - signalReady(), streamId:{}", streamId);
     }
 

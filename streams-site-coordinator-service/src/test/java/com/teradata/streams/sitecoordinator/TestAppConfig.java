@@ -1,18 +1,13 @@
 package com.teradata.streams.sitecoordinator;
 
-import com.amazonaws.services.ecs.AmazonECS;
 import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.Stream;
-import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.ProvisionerService;
-import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
 import com.teradata.streams.sitecoordinator.services.impl.StreamValidationService;
 import com.teradata.streams.sitecoordinator.services.scheduler.DatabaseIngestSchedulerImpl;
 import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
-
-import org.mockito.Mockito;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -61,7 +56,7 @@ public class TestAppConfig {
 
 	@Bean
 	@Primary
-	public StreamValidationService mockStreamValidationService() throws InvalidConfigException, IOException {
+	public StreamValidationService mockStreamValidationService() throws InvalidConfigException{
 		StreamValidationService streamValidationService = spy(new StreamValidationService());
 		doNothing().when(streamValidationService).validateColumnConfig(any(Stream.class));
 		doNothing().when(streamValidationService).validateSourceConfig(any(Stream.class));

@@ -1,11 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
-import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
-import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
-import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
+import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
 import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
@@ -13,12 +9,21 @@ import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import java.util.Map;
 
 @Service
 public class StreamManagerImpl implements StreamManager {
     private static final Logger logger = LoggerFactory.getLogger(StreamManagerImpl.class);
-    
+
+    @Value("${site-coordinator.stream.connectionFailureThresholdCount:3}")
+    private long connectionFailureThresholdCount;
+
+    @Value("${site-coordinator.stream.failedStateWaitThresholdSeconds:60}")
+    private long failedStateWaitThresholdSeconds;
+
     @Autowired
     private DataIngestQueryManager dataIngestQueryManager;
 
@@ -49,7 +54,7 @@ public class StreamManagerImpl implements StreamManager {
         try {
             managementPlane.reportStreamStatus(stream);
         } catch (CoordinatorManagerException e) {
-           logger.error("Error reporting to management plane:{}", e);
+            logger.error("Error reporting to management plane", e);
         }
     }
     /**
@@ -147,36 +152,85 @@ public class StreamManagerImpl implements StreamManager {
 
 
     @Override
-    public void updateConsumeStatus(String streamId, int readyForIngestCount) throws InvalidConfigException {
+    public void updateConsumeStatus(String streamId, int readyForIngestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
+        logger.info("updateConsumeStatus()  Begin - streamId: {} ,readyForIngestCount :{}, streamRuntimeError: {}",streamId,
+                readyForIngestCount,streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
-        StreamStatus streamStatus = stream.getStreamStatus();
-        streamStatus.getReadyForIngestRecordCount().addAndGet(readyForIngestCount);
-        streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
+        if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
+            StreamStatus streamStatus = stream.getStreamStatus();
+            streamStatus.getReadyForIngestRecordCount().addAndGet(readyForIngestCount);
+            streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
+            clearStreamError(stream,StreamRuntimeError.CONSUME_ERROR);
+        }else{
+            handleStreamError(stream,streamRuntimeError);
+        }
     }
 
     @Override
-    public void updateIngestStatus(String streamId, boolean ingestOk, int ingestedCount) throws InvalidConfigException {
-        logger.info("updateIngestStatus()  Begin - streamId: {} ,ingestStatusSuccess :{}, ingestCount: {}",streamId,
-                ingestOk,ingestedCount);
+    public void updateIngestStatus(String streamId, int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
+        logger.info("updateIngestStatus()  Begin - streamId: {} ,ingestCount :{}, streamRuntimeError: {}",streamId,
+                ingestedCount,streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
         StreamStatus streamStatus = stream.getStreamStatus();
         // Set the stream state to ACTIVE if it was DATA_TRANSFER_ACTIVE .Noting for other states
         streamStatus.getCurrentState().compareAndSet(StreamStatus.STATE.DATA_TRANSFER_ACTIVE, StreamStatus.STATE.ACTIVE);
         streamStatus.setLastIngestUpdateTime(System.currentTimeMillis());
-        if (ingestOk) {
+        if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
             streamStatus.getIngestRetryFailureCount().set(0);
             streamStatus.getReadyForIngestRecordCount().addAndGet(-ingestedCount);
             logger.info("updateIngestStatus()  - streamId:{}, NEW readyForIngestRecordCount :{}",
                     streamId, streamStatus.getReadyForIngestRecordCount().get());
             // @TODO Update Management Plane
             // @TODO Tell workers associated with stream to clean up their buffers
+            clearStreamError(stream,StreamRuntimeError.CONNECTION_ERROR);
+            clearStreamError(stream,StreamRuntimeError.INGEST_ERROR);
         } else {
             streamStatus.getIngestRetryFailureCount().addAndGet(1);
+            handleStreamError(stream,streamRuntimeError);
+        }
+    }
+    private void clearStreamError(Stream stream,StreamRuntimeError runtimeError){
+        stream.getStreamStatus().clearRuntimeError(runtimeError);
+    }
+    private void handleStreamError(Stream stream,StreamRuntimeError runtimeError){
+        stream.getStreamStatus().incrementErrorCount(runtimeError);
+        Map<StreamRuntimeError, StreamErrorCount> errorCounts = stream.getStreamStatus().getErrorCounts();
+        boolean shouldStopStream = false;
+        if(errorCounts.containsKey(StreamRuntimeError.UNCHECKED_ERROR)){
+            // Stop stream on an unchecked runtime error
+            logger.info("Stopping stream due to an unchecked runtime exception");
+            shouldStopStream = true;
+        }
+        if(errorCounts.containsKey(StreamRuntimeError.CONNECTION_ERROR)
+                && errorCounts.get(StreamRuntimeError.CONNECTION_ERROR).getCount()>connectionFailureThresholdCount){
+            // Stop stream if the connection error count is more than a threshold
+            logger.info("Stopping stream due more than {} Connection errors",connectionFailureThresholdCount);
+            shouldStopStream = true;
+        }
+        if(errorCounts.containsKey(StreamRuntimeError.CONSUME_ERROR)
+                && (System.currentTimeMillis() -
+                errorCounts.get(StreamRuntimeError.CONSUME_ERROR).getErrorStateBeginTimeMs()) > failedStateWaitThresholdSeconds*1000){
+            // Stop stream if the consume error has not be cleared within a threshold period
+            // A consume failure can be cleared by a subsequent successful consume
+            logger.info("Stopping stream due to consume error that has not been cleared since {} seconds",failedStateWaitThresholdSeconds);
+            shouldStopStream = true;
+        }
+        if(errorCounts.containsKey(StreamRuntimeError.INGEST_ERROR)
+                && (System.currentTimeMillis() -
+                errorCounts.get(StreamRuntimeError.INGEST_ERROR).getErrorStateBeginTimeMs()) > failedStateWaitThresholdSeconds*1000){
+            // Stop stream if the ingest error has not be cleared within a threshold period
+            // A ingest failure can be cleared by a subsequent successful ingest
+            logger.info("Stopping stream due to ingest error that has not been cleared since {} seconds",failedStateWaitThresholdSeconds);
+            shouldStopStream = true;
         }
 
-        // @TODO - What if too many Retry counts
-        // Should the stream be put in an ERROR state ?
-        // Notify Management Plane
+        if(shouldStopStream){
+            try {
+                this.stopStream(stream.getId());
+            } catch (InvalidConfigException invalidConfigException) {
+                logger.warn("handleStreamError() - failed to stop stream",invalidConfigException);
+            }
+        }
 
     }
 
