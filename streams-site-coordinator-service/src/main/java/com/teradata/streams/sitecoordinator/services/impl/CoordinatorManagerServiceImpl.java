@@ -1,22 +1,19 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import java.io.IOException;
-import java.net.URISyntaxException;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Supplier;
-
+import com.teradata.streams.api.common.external.streams.StreamStatus;
+import com.teradata.streams.api.common.internal.streams.PostStreamStatusDto;
+import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
+import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
+import com.teradata.streams.sitecoordinator.util.HttpUtil;
+import com.teradata.streams.sitecoordinator.util.JsonUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
-import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
-import com.teradata.streams.sitecoordinator.models.Stream;
-import com.teradata.streams.sitecoordinator.models.StreamStatus;
-import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
-import com.teradata.streams.sitecoordinator.util.HttpUtil;
-import com.teradata.streams.sitecoordinator.util.JsonUtil;
+import java.io.IOException;
+import java.net.URISyntaxException;
 
 /**
  * This class manages interactions with the Management plane
@@ -32,34 +29,35 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     @Value("${site-coordinator.managementplane.url.state:internal/api/v1/streams/}")
     private String stateUrl;
 
-    private Supplier<Map<String, String>> updateStreamStateBody = () -> {
-        Map<String, String> map = new HashMap<>();
-        map.put("status", "string");
-        map.put("error", "string");
-        map.put("message", "string");
-        return map;
-    };
-
     @Autowired
     HttpUtil httpUtil;
 
     @Override
     public void reportStreamStatus(Stream stream) throws CoordinatorManagerException {
-        updateStreamStateBody.get().put("status", stream.getStreamStatus().getCurrentState().toString());
-        if(stream.getStreamStatus().getCurrentState().get().equals(StreamStatus.STATE.ERROR)) {
-            updateStreamStateBody.get().put("error", stream.getStreamStatus().getReason());
-            updateStreamStateBody.get().remove("message", stream.getStreamStatus().getReason());
-        } else {
-            updateStreamStateBody.get().remove("error");
-            updateStreamStateBody.get().remove("message");
-        }
-        String message;
+        PostStreamStatusDto postStreamStatusDto = new PostStreamStatusDto();
+
         try {
-            message = JsonUtil.serializeAsString(updateStreamStateBody);
+            StreamStatus streamStatus = StreamStatus.valueOf(stream.getStreamStatus().getCurrentState().toString());
+            postStreamStatusDto.setStatus(streamStatus);
+        } catch (IllegalArgumentException ex) {
+            String errorMessage = "Invalid Stream status";
+            throw new CoordinatorManagerException(errorMessage, ex);
+        }
+
+        if (stream.getStreamStatus().getCurrentState().toString().equals(StreamStatus.ERROR.name())) {
+            // TODO: Populate error type.
+            postStreamStatusDto.setMessage(stream.getStreamStatus().getReason());
+        }
+
+        try {
+            String requestBody = JsonUtil.serializeAsString(postStreamStatusDto);
             String url = managementPlaneBaseUrl.concat(stateUrl).concat(stream.getId());
-            httpUtil.updateState(message, url);
+
+            httpUtil.updateState(requestBody, url);
+
+            logger.debug("Status updated for stream - {}", stream.getId());
         } catch (URISyntaxException | IOException | InterruptedException e) {
-            logger.error("Status not reported:{}", e);
+            logger.error("Status not reported: {}", e);
             //This is to satisfy sonar, doing as recommended
             Thread.currentThread().interrupt();
             throw new CoordinatorManagerException(e.getMessage(), e);
