@@ -37,7 +37,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
         PostStreamStatusDto postStreamStatusDto = new PostStreamStatusDto();
 
         try {
-            StreamStatus streamStatus = StreamStatus.valueOf(stream.getStreamStatus().getCurrentState().toString());
+            StreamStatus streamStatus = stream.getStreamStatus().getCurrentState().get().externalStatus();
             postStreamStatusDto.setStatus(streamStatus);
         } catch (IllegalArgumentException ex) {
             String errorMessage = "Invalid Stream status";

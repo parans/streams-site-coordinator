@@ -62,19 +62,6 @@ class CoordinatorManagerServiceImplTest {
     }
 
     @Test
-    void testReportStreamStatus_InvalidStreamStatus_shouldThrowCoordinatorManagerException() throws Exception {
-        // SetUp
-        Stream stream = getDummyStream();
-        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
-
-        // Execute
-        assertThrows(CoordinatorManagerException.class, () -> coordinatorManagerService.reportStreamStatus(stream));
-
-        // Verify
-        verify(httpUtil, times(0)).updateState(anyString(), anyString());
-    }
-
-    @Test
     void testReportStreamStatus_failedDueToInterruptedException_shouldThrowCoordinatorManagerException()
             throws Exception {
         // SetUp

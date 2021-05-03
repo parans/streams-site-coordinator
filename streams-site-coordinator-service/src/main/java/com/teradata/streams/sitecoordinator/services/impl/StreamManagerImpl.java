@@ -114,6 +114,8 @@ public class StreamManagerImpl implements StreamManager {
         dataIngestScheduler.submit(new DefaultIngestTask(dataIngestQueryManager, stream));
         // 5. Mark Stream as STARTED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
+        //report status of the stream to the control plane
+        this.managementPlane.reportStreamStatus(stream);
         logger.info("startStreamSequence() completed - streamId: {}",streamId);
     }
 
@@ -136,7 +138,7 @@ public class StreamManagerImpl implements StreamManager {
         siteCoordinatorScheduler.submitTask(stopStreamTask);
     }
 
-    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException {
+    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException {
         String streamId = stream.getId();
         logger.info("stopStreamAction() begin - streamId: {}",streamId);
         // 1. Remove scheduled tasks for the worker
@@ -147,6 +149,8 @@ public class StreamManagerImpl implements StreamManager {
         this.workerOrchestratorService.destroyWorkers(stream);
         // 4. Set Stream state to STOPPED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.STOPPED);
+        //report status to control plane
+        this.managementPlane.reportStreamStatus(stream);
         logger.info("stopStreamAction() completed - streamId: {}",streamId);
     }
 

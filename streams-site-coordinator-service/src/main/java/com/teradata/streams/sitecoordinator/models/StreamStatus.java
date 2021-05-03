@@ -9,20 +9,32 @@ import java.util.concurrent.atomic.AtomicReference;
 
 public class StreamStatus {
 
+    
     /**
      * Stream lifecycle state changes
      * NEW -> CONFIGURED -> CREATED -> loop(ACTIVE -> DATA_TRANSFER_ACTIVE -> ACTIVE)  -> STOPPED -> DELETED
      */
     public enum STATE {
-        NEW,// Stream object has not yet been validated
-        CONFIGURED, // Validated not started
-        CREATED, // Resources provisioned, tasks not scheduled
-        ACTIVE,// Resources provisioned , tasks scheduled
-        DATA_TRANSFER_ACTIVE,// Resources provisioned , tasks scheduled
-        STOPPED, // Resources provisioned, tasks not scheduled
-        DELETED,// Resources de provisioned
-        ERROR //When stream has errored out
+        //Mapping from internal stream status(used by site coordinator) to external stream status(used by management plane)
+        NEW(com.teradata.streams.api.common.external.streams.StreamStatus.STARTING),// Stream object has not yet been validated
+        CONFIGURED(com.teradata.streams.api.common.external.streams.StreamStatus.STARTING), // Validated not started
+        CREATED(com.teradata.streams.api.common.external.streams.StreamStatus.STARTING), // Resources provisioned, tasks not scheduled
+        ACTIVE(com.teradata.streams.api.common.external.streams.StreamStatus.STARTED),// Resources provisioned , tasks scheduled
+        DATA_TRANSFER_ACTIVE(com.teradata.streams.api.common.external.streams.StreamStatus.STARTED),// Resources provisioned , tasks scheduled
+        STOPPED(com.teradata.streams.api.common.external.streams.StreamStatus.STOPPED), // Resources provisioned, tasks not scheduled
+        DELETED(com.teradata.streams.api.common.external.streams.StreamStatus.STOPPING),// Resources de provisioned
+        ERROR(com.teradata.streams.api.common.external.streams.StreamStatus.ERROR); //When stream has errored out
+        
+        private com.teradata.streams.api.common.external.streams.StreamStatus externalStatus;
+        
+        STATE(com.teradata.streams.api.common.external.streams.StreamStatus status) {
+            this.externalStatus = status;
         }
+        
+        public com.teradata.streams.api.common.external.streams.StreamStatus externalStatus() {
+            return externalStatus;
+        }
+    }
 
     public StreamStatus() {
         this.currentState = new AtomicReference<>(STATE.NEW);
@@ -96,4 +108,5 @@ public class StreamStatus {
     public Map<StreamRuntimeError, StreamErrorCount> getErrorCounts() {
         return errorCounts;
     }
+    
 }

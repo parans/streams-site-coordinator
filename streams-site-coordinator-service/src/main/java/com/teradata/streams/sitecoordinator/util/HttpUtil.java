@@ -66,7 +66,7 @@ public class HttpUtil {
         
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(new URI(inputPath)).headers(headers.get())
-                .PUT(BodyPublishers.ofString(message)).build();
+                .method("PATCH", BodyPublishers.ofString(message)).build();
 
         HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
         if (response.statusCode() != HttpStatus.SC_NO_CONTENT) {
