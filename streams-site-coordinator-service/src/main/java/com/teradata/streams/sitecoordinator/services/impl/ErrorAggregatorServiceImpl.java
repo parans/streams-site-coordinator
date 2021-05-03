@@ -53,7 +53,7 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
     ExecutorService es;
 
     /**
-     * Aggreaate errors based on timestamp in a sliding window fashion
+     * Aggregate errors based on timestamp in a sliding window fashion
      * This implementation is aggregating over the entire stream.
      */
 
@@ -64,8 +64,8 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
                  * workQueue has the streamId whose errors have to be aggregated
                  */
                 final String streamId = workQueue.take();
-                log.info("Aggregating for stream : {}", streamId);
-                log.info("Aggregating window : {}", aggregateWindowInMs);
+                log.debug("Aggregating for stream : {}", streamId);
+                log.debug("Aggregating window : {}", aggregateWindowInMs);
                 LinkedList<ErrorDefinitionDTO> errorQueue = aggregateMap.get(streamId);
 
                 /**
@@ -80,7 +80,7 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
                 long currentTime = System.currentTimeMillis();
                 while (!errorQueue.isEmpty()) {
                     ErrorDefinitionDTO edto = errorQueue.peek();
-                    log.info("window : {}", System.currentTimeMillis() - edto.getTimestamp());
+                    log.debug("window : {}", System.currentTimeMillis() - edto.getTimestamp());
                     if (currentTime - edto.getTimestamp() > aggregateWindowInMs) {
                         errorQueue.removeFirst();
                     } else {
@@ -192,7 +192,7 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
      */
     protected void reportErrorAggreagtes(ErrorAggregate errorAggregate) {
         //TODO : serialize and report error aggregates to control plane
-        log.info("Aggregate: {}", errorAggregate);
+        log.debug("Aggregate: {}", errorAggregate);
 
 //		try {
 //			log.info("Aggregate: {}", JsonUtil.serializeAsString(errorAggregate));
@@ -221,7 +221,7 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
 
     public void reportError(String streamId, List<ErrorDefinitionDTO> errorsList) {
         if (errorsList == null || errorsList.isEmpty() || streamId == null || streamId.isBlank()) {
-            log.error("Illegal argumenet");
+            log.error("Illegal argument");
             throw new IllegalArgumentException("Null parameter ErrorDefinitionDTO");
         }
 

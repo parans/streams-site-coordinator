@@ -71,7 +71,7 @@ public class WorkerManagerImpl implements WorkerManager {
     @Override
     public void reportStatus(TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidConfigException {
         String workerId = taskRequestDTO.getIngestWorkerId();
-        logger.info("reportStatus() Begin, workerId: {}",workerId);
+        logger.debug("reportStatus() Begin, workerId: {}",workerId);
 
         if(taskRequestDTO.getConsumeTaskStatus() != null){
             this.reportConsumeStatus(workerId,taskRequestDTO.getConsumeTaskStatus());
@@ -88,13 +88,13 @@ public class WorkerManagerImpl implements WorkerManager {
      */
     private Stream getStreamIfStreamIsValid(String streamId) throws InvalidConfigException,InvalidStreamStateException{
         if(siteManager.getStream(streamId) == null){
-            logger.info("getStreamIfStreamIsValid() - Invalid Stream Id, streamId: {}",streamId);
+            logger.warn("getStreamIfStreamIsValid() - Invalid Stream Id, streamId: {}",streamId);
             throw new InvalidConfigException("Invalid stream Id");
         }
         // Implicitly checks stream existence
         Stream stream = siteManager.getStream(streamId);
         if(stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED){
-            logger.info("getStreamIfStreamIsValid() - Invalid Stream state, streamId: {},state: {}, reason: {}",
+            logger.warn("getStreamIfStreamIsValid() - Invalid Stream state, streamId: {},state: {}, reason: {}",
                     streamId,
                     siteManager.getStream(streamId).getStreamStatus().getCurrentState().get(),
                     siteManager.getStream(streamId).getStreamStatus().getReason());
@@ -149,7 +149,7 @@ public class WorkerManagerImpl implements WorkerManager {
     @Override
     public boolean submitAction(IngestWorkerAction ingestWorkerAction)
             throws InvalidStreamStateException, InvalidConfigException {
-        logger.info("Submit IngestWorkerAction action");
+        logger.debug("Submit IngestWorkerAction action");
         String streamId = ingestWorkerAction.getStreamId();
         String workerId = ingestWorkerAction.getWorkerId();
         // Get Validated Stream
@@ -272,7 +272,7 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Override
     public IngestWorkerAction fetchConfig(String streamId, String workerId) throws InvalidConfigException {
-        logger.info("fetchConfig() Begin - streamId: {},workerId: {}",streamId,workerId);
+        logger.debug("fetchConfig() Begin - streamId: {},workerId: {}",streamId,workerId);
         Stream stream = siteManager.getStream(streamId);
         StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
         final List<String> partitionIds = streamAllocationPlan.allocatePartitions(workerId);
@@ -291,10 +291,10 @@ public class WorkerManagerImpl implements WorkerManager {
         // JIRA - https://jira.td.teradata.com/jira/browse/STREAMING-603
         workersByWorkerIdMapByStreamIdMap
                 .forEach((streamId, value) -> {
-                    logger.info("Checking worker health for streamId: {}", streamId);
+                    logger.debug("Checking worker health for streamId: {}", streamId);
                     for (Map.Entry<String, Worker> workerEntry : value.entrySet()) {
                         String workerId = workerEntry.getKey();
-                        logger.info("Checking worker health for streamId: {}, workerId: {}", streamId, workerId);
+                        logger.debug("Checking worker health for streamId: {}, workerId: {}", streamId, workerId);
                         // if worker did not ping Site coordinator with in workerActiveCheckIntervalMinutes
                         if (workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inactiveIfNotUpdatedSince)) {
                             logger.warn("Worker marked inactive  streamId: {}, workerId: {}", streamId, workerId);

@@ -13,4 +13,10 @@
             <appender-ref ref="Console"/>
         </root>
     </loggers>
+
+    <logger name="WorkerManagerImpl.class" additivity="false">
+        <level value="INFO"/>
+        <appender-ref ref="Console"/>
+    </logger>
+
 </configuration>
