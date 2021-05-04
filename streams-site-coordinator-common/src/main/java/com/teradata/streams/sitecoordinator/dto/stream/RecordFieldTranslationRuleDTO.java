@@ -85,7 +85,9 @@ public class RecordFieldTranslationRuleDTO {
      * and then map the resulting ColumnType for each column using the below mapping
      * @see <a href="https://github.td.teradata.com/querygrid/connectors/blob/master/TeradataConnector/RemoteConnector/src/main/java/com/teradata/querygrid/qgc/td/DatatypeConverter.java">Teradata Data Type to QG Type Map</a>
      */
-    @JsonIgnore
+    @Schema(name = "dataTypeCode",
+            example = "12",
+            description = "internal field")
     private Integer dataTypeCode;
 
     /**

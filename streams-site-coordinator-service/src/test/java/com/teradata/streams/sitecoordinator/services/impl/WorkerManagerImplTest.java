@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @RunWith(SpringJUnit4ClassRunner.class)
 @SpringBootTest(classes = ApplicationLauncher.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-class WorkerManagerImplTest {
+public class WorkerManagerImplTest {
 	private final static Logger logger = LoggerFactory.getLogger(WorkerManagerImplTest.class);
 
 	@Autowired
@@ -34,7 +34,7 @@ class WorkerManagerImplTest {
 	SiteManager siteManager;
 
 	@Test
-	void testFetchConfig() throws InvalidConfigException, IOException {
+	public void testFetchConfig() throws InvalidConfigException, IOException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		assertTrue(workerManager.fetchConfig(stream.getId(),"worker0") instanceof IngestWorkerConsumeAction);
@@ -42,7 +42,7 @@ class WorkerManagerImplTest {
 	}
 
 	@Test
-	void testIngestWorkerStopActionBuilder(){
+	public void testIngestWorkerStopActionBuilder(){
 		IngestWorkerStopAction ingestWorkerStopAction = new IngestWorkerStopAction("demostream","worker0");
 		assertEquals("stop",ingestWorkerStopAction.getAction());
 	}

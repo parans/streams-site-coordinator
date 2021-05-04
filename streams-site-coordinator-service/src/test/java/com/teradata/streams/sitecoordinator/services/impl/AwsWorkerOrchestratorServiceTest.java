@@ -36,6 +36,7 @@ import com.amazonaws.services.ecs.model.UpdateServiceRequest;
 import com.amazonaws.services.ecs.model.UpdateServiceResult;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
+import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrategy;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
@@ -71,7 +72,7 @@ public class AwsWorkerOrchestratorServiceTest {
     }
 
     @Test
-    public void testSpawnWorkers() throws WorkerOrchestratorException {
+    public void testSpawnWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException {
         
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
@@ -103,7 +104,7 @@ public class AwsWorkerOrchestratorServiceTest {
         
         when(createServiceResult.getService()).thenReturn(service);
         
-        when(service.getPendingCount()).thenReturn(0);
+        when(service.getDesiredCount()).thenReturn(streamAllocationPlan.numberOfWorkers());
         
         when(amazonEcs.listTasks(any(ListTasksRequest.class))).thenReturn(listTasksResult);
         
@@ -121,18 +122,29 @@ public class AwsWorkerOrchestratorServiceTest {
     }
     
     @Test
-    public void testDestroyWorkers() throws WorkerOrchestratorException {
+    public void testDestroyWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException {
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         StreamStatus internalStatus = new StreamStatus();
         UpdateServiceResult updateServiceResult = mock(UpdateServiceResult.class);
         DeleteServiceResult deleteServiceResult = mock(DeleteServiceResult.class);
         DeregisterTaskDefinitionResult deregisterTaskDefinitionResult = mock(DeregisterTaskDefinitionResult.class);
+        Service service = mock(Service.class);
+        ListTasksResult listTasksResult = mock(ListTasksResult.class);
+        StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1, 
+                new DefaultStreamAllocationStrategy(1));
         
+        when(stream.getId()).thenReturn("demostream"); 
+        when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
         when(amazonEcs.updateService(any(UpdateServiceRequest.class))).thenReturn(updateServiceResult);
         when(updateServiceResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
         when(httpMetadata.getHttpStatusCode()).thenReturn(200);
+        
+        when(amazonEcs.listTasks(any(ListTasksRequest.class))).thenReturn(listTasksResult);
+        when(listTasksResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
         when(amazonEcs.deleteService(any(DeleteServiceRequest.class))).thenReturn(deleteServiceResult);
         when(deleteServiceResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
+        when(deleteServiceResult.getService()).thenReturn(service);
+        when(service.getTaskDefinition()).thenReturn("lolemlol:0");
         when(httpMetadata.getHttpStatusCode()).thenReturn(200);
         when(stream.getStreamStatus()).thenReturn(internalStatus);
         when(stream.getId()).thenReturn("demostream");

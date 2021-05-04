@@ -1,14 +1,13 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
-
-import javax.annotation.PostConstruct;
 
 import org.apache.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 import com.amazonaws.services.ecs.AmazonECS;
@@ -21,10 +20,13 @@ import com.amazonaws.services.ecs.model.DeleteServiceRequest;
 import com.amazonaws.services.ecs.model.DeleteServiceResult;
 import com.amazonaws.services.ecs.model.DeregisterTaskDefinitionRequest;
 import com.amazonaws.services.ecs.model.DeregisterTaskDefinitionResult;
+import com.amazonaws.services.ecs.model.DesiredStatus;
+import com.amazonaws.services.ecs.model.HostVolumeProperties;
 import com.amazonaws.services.ecs.model.InvalidParameterException;
 import com.amazonaws.services.ecs.model.KeyValuePair;
 import com.amazonaws.services.ecs.model.ListTasksRequest;
 import com.amazonaws.services.ecs.model.ListTasksResult;
+import com.amazonaws.services.ecs.model.MountPoint;
 import com.amazonaws.services.ecs.model.RegisterTaskDefinitionRequest;
 import com.amazonaws.services.ecs.model.RegisterTaskDefinitionResult;
 import com.amazonaws.services.ecs.model.ServerException;
@@ -32,7 +34,9 @@ import com.amazonaws.services.ecs.model.Service;
 import com.amazonaws.services.ecs.model.TaskDefinition;
 import com.amazonaws.services.ecs.model.UpdateServiceRequest;
 import com.amazonaws.services.ecs.model.UpdateServiceResult;
+import com.amazonaws.services.ecs.model.Volume;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
+import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
@@ -48,7 +52,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.region:us-west-1}")
     private String region;
     
-    @Value("${site-coordinator.site.cluster:streams-mirage}")
+    @Value("${site-coordinator.site.cluster:streams-temp}")
     private String ecsCluster;
     
     @Value("${site-coordinator.site.launchType:EC2}")
@@ -72,14 +76,17 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.url:http://ec2-54-183-192-237.us-west-1.compute.amazonaws.com/}")
     private String siteUrl;
     
-    @Value("${site-coordinator.site.ecsTaskWaitMs:1000}")
+    @Value("${site-coordinator.site.ecsTaskWaitMs:5000}")
     private long taskCreationWaitIntervalMs;
     
-    @Value("${site-coordinator.site.ecsTaskCreationWaitCount:4}")
+    @Value("${site-coordinator.site.ecsTaskCreationWaitCount:5}")
     private int taskCreationWaitCount;
     
     @Value("${site-coordinator.site.worker.container:streams-ingest-worker}")
     private String ingestWorkerContainerName;
+    
+    @Value("#{${site-coordinator.site.worker.volumemap}}")
+    private Map<String, String> volumeMap;
     
     private static String IW_TASK = "ingest-worker";
     
@@ -88,6 +95,11 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private static String STREAM_ID_ENV = "STREAM_ID";
     
     private static String WORKER_ID_ENV = "WORKER_ID";
+    
+    private static String ETC_TDQG = "etc-tdqg";
+    private static String OPT_TDQG = "opt-tdqg";
+    private static String VAR_TDQG = "var-tdqg";
+    private static String SHARED_MEMORY = "shared-memory";
     
     private AmazonECS ecs;
     
@@ -116,11 +128,38 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         kvPair3.setName(WORKER_ID_ENV);
         kvPair3.setValue("worker0");*/
         
+       List<MountPoint> mountPoints = new LinkedList<>();
+        
+        MountPoint mp = new MountPoint()
+                .withContainerPath(volumeMap.get(ETC_TDQG))
+                .withSourceVolume(ETC_TDQG)
+                .withReadOnly(false);
+        mountPoints.add(mp);
+        
+        mp = new MountPoint()
+                .withContainerPath(volumeMap.get(OPT_TDQG))
+                .withSourceVolume(OPT_TDQG)
+                .withReadOnly(false);
+        mountPoints.add(mp);
+        
+        mp = new MountPoint()
+                .withContainerPath(volumeMap.get(VAR_TDQG))
+                .withSourceVolume(VAR_TDQG)
+                .withReadOnly(false);
+        mountPoints.add(mp);
+        
+        mp = new MountPoint()
+                .withContainerPath(volumeMap.get(SHARED_MEMORY))
+                .withSourceVolume(SHARED_MEMORY)
+                .withReadOnly(false);
+        mountPoints.add(mp);
+        
         //Minimal Container definition is name, image and environment
         return new ContainerDefinition()
                 .withImage(ingestWorkerImageName())
                 .withEnvironment(kvPair1, kvPair2)
-                .withName(ingestWorkerContainerName);
+                .withName(ingestWorkerContainerName)
+                .withMountPoints(mountPoints);
     }
     
     private String taskDefinitionName(Stream stream) {
@@ -130,13 +169,32 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private TaskDefinition createIngestWorkerTaskDefinition(Stream stream,
             ContainerDefinition ingestWorkerContainerDefinition) throws WorkerOrchestratorException {
 
+        List<Volume> volumes = new LinkedList<>();
+
+        Volume v = new Volume().withName(ETC_TDQG)
+                .withHost(new HostVolumeProperties().withSourcePath(volumeMap.get(ETC_TDQG)));
+        volumes.add(v);
+
+        v = new Volume().withName(OPT_TDQG)
+                .withHost(new HostVolumeProperties().withSourcePath(volumeMap.get(OPT_TDQG)));
+        volumes.add(v);
+
+        v = new Volume().withName(VAR_TDQG)
+                .withHost(new HostVolumeProperties().withSourcePath(volumeMap.get(VAR_TDQG)));
+        volumes.add(v);
+        
+        v = new Volume().withName(SHARED_MEMORY)
+                .withHost(new HostVolumeProperties().withSourcePath(volumeMap.get(SHARED_MEMORY)));
+        volumes.add(v);
+        
         RegisterTaskDefinitionRequest taskDefinitionRequest = new RegisterTaskDefinitionRequest()
                 .withContainerDefinitions(ingestWorkerContainerDefinition)
                 .withCpu(cpus)
                 .withMemory(memory)
                 .withExecutionRoleArn(executionRoleArn)
                 .withTaskRoleArn(executionRoleArn)
-                .withFamily(taskDefinitionName(stream));
+                .withFamily(taskDefinitionName(stream))
+                .withVolumes(volumes);
 
         RegisterTaskDefinitionResult result = null;
         try {
@@ -180,15 +238,46 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         return result.getService();
     }
     
+    private ListTasksResult waitForDesiredState(Stream stream, DesiredStatus desiredStatus, int desiredCount) throws WorkerTimedWaitException {
+      //The number of retries is taskCreationWaitCount * number_of_workers
+        int retries = taskCreationWaitCount * stream.getStreamAllocationPlan().numberOfWorkers();
+        ListTasksRequest listTasksRequest = new ListTasksRequest()
+                .withCluster(ecsCluster)
+                .withServiceName(stream.getId())
+                .withDesiredStatus(desiredStatus);
+        ListTasksResult result = null;
+        while (true) {
+            result = ecs.listTasks(listTasksRequest);
+            if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
+                logger.error("Could not list tasks, {}", result.getSdkResponseMetadata());
+                throw new WorkerTimedWaitException(
+                        "Could not list tasks, status {}" + result.getSdkHttpMetadata().getHttpStatusCode());
+            }
+            if (result.getTaskArns().size() == desiredCount)
+                break;
+            if (retries == 0) {
+                logger.error("Wokers did not reach desired state within timeout for stream:{}" + stream.getId());
+                throw new WorkerTimedWaitException("Workers did not reach desired state within timeout for stream :" + stream.getId());
+            }
+            try {
+                Thread.sleep(taskCreationWaitIntervalMs);
+            } catch (InterruptedException e) {
+                logger.error("Error while waiting:{}", e);
+                //this is to satisfy sonar, this is the suggested solution
+                Thread.currentThread().interrupt();
+                throw new WorkerTimedWaitException(e.getMessage(), e);
+            }
+            retries--;
+        }
+        return result;
+    }
+    
     @Override
-    public void spawnWorkers(Stream stream) throws WorkerOrchestratorException {
+    public void spawnWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException {
         /**
          * At the end of orchestrate step update the status of the task in the control
          * plane to CREATED
          */
-        
-        //The number of retries is taskCreationWaitCount * number_of_workers
-        int retries = taskCreationWaitCount * stream.getStreamAllocationPlan().numberOfWorkers();
         //create a ingest worker container definition
         ContainerDefinition ingestWorkerContainerDefinition = createIngestWorkerContainerDefinition(stream);
         
@@ -198,33 +287,14 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         //create an ECS service which spawns off ingest worker ECS tasks 
         Service service = spawnIngestWorkerTasks(stream, taskDefinition);
         
-        while (service.getPendingCount() > 0) {
-            try {
-                Thread.sleep(taskCreationWaitIntervalMs);
-                if (retries == 0) {
-                    throw new WorkerOrchestratorException("Task creation incomplete");
-                }
-            } catch (InterruptedException e) {
-                logger.error("Error while waiting:{}", e);
-                //this is to satisfy sonar, this is the suggested solution
-                Thread.currentThread().interrupt();
-                throw new WorkerOrchestratorException(e.getMessage(), e);
-            }
-            retries--;
-        }
+        logger.info("Running count: {}", service.getRunningCount());
         
-        ListTasksRequest listTasksRequest = new ListTasksRequest()
-                .withCluster(ecsCluster)
-                .withServiceName(stream.getId());
-        
-        ListTasksResult result = ecs.listTasks(listTasksRequest);
-        if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-            logger.error("Service could not be created, {}", result.getSdkResponseMetadata());
-            throw new WorkerOrchestratorException("Service could not be created, code:" + result.getSdkHttpMetadata().getHttpStatusCode());
-        }
+        //wait till the desired state is reached
+        ListTasksResult result = waitForDesiredState(stream, DesiredStatus.RUNNING, service.getDesiredCount());
         
         //sample taskArn => arn:aws:ecs:us-west-1:839396675571:task/streams-mirage/3a998bd5ce3e4314a9a63a189bfdcb6a
         List<String> workerIds = result.getTaskArns().stream().map(taskArn -> {
+            logger.info("Task arn is :" + taskArn);
            return taskArn.split(":")[5].split("/")[2]; 
         }).collect(Collectors.toList());
         
@@ -234,7 +304,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     }
 
     @Override
-    public void destroyWorkers(Stream stream) throws WorkerOrchestratorException {
+    public void destroyWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException {
        
         UpdateServiceRequest req = new UpdateServiceRequest().withCluster(ecsCluster)
                 .withDesiredCount(0).withService(stream.getId());
@@ -251,6 +321,9 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             logger.error("Service could not be updated, {}", e);
             throw new WorkerOrchestratorException(e.getMessage(), e);
         }
+        
+        //wait for service to reach steady state
+        waitForDesiredState(stream, DesiredStatus.STOPPED, 0);
         
         DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest()
                 .withService(stream.getId()).withCluster(ecsCluster);
@@ -272,16 +345,19 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.DELETED);
         
         DeregisterTaskDefinitionRequest request = new DeregisterTaskDefinitionRequest()
-                .withTaskDefinition(taskDefinitionName(stream));
+                .withTaskDefinition(res.getService().getTaskDefinition());
         DeregisterTaskDefinitionResult dtdr = null;
         try {
             dtdr = ecs.deregisterTaskDefinition(request);
             if (dtdr.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
                 logger.error("Could not delete task definition, {}", result.getSdkResponseMetadata());
+            } else {
+                logger.info("Task is deregistered");
             }
-        } catch (ServerException | ClientException e) {
+        } catch (ServerException | ClientException | InvalidParameterException e) {
             //TODO : Capture this metric, if deletion does not happen then report it
             logger.error("Could not delete task definition {}", e);
         }
+        
     }
 }

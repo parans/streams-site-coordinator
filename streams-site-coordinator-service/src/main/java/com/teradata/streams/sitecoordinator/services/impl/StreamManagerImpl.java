@@ -48,6 +48,14 @@ public class StreamManagerImpl implements StreamManager {
     @Autowired
     private CoordinatorManagerService managementPlane;
 
+    private void handleWorkerTimedWaitException(Stream stream) {
+        try {
+            workerOrchestratorService.destroyWorkers(stream);
+        } catch (WorkerOrchestratorException | WorkerTimedWaitException e) {
+            logger.error("Could not destroyWorkers" + e);
+        }
+    }
+    
     private void setAndReportError(Stream stream, String message) {
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
         stream.getStreamStatus().setReason(message);
@@ -85,6 +93,11 @@ public class StreamManagerImpl implements StreamManager {
         Runnable startStreamTask = () -> {
             try {
                 startStreamSequence(stream);
+            } catch (WorkerTimedWaitException e) {
+                // When there is worker timed wait exception destroy worker
+                logger.warn("startStream() - FAILED to start stream streamId: {}",streamId,e);
+                handleWorkerTimedWaitException(stream);
+                setAndReportError(stream, e.getMessage());
             } catch (Exception e) {
                 // Start Stream Task is async.Just log the error here.
                 // We are not checking the status of startStreamTask as of now.
@@ -97,19 +110,17 @@ public class StreamManagerImpl implements StreamManager {
 
     }
     void startStreamSequence(Stream stream) throws InvalidConfigException,
-            IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException {
+            IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
         String streamId = stream.getId();
         logger.info("startStreamSequence() begin - streamId: {}",streamId);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
         // 1. Get stream allocation plan
         StreamAllocationPlan streamAllocationPlan = provisionerService.provision(stream);
         stream.setStreamAllocationPlan(streamAllocationPlan);
-        // 2. Register Stream with Site Manager - this registers workers too
-        this.siteManager.registerStream(stream);
-        // 3. Provision Workers for the Stream
+        // 2. Provision Workers for the Stream
         this.workerOrchestratorService.spawnWorkers(stream);
-        //report status of the stream to the control plane
-        this.managementPlane.reportStreamStatus(stream);
+        // 3. Register Stream with Site Manager - this registers workers too
+        this.siteManager.registerStream(stream);
         // 4. Register ingest tasks
         dataIngestScheduler.submit(new DefaultIngestTask(dataIngestQueryManager, stream));
         // 5. Mark Stream as STARTED
@@ -138,15 +149,15 @@ public class StreamManagerImpl implements StreamManager {
         siteCoordinatorScheduler.submitTask(stopStreamTask);
     }
 
-    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException {
+    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
         String streamId = stream.getId();
         logger.info("stopStreamAction() begin - streamId: {}",streamId);
         // 1. Remove scheduled tasks for the worker
         this.dataIngestScheduler.signalTerminate(streamId);
-        // 2. Invalidate Stream with Site Manager - this invalidates workers too
-        this.siteManager.unregisterStream(streamId);
-        // 3. Deallocate Provisioned Containers for the Stream
+        // 2. Deallocate Provisioned Containers for the Stream
         this.workerOrchestratorService.destroyWorkers(stream);
+        // 3. Invalidate Stream with Site Manager - this invalidates workers too
+        this.siteManager.unregisterStream(streamId);
         // 4. Set Stream state to STOPPED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.STOPPED);
         //report status to control plane
