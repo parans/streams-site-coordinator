@@ -7,6 +7,7 @@ import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 
 import java.io.IOException;
+import java.io.InvalidObjectException;
 import java.util.Collections;
 
 public class MockModels {
@@ -19,6 +20,9 @@ public class MockModels {
 
 	public StartStreamRequestDTO getValidStartStreamDTO() throws IOException {
 		ClassLoader classLoader = MockModels.class.getClassLoader();
+        if (classLoader == null) {
+        	throw new InvalidObjectException("classLoader is null, object represents a primitive type or void.");
+		}
 
 		return mapper.readValue(classLoader
 				.getResource("samples/ss-dto-01.json"),StartStreamRequestDTO.class);

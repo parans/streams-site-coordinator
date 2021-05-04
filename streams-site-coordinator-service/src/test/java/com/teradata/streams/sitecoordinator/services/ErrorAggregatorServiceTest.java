@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -20,7 +21,7 @@ class ErrorAggregatorServiceTest {
 
 	ErrorAggregatorService eagService;
 	List<ErrorAggregate> internal;
-	Random r;
+	SecureRandom r;
 
 	private class CustomErrorAggregatorService extends ErrorAggregatorServiceImpl {
 
@@ -37,7 +38,7 @@ class ErrorAggregatorServiceTest {
 	public ErrorAggregatorServiceTest() {
 		eagService = new CustomErrorAggregatorService(30*1000);
 		internal = new LinkedList<ErrorAggregate>();
-		r = new Random();
+		r = new SecureRandom();
 	}
 
 	@Disabled

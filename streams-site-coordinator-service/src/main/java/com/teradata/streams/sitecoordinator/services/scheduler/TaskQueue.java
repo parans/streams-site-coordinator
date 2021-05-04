@@ -63,6 +63,8 @@ public class TaskQueue {
     }
 
     public int size() {
-        return readyQueue.size();
+        synchronized (readyQueue) {
+            return readyQueue.size();
+        }
     }
 }
