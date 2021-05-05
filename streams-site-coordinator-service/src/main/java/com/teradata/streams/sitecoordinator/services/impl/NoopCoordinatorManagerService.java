@@ -40,4 +40,9 @@ public class NoopCoordinatorManagerService implements CoordinatorManagerService 
             logger.error("Status not reported:{}", e);
         }
     }
+
+    @Override
+    public void reportStreamOffsets(Stream stream) throws CoordinatorManagerException {
+        throw new UnsupportedOperationException();
+    }
 }

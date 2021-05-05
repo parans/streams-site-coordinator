@@ -42,6 +42,7 @@ public class DataIngestQueryManagerImpl implements DataIngestQueryManager {
             // Run Transacted
             ingestCount = this.executeIngest(stream, connection);
             success = true;
+            // @TODO 634 - push to Management Plane
         } catch (InvalidConfigException invalidConfigException) {
             // This exception means that the Stream is not currently configured
             throw invalidConfigException;

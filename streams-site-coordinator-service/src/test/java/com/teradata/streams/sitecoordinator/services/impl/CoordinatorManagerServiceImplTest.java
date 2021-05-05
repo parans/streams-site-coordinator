@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -34,6 +35,7 @@ class CoordinatorManagerServiceImplTest {
         ReflectionTestUtils.setField(coordinatorManagerService, "httpUtil", httpUtil);
         ReflectionTestUtils.setField(coordinatorManagerService, "managementPlaneBaseUrl", "https://BaseUrl");
         ReflectionTestUtils.setField(coordinatorManagerService, "stateUrl", "/status/");
+        ReflectionTestUtils.setField(coordinatorManagerService, "metricsUrl", "/metrics/");
     }
 
     @Test
@@ -71,6 +73,19 @@ class CoordinatorManagerServiceImplTest {
         // Execute
         assertThrows(CoordinatorManagerException.class, () -> coordinatorManagerService.reportStreamStatus(stream));
 
+        // Verify
+        verify(httpUtil, times(1)).updateState(anyString(), anyString());
+    }
+
+    @Test
+    void testReportStreamStats_sendoffsets()
+            throws Exception {
+        // SetUp
+        Stream stream = getDummyStream();
+        // Execute
+        stream.getStreamStatus().updateOffset("0","5789");
+        // report status
+        coordinatorManagerService.reportStreamOffsets(stream);
         // Verify
         verify(httpUtil, times(1)).updateState(anyString(), anyString());
     }

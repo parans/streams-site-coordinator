@@ -1,7 +1,10 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.api.common.external.streams.StreamStatus;
+import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
+import com.teradata.streams.api.common.internal.metrics.MetricEventType;
 import com.teradata.streams.api.common.internal.streams.PostStreamStatusDto;
+import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
@@ -14,6 +17,8 @@ import org.springframework.beans.factory.annotation.Value;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * This class manages interactions with the Management plane
@@ -28,6 +33,9 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
 
     @Value("${site-coordinator.managementplane.url.state:internal/api/v1/streams/}")
     private String stateUrl;
+
+    @Value("${site-coordinator.managementplane.url.state:internal/api/v1/metrics/}")
+    private String metricsUrl;
 
     @Autowired
     HttpUtil httpUtil;
@@ -62,6 +70,44 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             Thread.currentThread().interrupt();
             throw new CoordinatorManagerException(e.getMessage(), e);
         }
+    }
+
+    @Override
+    public void reportStreamOffsets(Stream stream) throws CoordinatorManagerException {
+        MetricEventDto metricEventDto = new MetricEventDto();
+        metricEventDto.setResourceId(stream.getId());
+        metricEventDto.setTimestamp(System.currentTimeMillis());
+
+        metricEventDto.setResourceType(MetricEventType.STREAM_STATS.toString());
+        MetricEventDto.MetricStatistic metricStatistic = new MetricEventDto.MetricStatistic();
+        metricStatistic.setKey("offsets");
+        List<PartitionOffsetsDTO> partitionOffsets = stream
+                .getStreamStatus()
+                .getCurrentIngestedOffsets()
+                .entrySet()
+                .stream()
+                .map(entry -> {
+                    PartitionOffsetsDTO offsetsDTO = new PartitionOffsetsDTO();
+                    offsetsDTO.setPartition(Integer.parseInt( entry.getKey()));
+                    offsetsDTO.setStartOffset(Long.parseLong(entry.getValue()));
+                    return offsetsDTO;
+                })
+                .collect(Collectors.toList());
+        metricStatistic.setValue(partitionOffsets);
+        metricEventDto.addStatistic(metricStatistic);
+        String message;
+        try {
+            message = JsonUtil.serializeAsString(metricEventDto);
+            String url = managementPlaneBaseUrl.concat(metricsUrl).concat(stream.getId());
+            httpUtil.updateState(message, url);
+        } catch (URISyntaxException | IOException | InterruptedException e) {
+            logger.error("Status not reported:{}", e);
+            //This is to satisfy sonar, doing as recommended
+            Thread.currentThread().interrupt();
+            throw new CoordinatorManagerException(e.getMessage(), e);
+        }
+
+
     }
 
 }

@@ -22,4 +22,10 @@ public interface CoordinatorManagerService {
      */
     void reportStreamStatus(Stream stream) throws CoordinatorManagerException;
 
+    /**
+     * Sends stream offsets to the Management plane
+     * @param stream
+     * @throws CoordinatorManagerException when communication fails with Management Plane
+     */
+    void reportStreamOffsets(Stream stream) throws CoordinatorManagerException;
 }

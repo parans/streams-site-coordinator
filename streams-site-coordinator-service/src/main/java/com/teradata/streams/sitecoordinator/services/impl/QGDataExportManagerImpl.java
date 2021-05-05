@@ -103,6 +103,21 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         }
     }
 
+    private void updateStream(IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO) throws InvalidConfigException {
+        String streamId = ingestTransferTaskStatusDTO.getStreamId();
+        logger.debug("updateStream() begin - streamId: {}",streamId);
+        Stream stream = siteManager.getStream(streamId);
+        ingestTransferTaskStatusDTO
+                .getTransferredOffsets()
+                .entrySet()
+                .stream()
+                .forEach(entry-> {
+                   stream.getStreamStatus().updateOffset(entry.getKey(), entry.getValue());
+                });
+        logger.debug("updateStream() stream offsets now - streamId: {},offsets: {}"
+                ,streamId,stream.getStreamStatus().getCurrentIngestedOffsets());
+    }
+
     @Override
     public void accumulateTransferResult(String workerId, IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO)
             throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {
@@ -120,6 +135,9 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         final Map<String, IngestTransferTaskStatusDTO> workerResponses =
                 transferSession.ingestTransferTaskStatusDTOByWorkerIdMap;
         workerResponses.put(workerId, ingestTransferTaskStatusDTO);
+        // Update stream status with latest offset for this worker
+        updateStream(ingestTransferTaskStatusDTO);
+
         logger.debug("QG Transfer session updated with response for worker queryId: {}, workerId: {}", queryId, workerId);
     }
 
@@ -348,5 +366,6 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
             return null;
         }
     }
+
 
 }

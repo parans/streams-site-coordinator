@@ -3,6 +3,7 @@ package com.teradata.streams.sitecoordinator.models;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,6 +42,7 @@ public class StreamStatus {
         this.readyForIngestRecordCount = new AtomicInteger(0);
         this.ingestRetryFailureCount = new AtomicInteger(0);
         this.errorCounts = new EnumMap<>(StreamRuntimeError.class);
+        this.currentIngestedOffsets = new HashMap<>();
     }
     private AtomicReference<STATE> currentState;
     // Timestamps
@@ -52,6 +54,11 @@ public class StreamStatus {
     private AtomicInteger readyForIngestRecordCount;
     private String reason;
     private Map<StreamRuntimeError,StreamErrorCount> errorCounts;
+    private Map<String, String> currentIngestedOffsets;
+
+    public Map<String, String> getCurrentIngestedOffsets() {
+        return currentIngestedOffsets;
+    }
 
     public long getLastUpdated() {
         return lastUpdated;
@@ -108,5 +115,8 @@ public class StreamStatus {
     public Map<StreamRuntimeError, StreamErrorCount> getErrorCounts() {
         return errorCounts;
     }
-    
+
+    public void updateOffset(String shardOrPartition, String offsetValue){
+        this.currentIngestedOffsets.put(shardOrPartition,offsetValue);
+    }
 }
