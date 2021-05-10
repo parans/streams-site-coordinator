@@ -5,8 +5,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 
-// @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-254] Externalize the validation messages to message
-//  .properties
 @Schema(
         name = "RecordFieldTranslationRule",
         description = "Translation rule for mapping Record field to Table Column")
@@ -73,6 +71,7 @@ public class RecordFieldTranslationRuleDTO {
     private String minValue;
 
     /**
+     *
      * SQL code used internally for mapping SQL Datatype code  to QG Data type code
      * We are currently using the response metadata of the query "SELECT * FROM TARGET_TABLE"
      * to determine the ResultsetMetadata.getColumnTypeCode(ix)  to get sql type  of various columns and then
@@ -80,7 +79,6 @@ public class RecordFieldTranslationRuleDTO {
      * @see <a href="https://github.td.teradata.com/querygrid/connectors/blob/master/PostgresqlConnector/RemoteConnector/src/main/java/com/teradata/querygrid/qgc/postgresql/remote/PostgresqlUtils.java#L58">Postgres Connector -> QG Type mapping</a>
      * @see <a href="https://docs.oracle.com/javase/8/docs/api/java/sql/ResultSetMetaData.html#getColumnType-int-">Resultset Column Type</a>
      *
-     * @TODO https://jira.td.teradata.com/jira/browse/STREAMING-248
      * Perhaps a better approach is to use the Query <code>SELECT * FROM DBC.COLUMNS WHERE TableName = [TABLENAME] and DatabaseName = [DBNAME]</code>
      * and then map the resulting ColumnType for each column using the below mapping
      * @see <a href="https://github.td.teradata.com/querygrid/connectors/blob/master/TeradataConnector/RemoteConnector/src/main/java/com/teradata/querygrid/qgc/td/DatatypeConverter.java">Teradata Data Type to QG Type Map</a>

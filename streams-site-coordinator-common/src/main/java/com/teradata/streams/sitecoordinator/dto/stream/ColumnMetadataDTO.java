@@ -15,7 +15,7 @@ public class ColumnMetadataDTO {
 
     @Schema(example = "12",
             description = "SQL Type of the Column")
-    private Integer sqlType;
+    private String sqlType;
 
     @Schema(example = "20",
             description = "The length of the column")
@@ -48,11 +48,11 @@ public class ColumnMetadataDTO {
                 '}';
     }
 
-    public Integer getSqlType() {
+    public String getSqlType() {
         return sqlType;
     }
 
-    public void setSqlType(Integer sqlType) {
+    public void setSqlType(String sqlType) {
         this.sqlType = sqlType;
     }
 
@@ -83,7 +83,7 @@ public class ColumnMetadataDTO {
     public ColumnMetadataDTO(RecordFieldTranslationRuleDTO recordFieldTranslationRuleDTO){
         this.setLength(recordFieldTranslationRuleDTO.getMaxLength());
         this.setName(recordFieldTranslationRuleDTO.getTargetColumn());
-        this.setSqlType(recordFieldTranslationRuleDTO.getDataTypeCode());
+        this.setSqlType(recordFieldTranslationRuleDTO.getDataType());
         this.setPrecision(recordFieldTranslationRuleDTO.getPrecision());
         this.setScale(recordFieldTranslationRuleDTO.getScale());
     }
