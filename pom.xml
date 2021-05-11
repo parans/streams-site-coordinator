@@ -172,7 +172,10 @@
                             <goal>aggregate-download-licenses</goal>
                         </goals>
                         <configuration>
+                            <licensesOutputFileEncoding>UTF-8</licensesOutputFileEncoding>
                             <licensesOutputDirectory>./streams-site-coordinator-service/licenses</licensesOutputDirectory>
+                            <licensesOutputFile>./streams-site-coordinator-service/licenses/licenses.xml</licensesOutputFile>
+                            <cleanLicensesOutputDirectory>true</cleanLicensesOutputDirectory>
                         </configuration>
                     </execution>
                     <execution>
