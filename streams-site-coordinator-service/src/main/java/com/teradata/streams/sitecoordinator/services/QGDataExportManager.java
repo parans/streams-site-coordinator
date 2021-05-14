@@ -52,5 +52,5 @@ public interface QGDataExportManager {
      * @throws InvalidStreamStateException when the stream is not active
      * @throws InvalidConfigException      when stream is not configured
      */
-    List<ColumnMetadataDTO> getColumnMetadata(String streamId) throws InvalidStreamStateException, InvalidConfigException;
+    List<ColumnMetadataDTO> getColumnMetadata(String streamId, boolean errorStream) throws InvalidStreamStateException, InvalidConfigException;
 }

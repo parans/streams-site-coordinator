@@ -35,6 +35,7 @@ import com.amazonaws.services.ecs.model.TaskDefinition;
 import com.amazonaws.services.ecs.model.UpdateServiceRequest;
 import com.amazonaws.services.ecs.model.UpdateServiceResult;
 import com.amazonaws.services.ecs.model.Volume;
+
 import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;

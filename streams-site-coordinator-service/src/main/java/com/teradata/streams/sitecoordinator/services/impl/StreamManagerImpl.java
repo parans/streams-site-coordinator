@@ -9,10 +9,12 @@ import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.function.Function;
 
 @Service
 public class StreamManagerImpl implements StreamManager {
@@ -23,9 +25,6 @@ public class StreamManagerImpl implements StreamManager {
 
     @Value("${site-coordinator.stream.failedStateWaitThresholdSeconds:60}")
     private long failedStateWaitThresholdSeconds;
-
-    @Autowired
-    private DataIngestQueryManager dataIngestQueryManager;
 
     @Autowired
     private StreamValidationService streamValidationService;
@@ -47,7 +46,7 @@ public class StreamManagerImpl implements StreamManager {
     
     @Autowired
     private CoordinatorManagerService managementPlane;
-
+    
     private void handleWorkerTimedWaitException(Stream stream) {
         try {
             workerOrchestratorService.destroyWorkers(stream);
@@ -122,7 +121,7 @@ public class StreamManagerImpl implements StreamManager {
         // 3. Register Stream with Site Manager - this registers workers too
         this.siteManager.registerStream(stream);
         // 4. Register ingest tasks
-        dataIngestScheduler.submit(new DefaultIngestTask(dataIngestQueryManager, stream));
+        dataIngestScheduler.submit(new DefaultIngestTask(stream));
         // 5. Mark Stream as STARTED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
         //report status of the stream to the control plane
@@ -167,22 +166,24 @@ public class StreamManagerImpl implements StreamManager {
 
 
     @Override
-    public void updateConsumeStatus(String streamId, int readyForIngestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
-        logger.info("updateConsumeStatus()  Begin - streamId: {} ,readyForIngestCount :{}, streamRuntimeError: {}",streamId,
-                readyForIngestCount,streamRuntimeError);
+    public void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount,
+            StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
+        logger.info("updateConsumeStatus()  Begin - streamId: {} ,readyForIngestCount :{}, streamRuntimeError: {}",
+                streamId, readyForIngestCount, streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
         if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
             StreamStatus streamStatus = stream.getStreamStatus();
             streamStatus.getReadyForIngestRecordCount().addAndGet(readyForIngestCount);
+            streamStatus.getReadyForIngestErrorRecordCount().addAndGet(errorsReadyForIngestCount);
             streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
-            clearStreamError(stream,StreamRuntimeError.CONSUME_ERROR);
-        }else{
-            handleStreamError(stream,streamRuntimeError);
+            clearStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
+        } else {
+            handleStreamError(stream, streamRuntimeError);
         }
     }
 
     @Override
-    public void updateIngestStatus(String streamId, int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
+    public void updateIngestStatus(String streamId, int ingestedCount, int ingestedErrorsCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
         logger.info("updateIngestStatus()  Begin - streamId: {} ,ingestCount :{}, streamRuntimeError: {}",streamId,
                 ingestedCount,streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
@@ -193,6 +194,7 @@ public class StreamManagerImpl implements StreamManager {
         if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
             streamStatus.getIngestRetryFailureCount().set(0);
             streamStatus.getReadyForIngestRecordCount().addAndGet(-ingestedCount);
+            streamStatus.getReadyForIngestErrorRecordCount().addAndGet(-ingestedErrorsCount);
             logger.info("updateIngestStatus()  - streamId:{}, NEW readyForIngestRecordCount :{}",
                     streamId, streamStatus.getReadyForIngestRecordCount().get());
             // @TODO Update Management Plane
@@ -248,13 +250,4 @@ public class StreamManagerImpl implements StreamManager {
         }
 
     }
-
-    @Override
-    public boolean isAvailableForIngest(String streamId) throws InvalidConfigException {
-        // @TODO - Implement Logic to indicate that the Stream is currently Ingest-able
-        //  based on Stream State and Scheduling Strategy
-        // default true
-        return true;
-    }
-
 }

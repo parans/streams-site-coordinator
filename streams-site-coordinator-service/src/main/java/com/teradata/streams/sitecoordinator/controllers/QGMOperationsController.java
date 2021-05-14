@@ -5,6 +5,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.*;
 import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
+import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -49,11 +50,16 @@ public class QGMOperationsController {
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
     @PostMapping(value = "/{streamId}/ingest-task", consumes = MediaType.APPLICATION_JSON_VALUE)
-    private ResponseEntity<QGTransferResponseDTO> commenceDataTransfer(
+    public ResponseEntity<QGTransferResponseDTO> commenceDataTransfer(
             @PathVariable String streamId,
             @Valid @RequestBody QGTransferRequestDTO qgTransferRequestDTO
     ) throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {
         logger.debug("commenceDataTransfer() - streamId: {}",streamId);
+        if (streamId.startsWith(StreamResource.ERROR_STREAM_PREFIX)) {
+            streamId = streamId.substring(StreamResource.ERROR_STREAM_PREFIX.length());
+            qgTransferRequestDTO.setErrorRecords(true);
+            qgTransferRequestDTO.setStreamId(streamId);
+        }
         QGTransferResponseDTO response = qgDataExportManager.executeTransferAndGetStatus(qgTransferRequestDTO);
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
@@ -67,10 +73,15 @@ public class QGMOperationsController {
             @ApiResponse(responseCode = "401", description = "Unauthorized",
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
-    private ResponseEntity<List<ColumnMetadataDTO>> getColumnMetadata(
+    public ResponseEntity<List<ColumnMetadataDTO>> getColumnMetadata(
             @PathVariable String streamId) throws InvalidStreamStateException, InvalidConfigException {
         logger.debug("getColumnMetadata() - streamId: {}",streamId);
-        List<ColumnMetadataDTO> columnMetadata = qgDataExportManager.getColumnMetadata(streamId);
+        boolean isErrorStream = false;
+        if (streamId.startsWith(StreamResource.ERROR_STREAM_PREFIX)) {
+            streamId = streamId.substring(StreamResource.ERROR_STREAM_PREFIX.length());
+            isErrorStream = true;
+        }
+        List<ColumnMetadataDTO> columnMetadata = qgDataExportManager.getColumnMetadata(streamId, isErrorStream);
         return new ResponseEntity<>(columnMetadata, HttpStatus.OK);
     }
 

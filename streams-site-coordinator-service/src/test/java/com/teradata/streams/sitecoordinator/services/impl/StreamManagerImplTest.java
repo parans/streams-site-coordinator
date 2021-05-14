@@ -85,7 +85,7 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(),-1, StreamRuntimeError.UNCHECKED_ERROR);
+		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0, StreamRuntimeError.UNCHECKED_ERROR);
 		assertThrows(InvalidConfigException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
@@ -97,13 +97,13 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(),-1, StreamRuntimeError.CONSUME_ERROR);
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), -1, -1, StreamRuntimeError.CONSUME_ERROR);
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test test.properties
 		Thread.sleep(6_000);
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(),-1, StreamRuntimeError.CONSUME_ERROR);
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), -1, -1, StreamRuntimeError.CONSUME_ERROR);
 		// Now the stream should close
 		assertThrows(InvalidConfigException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -116,13 +116,14 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(),-1, StreamRuntimeError.CONSUME_ERROR);
+		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0, StreamRuntimeError.CONSUME_ERROR);
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test test.properties
 		Thread.sleep(6_000);
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(),-1, StreamRuntimeError.CONSUME_ERROR);
+		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0
+                , StreamRuntimeError.CONSUME_ERROR);
 		// Now the stream should close
 		assertThrows(InvalidConfigException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -135,12 +136,14 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(),-1, StreamRuntimeError.CONNECTION_ERROR);
+		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0
+                , StreamRuntimeError.CONNECTION_ERROR);
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Add another connection error - site-coordinator.stream.connectionFailureThresholdCount=1 in test test.properties
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(),-1, StreamRuntimeError.CONNECTION_ERROR);
+		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0,
+                 StreamRuntimeError.CONNECTION_ERROR);
 		// Now the stream should close
 		assertThrows(InvalidConfigException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());

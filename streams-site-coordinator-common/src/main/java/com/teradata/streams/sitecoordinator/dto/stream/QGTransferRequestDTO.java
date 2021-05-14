@@ -4,6 +4,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.Map;
 
 @Schema(
@@ -37,8 +40,19 @@ public class QGTransferRequestDTO {
             example = "{\"loaderConnectorName\": \"\", \"defaultStringSize\": \"32000\",     \"enableLogging\": \"INFO\", \"shmPath\": \"/dev/shm/td_qg_ipc/5001/uds\"}",
             description = "Configuration for initiating communication with QG Fabric")
     private Map<String, String> queryGridConfiguration;
+    
+    @JsonIgnore
+    private boolean errorRecords;
 
-    public String getStreamId() {
+    public boolean isErrorRecords() {
+		return errorRecords;
+	}
+
+	public void setErrorRecords(boolean errorRecords) {
+		this.errorRecords = errorRecords;
+	}
+
+	public String getStreamId() {
         return streamId;
     }
 

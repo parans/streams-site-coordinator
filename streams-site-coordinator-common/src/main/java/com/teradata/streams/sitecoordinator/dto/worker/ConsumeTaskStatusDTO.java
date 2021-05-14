@@ -34,6 +34,10 @@ public class ConsumeTaskStatusDTO {
     @Schema(example = "102410232",
             description = "The number of bytes ready for ingest")
     private Long consumeSize;
+    
+    @Schema(example = "1024",
+            description = "The number of error records ready for ingest")
+    private Integer errorCount;
 
     public String getTaskId() {
         return taskId;
@@ -82,6 +86,14 @@ public class ConsumeTaskStatusDTO {
     public void setConsumeSize(Long consumeSize) {
         this.consumeSize = consumeSize;
     }
+    
+    public Integer getErrorCount() {
+        return errorCount;
+    }
+
+    public void setErrorCount(Integer errorCount) {
+        this.errorCount = errorCount;
+    }
 
     @Override
     public String toString() {
@@ -92,6 +104,7 @@ public class ConsumeTaskStatusDTO {
                 ", consumeError='" + consumeError + '\'' +
                 ", ingestReadyCount=" + ingestReadyCount +
                 ", consumeSize=" + consumeSize +
+                ", errorCount=" + errorCount +
                 '}';
     }
 }

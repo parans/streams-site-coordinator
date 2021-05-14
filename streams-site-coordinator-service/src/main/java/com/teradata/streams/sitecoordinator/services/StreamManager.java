@@ -1,8 +1,11 @@
 package com.teradata.streams.sitecoordinator.services;
 
+import java.util.function.Function;
+
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+import com.teradata.streams.sitecoordinator.models.StreamStatus;
 
 /**
  * Responsible for starting /Stopping stream
@@ -29,7 +32,7 @@ public interface StreamManager {
      * @param streamRuntimeError error if any during consume
      * @throws InvalidConfigException when stream is absent
      */
-    void updateConsumeStatus(String streamId, int readyForIngestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
+    void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
 
     /**
      * Called by DataIngestQueryManager after Ingest Transfer to update the stream status
@@ -38,14 +41,5 @@ public interface StreamManager {
      * @param streamRuntimeError error if any during ingest in worker
      * @throws InvalidConfigException when stream is absent
      */
-    void updateIngestStatus(String streamId, int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
-
-    /**
-     * Called by DataIngestQueryManager before Ingest Transfer to  figure whether or not data is present in the stream
-     * for ingestion
-     * @param streamId of the stream in question
-     * @return true if stream has data for ingestion
-     * @throws InvalidConfigException when stream is absent
-     */
-    boolean isAvailableForIngest(String streamId) throws InvalidConfigException;
+    void updateIngestStatus(String streamId, int ingestedCount, int ingestedErrorsCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
 }

@@ -12,7 +12,7 @@ import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskDTO;
  *
  */
 public class IngestWorkerTransferAction extends IngestWorkerAction {
-    private IngestTransferTaskDTO ingestTransferTaskDTO;
+    IngestTransferTaskDTO ingestTransferTaskDTO;
     
     public IngestTransferTaskDTO getIngestTransferTaskDTO() {
 		return ingestTransferTaskDTO;
@@ -21,19 +21,6 @@ public class IngestWorkerTransferAction extends IngestWorkerAction {
 	public void setIngestTransferTaskDTO(IngestTransferTaskDTO ingestTransferTaskDTO) {
 		this.ingestTransferTaskDTO = ingestTransferTaskDTO;
 	}
-
-	public static IngestWorkerTransferAction from(QGTransferRequestDTO qgTransferRequestDTO, String workerId){
-        IngestWorkerTransferAction ingestWorkerTransferAction = new IngestWorkerTransferAction();
-        ingestWorkerTransferAction.setStreamId(qgTransferRequestDTO.getStreamId());
-        ingestWorkerTransferAction.setWorkerId(workerId);
-        ingestWorkerTransferAction.ingestTransferTaskDTO = new IngestTransferTaskDTO();
-        ingestWorkerTransferAction.ingestTransferTaskDTO.setTaskId(qgTransferRequestDTO.getQueryId());
-        ingestWorkerTransferAction.ingestTransferTaskDTO.setQueryId(qgTransferRequestDTO.getQueryId());
-        ingestWorkerTransferAction.ingestTransferTaskDTO.setInitiatorColumns(qgTransferRequestDTO.getInitiatorColumns());
-        ingestWorkerTransferAction.ingestTransferTaskDTO.setConfigInfo(qgTransferRequestDTO.getConfigInfo());
-        ingestWorkerTransferAction.ingestTransferTaskDTO.setQueryGridConfiguration(qgTransferRequestDTO.getQueryGridConfiguration());
-        return ingestWorkerTransferAction;
-    }
 
 	@Override
 	public String getAction() {

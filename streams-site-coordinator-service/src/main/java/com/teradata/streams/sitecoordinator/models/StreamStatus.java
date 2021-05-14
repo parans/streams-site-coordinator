@@ -40,6 +40,7 @@ public class StreamStatus {
     public StreamStatus() {
         this.currentState = new AtomicReference<>(STATE.NEW);
         this.readyForIngestRecordCount = new AtomicInteger(0);
+        this.readyForIngestErrorRecordCount = new AtomicInteger(0);
         this.ingestRetryFailureCount = new AtomicInteger(0);
         this.errorCounts = new EnumMap<>(StreamRuntimeError.class);
         this.currentIngestedOffsets = new HashMap<>();
@@ -52,6 +53,7 @@ public class StreamStatus {
     // Ingest status
     private AtomicInteger ingestRetryFailureCount;
     private AtomicInteger readyForIngestRecordCount;
+    private AtomicInteger readyForIngestErrorRecordCount;
     private String reason;
     private Map<StreamRuntimeError,StreamErrorCount> errorCounts;
     private Map<String, String> currentIngestedOffsets;
@@ -102,6 +104,10 @@ public class StreamStatus {
 
     public AtomicInteger getReadyForIngestRecordCount() {
         return readyForIngestRecordCount;
+    }
+    
+    public AtomicInteger getReadyForIngestErrorRecordCount() {
+        return readyForIngestErrorRecordCount;
     }
 
     public void clearRuntimeError(StreamRuntimeError streamRuntimeError){

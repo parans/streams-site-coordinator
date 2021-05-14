@@ -8,7 +8,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.QGTransferResponseDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferResponseDTO.STATUS;
 import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
-import com.teradata.streams.sitecoordinator.models.IngestWorkerTransferAction;
+import com.teradata.streams.sitecoordinator.models.IngestWorkerAction;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.models.Worker;
@@ -179,7 +179,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
 
         boolean workSubmittedToAllWorkers = workerList.stream().allMatch(worker -> {
             try {
-                workerManager.submitAction(IngestWorkerTransferAction.from(transferRequestDTO, worker.getId()));
+                workerManager.submitAction(IngestWorkerAction.from(transferRequestDTO, worker.getId()));
                 return true;
             } catch (CapacityException | InvalidStreamStateException | InvalidWorkerStateException | InvalidConfigException e) {
                 logger.warn("Failed to submit new ingest task to worker, workerId: {}, streamId: {}", worker.getId(), streamId);
@@ -345,18 +345,21 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     }
 
     @Override
-    public List<ColumnMetadataDTO> getColumnMetadata(String streamId) throws InvalidConfigException {
+    public List<ColumnMetadataDTO> getColumnMetadata(String streamId, boolean errorStream) throws InvalidConfigException {
         Stream stream = siteManager.getStream(streamId);
         if (stream == null) {
             logger.warn("FATAL getColumnMetadata() Stream not found streamId {}", streamId);
             return null;
         } else if (stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.ACTIVE) {
-            List<ColumnMetadataDTO> metadata = stream
+            List<ColumnMetadataDTO> metadata = (errorStream ? stream
+                    .getRecordErrorHandlingConfig()
+                    .getTransformationRules() : stream
                     .getShreddingConfig()
-                    .getTransformationRules()
-                    .stream()
-                    .map(ColumnMetadataDTO::from)
-                    .collect(Collectors.toList());
+                    .getTransformationRules())
+            .stream()
+            .map(ColumnMetadataDTO::from)
+            .collect(Collectors.toList());
+             
             logger.debug("OK   getColumnMetadata() streamState {},streamId {},metadata {}",
                     stream.getStreamStatus().getCurrentState().get(), streamId, metadata);
             return metadata;

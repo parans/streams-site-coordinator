@@ -163,6 +163,8 @@ public class StreamValidationService {
             recordFieldTranslationRuleDTO.setRuleValid(true);
             // Save SQL Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
+            recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
+            recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
         });
 
         boolean result = recordFieldTranslationRuleDTOList
@@ -215,7 +217,7 @@ public class StreamValidationService {
         String streamId = stream.getId();
         //Error table name
         String errorTableName = stream.getRecordErrorHandlingConfig() != null ?
-                stream.getRecordErrorHandlingConfig().getErrorTableName() : null;
+                stream.getRecordErrorHandlingConfig().getRecordErrorHandlingConfigDTO().getErrorTableName() : null;
         if(errorTableName == null){
             logger.info("validateErrorTableColumnConfig() - error table not specified so no validation needed");
             return;
@@ -225,7 +227,7 @@ public class StreamValidationService {
         // Get record field translation rules
         // Validate translation rules against Table column metadata. If this fails it will throw an exception
         try {
-            List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = getErrorTableColumnMappingConfig();
+            List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = stream.getRecordErrorHandlingConfig().getTransformationRules();
             validateTranslationRulesAgainstTableColumnInfo(streamId,
                     dbTableColumnMetadataList,
                     recordFieldTranslationRuleDTOList);

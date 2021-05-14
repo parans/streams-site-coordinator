@@ -1,12 +1,14 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import com.teradata.streams.sitecoordinator.dto.stream.RecordErrorHandlingConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 
-public class StreamResource implements  Stream{
+public class StreamResource implements Stream {
+    public static final String ERROR_STREAM_PREFIX = "err-";
+    
     private String streamId;
+    private String errorStreamId;
     private StreamStatus streamStatus;
     private StreamSourceConfig sourceConfig;
     private ShreddingConfig shreddingConfig;
@@ -14,7 +16,7 @@ public class StreamResource implements  Stream{
     private TeradataConnectionConfDTO databaseConnectionConf;
     private String managementPlaneTaskId;
     private StreamAllocationPlan streamAllocationPlan;
-    private RecordErrorHandlingConfigDTO recordErrorHandlingConfig;
+    private ErrorRecordsConfig recordErrorHandlingConfig;
 
     @Override
     public String getId() {
@@ -61,7 +63,7 @@ public class StreamResource implements  Stream{
     }
 
     @Override
-    public RecordErrorHandlingConfigDTO getRecordErrorHandlingConfig() {
+    public ErrorRecordsConfig getRecordErrorHandlingConfig() {
         return recordErrorHandlingConfig;
     }
 
@@ -70,17 +72,18 @@ public class StreamResource implements  Stream{
 
     public StreamResource(StartStreamRequestDTO startStreamRequestDTO) {
         this.streamId = startStreamRequestDTO.getStreamId();
+        this.errorStreamId = ERROR_STREAM_PREFIX.concat(streamId);
         if(startStreamRequestDTO.getSourceSystemType() == StartStreamRequestDTO.SystemType.KAFKA ){
             this.sourceConfig  = KafkaStreamSourceConfig.from(startStreamRequestDTO);
         }
-        else{
+        else {
             this.sourceConfig  = KinesisStreamSourceConfig.from(startStreamRequestDTO);
         }
         this.shreddingConfig = ShreddingConfig.from(startStreamRequestDTO);
         this.targetTableConf = startStreamRequestDTO.getTargetTableConf();
         this.databaseConnectionConf = startStreamRequestDTO.getTeradataConnectionConf();
         this.managementPlaneTaskId = startStreamRequestDTO.getTaskId();
-        this.recordErrorHandlingConfig = startStreamRequestDTO.getRecordErrorHandlingConfig();
+        this.recordErrorHandlingConfig = ErrorRecordsConfig.from(startStreamRequestDTO);
 
         this.streamStatus = new StreamStatus();
         this.streamAllocationPlan = null;
@@ -89,5 +92,10 @@ public class StreamResource implements  Stream{
     @Override
     public void setStreamAllocationPlan(StreamAllocationPlan sap) {
         this.streamAllocationPlan = sap;
+    }
+
+    @Override
+    public String getErrorStreamId() {
+        return errorStreamId;
     }
 }

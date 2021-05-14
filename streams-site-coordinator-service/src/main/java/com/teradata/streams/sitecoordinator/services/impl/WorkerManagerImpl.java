@@ -136,11 +136,14 @@ public class WorkerManagerImpl implements WorkerManager {
         logger.debug("reportConsumeStatus() new consumeStatus ,workerId: {},consumeTaskStatusDTO: {}", workerId,
                 consumeTaskStatusDTO);
         // signal ingest data ready to scheduler
-        if (consumeTaskStatusDTO.getIngestReadyCount() > 0 && consumeTaskStatusDTO.getConsumeStatus() != Status.ERROR) {
+        if ( consumeTaskStatusDTO.getConsumeStatus() != Status.ERROR && 
+                (consumeTaskStatusDTO.getIngestReadyCount() > 0 || 
+                consumeTaskStatusDTO.getErrorCount() > 0)) {
             databaseIngestScheduler.signalReady(streamId);
         }
+        
         // Report Consume status to Stream Manager
-        streamManager.updateConsumeStatus(streamId,consumeTaskStatusDTO.getIngestReadyCount(),
+        streamManager.updateConsumeStatus(streamId,consumeTaskStatusDTO.getIngestReadyCount(), consumeTaskStatusDTO.getErrorCount(),
                 Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()? StreamRuntimeError.CONSUME_ERROR :
                         StreamRuntimeError.NO_ERROR);
         logger.debug("reportConsumeStatus() - signalReady(), streamId:{}", streamId);

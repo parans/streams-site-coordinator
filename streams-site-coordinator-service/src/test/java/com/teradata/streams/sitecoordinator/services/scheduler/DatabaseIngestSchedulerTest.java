@@ -34,7 +34,7 @@ public class DatabaseIngestSchedulerTest {
         String sid;
 
         public DefaultTestStreamTask(Stream stream, long periodInMs) {
-            super(null, stream, periodInMs);
+            super(stream, periodInMs);
             sid = stream.getId();
         }
 
@@ -49,7 +49,6 @@ public class DatabaseIngestSchedulerTest {
                 e.printStackTrace();
             }
         }
-
     }
 
     public DatabaseIngestSchedulerTest() {
@@ -158,5 +157,4 @@ public class DatabaseIngestSchedulerTest {
         Collections.sort(data);
         assertTrue(data.size() > 5);
     }
-
 }

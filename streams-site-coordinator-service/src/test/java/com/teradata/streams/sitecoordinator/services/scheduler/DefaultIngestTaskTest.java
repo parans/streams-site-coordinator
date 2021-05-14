@@ -2,18 +2,31 @@ package com.teradata.streams.sitecoordinator.services.scheduler;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.IOException;
 import java.util.stream.IntStream;
 
+import com.teradata.streams.sitecoordinator.utils.MockModels;
+import org.junit.Ignore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.runner.RunWith;
 import org.mockito.Mockito;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
+import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DataIngestQueryManager;
 import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask.IngestTaskStatus;
 
-class DefaultIngestTaskTest {
+@ActiveProfiles("test")
+@RunWith(SpringJUnit4ClassRunner.class)
+@SpringBootTest(classes = ApplicationLauncher.class, properties = { "site-coordinator.stream.orchestrator.platform=dummy" })
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+public class DefaultIngestTaskTest {
 
     DataIngestQueryManager dqm ;
     Stream stream;
@@ -23,11 +36,11 @@ class DefaultIngestTaskTest {
     void setup() {
         dqm = Mockito.mock(DataIngestQueryManager.class);
         stream = Mockito.mock(Stream.class);
-        ingestTask = new DefaultIngestTask(dqm, stream);
+        ingestTask = new DefaultIngestTask(stream);
     }
     
     @Test
-    void testIngestTaskParams() {
+    public void testIngestTaskParams() {
         assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
         
         ingestTask.adjustSchedulingCriteria();
@@ -60,8 +73,38 @@ class DefaultIngestTaskTest {
     }
     
     @Test
-    void testIngestTaskError() {
-        ingestTask = new DefaultIngestTask(dqm, stream);
+    public void testIngestTaskError() {
+        ingestTask = new DefaultIngestTask(stream);
+        assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
+    }
+
+    @Test
+    public void testIngestTaskExecute() throws IOException {
+        stream = MockModels.getInstance().getStreamWithPlan();
+        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
+        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(10);
+        ingestTask = new DefaultIngestTask(stream);
+        ingestTask.execute(null);
+        assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
+    }
+
+    @Test
+    public void testIngestTaskExecuteFlip() throws IOException {
+        stream = MockModels.getInstance().getStreamWithPlan();
+        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(0);
+        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(10);
+        ingestTask = new DefaultIngestTask(stream);
+        ingestTask.execute(null);
+        assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
+    }
+
+    @Test
+    public void testIngestTaskExecuteFlipError() throws IOException {
+        stream = MockModels.getInstance().getStreamWithPlan();
+        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
+        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(0);
+        ingestTask = new DefaultIngestTask(stream);
+        ingestTask.execute(null);
         assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
     }
 }
