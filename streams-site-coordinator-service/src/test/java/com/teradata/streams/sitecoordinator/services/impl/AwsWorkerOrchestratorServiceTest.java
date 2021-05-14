@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import static org.junit.Assert.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 
@@ -10,6 +11,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
+import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -26,11 +29,15 @@ import com.amazonaws.services.ecs.model.DeleteServiceRequest;
 import com.amazonaws.services.ecs.model.DeleteServiceResult;
 import com.amazonaws.services.ecs.model.DeregisterTaskDefinitionRequest;
 import com.amazonaws.services.ecs.model.DeregisterTaskDefinitionResult;
+import com.amazonaws.services.ecs.model.ListServicesResult;
+import com.amazonaws.services.ecs.model.ListTagsForResourceResult;
 import com.amazonaws.services.ecs.model.ListTasksRequest;
 import com.amazonaws.services.ecs.model.ListTasksResult;
 import com.amazonaws.services.ecs.model.RegisterTaskDefinitionRequest;
 import com.amazonaws.services.ecs.model.RegisterTaskDefinitionResult;
+import com.amazonaws.services.ecs.model.ServerException;
 import com.amazonaws.services.ecs.model.Service;
+import com.amazonaws.services.ecs.model.Tag;
 import com.amazonaws.services.ecs.model.TaskDefinition;
 import com.amazonaws.services.ecs.model.UpdateServiceRequest;
 import com.amazonaws.services.ecs.model.UpdateServiceResult;
@@ -54,6 +61,8 @@ public class AwsWorkerOrchestratorServiceTest {
     
     private Stream stream;
     
+    private AwsWorkerOrchestratorService spyOrchestrator;
+    
     @TestConfiguration
     public static class AwsOrchestratorTestConfig {
         
@@ -69,6 +78,9 @@ public class AwsWorkerOrchestratorServiceTest {
     @BeforeEach
     public void setUp() {
        stream = mock(Stream.class);
+
+       spyOrchestrator = spy(orchestrator);
+
     }
 
     @Test
@@ -121,6 +133,35 @@ public class AwsWorkerOrchestratorServiceTest {
         assertEquals(StreamStatus.STATE.CREATED, internalStatus.getCurrentState().get());
     }
     
+
+    @Test
+    public void testSpawnWorkersThrowsOnFailure()  throws WorkerOrchestratorException, WorkerTimedWaitException {
+
+        SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        RegisterTaskDefinitionResult registerTaskDefinitionResult = Mockito.mock(RegisterTaskDefinitionResult.class);
+
+        doReturn(httpMetadata)
+            .when(registerTaskDefinitionResult)
+            .getSdkHttpMetadata();
+    
+        doReturn(404)
+            .when(httpMetadata)
+            .getHttpStatusCode();
+        
+        
+        doReturn(registerTaskDefinitionResult)
+            .when(amazonEcs)
+            .registerTaskDefinition(any());
+
+        doReturn("demostream")
+            .when(stream)
+            .getId();
+
+        assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
+            ()-> orchestrator.spawnWorkers(stream));
+    }
+
+
     @Test
     public void testDestroyWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException {
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
@@ -151,8 +192,337 @@ public class AwsWorkerOrchestratorServiceTest {
         when(amazonEcs.deregisterTaskDefinition(any(DeregisterTaskDefinitionRequest.class))).thenReturn(deregisterTaskDefinitionResult);
         when(deregisterTaskDefinitionResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
         when(httpMetadata.getHttpStatusCode()).thenReturn(200);
+
         orchestrator.destroyWorkers(stream);
         
         assertEquals( StreamStatus.STATE.DELETED, internalStatus.getCurrentState().get());
+    }
+
+
+    @Test
+    public void testDestroyWorkersThrowsOn404()  throws WorkerOrchestratorException, WorkerTimedWaitException {
+
+        SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        UpdateServiceResult updateServiceResult = Mockito.mock(UpdateServiceResult.class);
+        StreamAllocationPlan streamAllocationPlan = Mockito.mock(StreamAllocationPlan.class);
+
+        doReturn(httpMetadata)
+            .when(updateServiceResult)
+            .getSdkHttpMetadata();
+    
+        doReturn(404)
+            .when(httpMetadata)
+            .getHttpStatusCode();
+        
+        doReturn(updateServiceResult)
+            .when(amazonEcs)
+            .updateService(any());
+
+        doReturn("demostream")
+            .when(stream)
+            .getId();
+        
+        doReturn(streamAllocationPlan)
+            .when(stream)
+            .getStreamAllocationPlan();
+        
+        doReturn(4)
+            .when(streamAllocationPlan)
+            .numberOfWorkers();
+
+        assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
+            ()-> orchestrator.destroyWorkers(stream));
+    }
+
+    @Test
+    public void testDestroyWorkers404OnDelete()  throws WorkerOrchestratorException, WorkerTimedWaitException {
+        
+        doThrow(ServerException.class)
+            .when(amazonEcs)
+            .updateService(any());
+
+        doReturn("demostream")
+            .when(stream)
+            .getId();
+
+        assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
+            ()-> orchestrator.destroyWorkers("test stream", 4));
+    }
+
+    private LinkedList<Tag> createWorkerTags(String streamId) {
+        var workerTags =  new LinkedList<Tag> ();
+        workerTags.push(new Tag().withKey(AwsWorkerOrchestratorService.TYPE).withValue(AwsWorkerOrchestratorService.IW_TASK));
+        workerTags.push(new Tag().withKey(AwsWorkerOrchestratorService.STREAM_ID_ENV).withValue(streamId));
+        return workerTags;
+    }
+
+    @Test
+    public void testDestroyAllWorkersHappyPath() throws WorkerOrchestratorException, WorkerTimedWaitException {
+
+        var servicesArns= new LinkedList<String>();
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/2ef0b690-4fd5-43a0-86ac-2ecbe0e944cc");
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/875ecf32-fcde-4690-8947-e22573bca997");
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/3bd21d1c-04d7-47d3-abf6-b20b277effd4");
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/sc-service");
+
+        var httpMetadata  = Mockito.mock(SdkHttpMetadata.class);
+        var listServiceResult = Mockito.mock(ListServicesResult.class);
+        var listTagsForResourceResult  = Mockito.mock(ListTagsForResourceResult.class);
+
+        doReturn(httpMetadata)
+            .when(listServiceResult)
+            .getSdkHttpMetadata();
+        
+        doReturn(httpMetadata)
+            .when(listTagsForResourceResult)
+            .getSdkHttpMetadata();
+
+        doReturn(200)
+            .when(httpMetadata)
+            .getHttpStatusCode();
+
+        doReturn(servicesArns)
+            .when(listServiceResult)
+            .getServiceArns();
+
+        doReturn(listServiceResult)
+            .when(amazonEcs)
+            .listServices(any());
+
+        doReturn(listTagsForResourceResult)
+            .when(amazonEcs)
+            .listTagsForResource(any());
+
+        doReturn(createWorkerTags("test"))
+            .when(listTagsForResourceResult)
+            .getTags();
+
+        doNothing()
+            .when(spyOrchestrator)
+            .destroyWorkers(anyString(), anyInt());
+
+        spyOrchestrator.deleteAllWorkers();
+
+        verify(spyOrchestrator, times(4))
+            .destroyWorkers(anyString(), anyInt());
+    }
+
+
+    @Test
+    public void testDestoryAllWokersWithGreaterThan100Results() throws WorkerOrchestratorException, WorkerTimedWaitException {
+
+        var servicesArns= new LinkedList<String>();
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/2ef0b690-4fd5-43a0-86ac-2ecbe0e944cc");
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/875ecf32-fcde-4690-8947-e22573bca997");
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/3bd21d1c-04d7-47d3-abf6-b20b277effd4");
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/sc-service");
+
+        var httpMetadata  = Mockito.mock(SdkHttpMetadata.class);
+        var listServiceResult = Mockito.mock(ListServicesResult.class);
+        var listTagsForResourceResult  = Mockito.mock(ListTagsForResourceResult.class);
+
+        doAnswer(new Answer<String>() {
+            int counter = 0;
+            public String answer(InvocationOnMock invocation) {
+                if (counter >= 1) {
+                    return null;
+                }
+                counter++;
+                return "dummy";
+            }
+        }).when(listServiceResult)
+            .getNextToken();
+
+        doReturn(httpMetadata)
+            .when(listServiceResult)
+            .getSdkHttpMetadata();
+        
+        doReturn(httpMetadata)
+            .when(listTagsForResourceResult)
+            .getSdkHttpMetadata();
+
+        doReturn(200)
+            .when(httpMetadata)
+            .getHttpStatusCode();
+
+        doReturn(servicesArns)
+            .when(listServiceResult)
+            .getServiceArns();
+
+        doReturn(listServiceResult)
+            .when(amazonEcs)
+            .listServices(any());
+        
+        doReturn(listTagsForResourceResult)
+            .when(amazonEcs)
+            .listTagsForResource(any());
+
+        doReturn(createWorkerTags("test"))
+            .when(listTagsForResourceResult)
+            .getTags();
+
+        doNothing()
+            .when(spyOrchestrator)
+            .destroyWorkers(anyString(), anyInt());
+
+        // IN this test, we are making tags return empty
+        // so all of them services must be 
+        spyOrchestrator.deleteAllWorkers();
+
+        verify(spyOrchestrator, times(8))
+            .destroyWorkers(anyString(), anyInt());
+    }
+
+
+    @Test
+    public void testDestoryAllWokersWithOnlySiteCordinatorService() throws WorkerOrchestratorException, WorkerTimedWaitException {
+
+        var servicesArns= new LinkedList<String>();
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/sc-service");
+
+        var httpMetadata  = Mockito.mock(SdkHttpMetadata.class);
+        var listServiceResult = Mockito.mock(ListServicesResult.class);
+        var listTagsForResourceResult  = Mockito.mock(ListTagsForResourceResult.class);
+
+        doReturn(httpMetadata)
+            .when(listServiceResult)
+            .getSdkHttpMetadata();
+        
+        doReturn(httpMetadata)
+            .when(listTagsForResourceResult)
+            .getSdkHttpMetadata();
+
+        doReturn(200)
+            .when(httpMetadata)
+            .getHttpStatusCode();
+
+        doReturn(servicesArns)
+            .when(listServiceResult)
+            .getServiceArns();
+
+        doReturn(listServiceResult)
+            .when(amazonEcs)
+            .listServices(any());
+        
+        doReturn(listTagsForResourceResult)
+            .when(amazonEcs)
+            .listTagsForResource(any());
+
+        doReturn(new LinkedList<Tag>())
+            .when(listTagsForResourceResult)
+            .getTags();
+
+        spyOrchestrator.deleteAllWorkers();
+
+        verify(spyOrchestrator, never())
+            .destroyWorkers(anyString(), anyInt());
+    }
+
+    @Test
+    public void testAllDestroyWorkersThrowsOnFailure()  throws WorkerOrchestratorException, WorkerTimedWaitException {
+
+        var servicesArns= new LinkedList<String>();
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/sc-service");
+
+        var httpMetadata  = Mockito.mock(SdkHttpMetadata.class);
+        var listServiceResult = Mockito.mock(ListServicesResult.class);
+        var listTagsForResourceResult  = Mockito.mock(ListTagsForResourceResult.class);
+
+        doReturn(httpMetadata)
+            .when(listServiceResult)
+            .getSdkHttpMetadata();
+        
+        doReturn(httpMetadata)
+            .when(listTagsForResourceResult)
+            .getSdkHttpMetadata();
+
+        doReturn(404)
+            .when(httpMetadata)
+            .getHttpStatusCode();
+
+        doReturn(servicesArns)
+            .when(listServiceResult)
+            .getServiceArns();
+
+        doReturn(listServiceResult)
+            .when(amazonEcs)
+            .listServices(any());
+        
+        doReturn(listTagsForResourceResult)
+            .when(amazonEcs)
+            .listTagsForResource(any());
+
+        doReturn(new LinkedList<Tag>())
+            .when(listTagsForResourceResult)
+            .getTags();
+
+        assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
+            ()-> orchestrator.deleteAllWorkers());
+    }
+
+
+    @Test
+    public void testAllDestroyWorkersThrowsOnFailureDuringThrow()  throws WorkerOrchestratorException, WorkerTimedWaitException {
+
+        var servicesArns= new LinkedList<String>();
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/sc-service");
+
+        var listServiceResult = Mockito.mock(ListServicesResult.class);
+        var listTagsForResourceResult  = Mockito.mock(ListTagsForResourceResult.class);
+
+
+        doReturn(servicesArns)
+            .when(listServiceResult)
+            .getServiceArns();
+
+        doThrow(ServerException.class)
+            .when(amazonEcs)
+            .listServices(any());
+        
+        doReturn(listTagsForResourceResult)
+            .when(amazonEcs)
+            .listTagsForResource(any());
+
+        assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
+            ()-> orchestrator.deleteAllWorkers());
+    }
+
+    @Test
+    public void testAllDestroyWorkersThrowsOnFailureForGetTags()  throws WorkerOrchestratorException, WorkerTimedWaitException {
+
+        var servicesArns= new LinkedList<String>();
+        servicesArns.add("arn:aws:ecs:us-west-2:839396675571:service/vantage-streams-dev-TDICA03040DEV01/sc-service");
+
+        var listServiceResult = Mockito.mock(ListServicesResult.class);
+        var listTagsForResourceResult  = Mockito.mock(ListTagsForResourceResult.class);
+        var httpMetadata  = Mockito.mock(SdkHttpMetadata.class);
+
+
+        doReturn(servicesArns)
+            .when(listServiceResult)
+            .getServiceArns();
+
+        doReturn(listServiceResult)
+            .when(amazonEcs)
+            .listServices(any());
+        
+        doReturn(httpMetadata)
+            .when(listServiceResult)
+            .getSdkHttpMetadata();
+        
+        doReturn(httpMetadata)
+            .when(listTagsForResourceResult)
+            .getSdkHttpMetadata();
+
+        doReturn(200)
+            .when(httpMetadata)
+            .getHttpStatusCode();
+        
+        doThrow(ServerException.class)
+            .when(amazonEcs)
+            .listTagsForResource(any());
+
+        assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
+            ()-> orchestrator.deleteAllWorkers());
     }
 }

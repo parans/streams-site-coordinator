@@ -22,4 +22,11 @@ public interface WorkerOrchestratorService {
      * @throws WorkerTimedWaitException
      */
     void destroyWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException;
+
+    /**
+     * Destroy all ingest workers.
+     * @throws WorkerOrchestratorException
+     * @throws WorkerTimedWaitException
+     */
+    void deleteAllWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException;
 }

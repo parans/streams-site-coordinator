@@ -20,12 +20,18 @@ public class VraWorkerOrchestratorService implements WorkerOrchestratorService {
     @Override
     public void spawnWorkers(Stream stream) throws WorkerOrchestratorException {
         //Do nothing on dev/local setup
-        logger.warn("Workers cannot be provisoned in this setup, nop");
+        logger.warn("Workers cannot be provisioned in this setup, nop");
     }
 
     @Override
     public void destroyWorkers(Stream stream) throws WorkerOrchestratorException {
         // Do nothing on dev/local setup
+        logger.warn("No workers provisioned in this setup, nop");
+    }
+
+    @Override
+    public void deleteAllWorkers() throws WorkerOrchestratorException {
+        // Do nothing on dev/local setup 
         logger.warn("No workers provisioned in this setup, nop");
     }
 }

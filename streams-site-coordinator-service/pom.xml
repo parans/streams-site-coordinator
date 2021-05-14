@@ -20,7 +20,7 @@
 
     <properties>
         <spring.boot.version>2.4.5</spring.boot.version>
-        <aws.sdk.version>1.11.327</aws.sdk.version>
+        <aws.sdk.version>1.11.992</aws.sdk.version>
         <kafka.sdk.version>2.7.0</kafka.sdk.version>
     </properties>
 
