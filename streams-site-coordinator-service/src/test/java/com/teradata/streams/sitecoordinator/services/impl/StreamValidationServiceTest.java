@@ -1,18 +1,33 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DBTableColumnMetadata;
+import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.StreamResource;
+import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mockito;
+import org.mockito.MockitoAnnotations;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
+@ExtendWith(MockitoExtension.class)
 class StreamValidationServiceTest {
 
 	@Test
@@ -151,4 +166,24 @@ class StreamValidationServiceTest {
 		});
 	}
 
+	@InjectMocks
+	StreamValidationService streamValidationService;
+	@Spy
+	KafkaLookupService kafkaLookupService;
+	@Spy
+	DBConnectionPool databaseConnectionPool;
+
+	@Test
+	void testValidateSourceConfig() throws IOException, InvalidConfigException {
+
+		doReturn(1).when(kafkaLookupService).getTopicPartitionCount(any(KafkaConnectionConfigDTO.class),any(String.class));
+		doNothing().when(kafkaLookupService).updateOffsets(any(KafkaConnectionConfigDTO.class),any(KafkaConsumerConfigDTO.class));
+
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		Stream stream = new StreamResource(startStreamRequestDTO);
+
+		assertDoesNotThrow(()->{
+			streamValidationService.validateSourceConfig(stream);
+		});
+	}
 }

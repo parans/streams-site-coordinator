@@ -244,8 +244,11 @@ public class StreamValidationService {
             KafkaConnectionConfigDTO kafkaConnectionConfigDTO = kafkaStreamSourceConfig.getConnectionConfig();
             KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
             String topic = kafkaConsumerConfigDTO.getTopicName();
+            // Validate that topic exits
             int partitionCount = kafkaLookupService.getTopicPartitionCount(kafkaConnectionConfigDTO, kafkaConsumerConfigDTO.getTopicName());
             logger.info("Validated Kafka Config -streamId: {}, topic: {}, partitionCount: {}",streamId,topic,partitionCount);
+            // Update consume partition offsets
+            kafkaLookupService.updateOffsets(kafkaConnectionConfigDTO,kafkaConsumerConfigDTO);
         }else{
             throw new UnsupportedOperationException("KINESIS Support not yet implemented");
         }
