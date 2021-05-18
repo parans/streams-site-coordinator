@@ -7,6 +7,9 @@ import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import org.apache.commons.lang3.NotImplementedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,6 +64,12 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
     private int connectionTimeToLiveMinutes;
     @Value("${site-coordinator.stream.db.maxConnectionsToPoolCount:20}")
     private int maxConnectionsToPoolCount;
+    
+    private final MeterRegistry meterRegistry;
+
+    public DatabaseConnectionPoolImpl(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
+    }
 
     @PostConstruct
     private void init() {
@@ -81,8 +90,10 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
                             }
                         }
                 )
+                .recordStats()
                 .build();
-
+        new CaffeineCacheMetrics(connectionByStreamIdMap, "connection.by.stream.id.cache", Tags.empty())
+                .bindTo(meterRegistry);
     }
 
     @Override

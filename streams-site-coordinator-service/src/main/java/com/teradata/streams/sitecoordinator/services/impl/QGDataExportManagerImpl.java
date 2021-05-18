@@ -15,6 +15,9 @@ import com.teradata.streams.sitecoordinator.models.Worker;
 import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,8 +56,11 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     @Value("${query-grid.transferTimeoutMs:15000}")
     private long executeTransferTimeoutMs;
     
-    public QGDataExportManagerImpl() {
-	init();
+    private final MeterRegistry meterRegistry;
+    
+    public QGDataExportManagerImpl(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
+	    init();
     }
 
     static class QGTransferSession {
@@ -86,7 +92,10 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         qgTransferSessionByQueryIdCache = Caffeine.newBuilder()
                 .maximumSize(10_000)
                 .expireAfterAccess(5, TimeUnit.MINUTES)
+                .recordStats()
                 .build();
+        new CaffeineCacheMetrics(qgTransferSessionByQueryIdCache, "qg.transfer.session.cache", Tags.empty())
+                .bindTo(meterRegistry);
     }
 
     private void checkIfStreamStateValid(String streamId) throws InvalidConfigException, InvalidStreamStateException {

@@ -3,15 +3,13 @@ package com.teradata.streams.sitecoordinator.services.scheduler;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-//import static org.junit.Assert.*;
-
 import java.sql.Connection;
 import java.util.Collections;
 import java.util.LinkedList;
 import java.util.stream.IntStream;
 
-//import org.junit.Test;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -19,15 +17,14 @@ import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
-import com.teradata.streams.sitecoordinator.services.scheduler.DatabaseIngestSchedulerImpl;
-import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
-import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask;
 
 public class DatabaseIngestSchedulerTest {
 
     DatabaseIngestSchedulerImpl dbis;
 
     LinkedList<String> data;
+    
+    MeterRegistry meterRegistry = Mockito.mock(MeterRegistry.class);
 
     class DefaultTestStreamTask extends DefaultIngestTask {
 
@@ -52,6 +49,10 @@ public class DatabaseIngestSchedulerTest {
     }
 
     public DatabaseIngestSchedulerTest() {
+        Mockito.when(meterRegistry.gauge(Mockito.eq("ingest.task.queue.size"), 
+                Mockito.any(), Mockito.any(), Mockito.any()))
+                .thenReturn(new TaskQueue());
+        
         dbis = new DatabaseIngestSchedulerImpl(new DBConnectionPool() {
             int cap = 3;
             int size = 3;
@@ -77,7 +78,7 @@ public class DatabaseIngestSchedulerTest {
             public Connection getFreshJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception {
                 return null;
             }
-        }, 3);
+        }, 3, meterRegistry);
         data = new LinkedList<>();
         dbis.startUp();
     }

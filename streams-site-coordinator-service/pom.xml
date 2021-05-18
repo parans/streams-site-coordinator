@@ -22,6 +22,7 @@
         <spring.boot.version>2.4.5</spring.boot.version>
         <aws.sdk.version>1.11.992</aws.sdk.version>
         <kafka.sdk.version>2.7.0</kafka.sdk.version>
+        <micrometer.version>1.6.6</micrometer.version>
     </properties>
 
     <dependencyManagement>
@@ -126,6 +127,11 @@
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-core</artifactId>
+            <version>${micrometer.version}</version>
         </dependency>
         <!-- Swagger Dependencies -->
         <dependency>

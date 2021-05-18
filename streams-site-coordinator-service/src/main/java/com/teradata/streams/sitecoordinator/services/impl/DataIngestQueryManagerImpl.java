@@ -6,9 +6,12 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
+import io.micrometer.core.instrument.DistributionSummary;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tag;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.sql.Connection;
@@ -20,8 +23,14 @@ import java.util.stream.Collectors;
 @Service("dataIngestQueryManager")
 public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     private static final Logger logger = LoggerFactory.getLogger(DataIngestQueryManagerImpl.class);
-
-    protected int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, IngestExecutionException {
+    private final MeterRegistry meterRegistry;
+    
+    public DataIngestQueryManagerImpl(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
+    }
+    
+    protected int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, 
+            IngestExecutionException {
 
         String streamId = stream.getId();
 
@@ -44,16 +53,34 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
         if(connection == null){
             throw new InvalidConnectionStateException( "Connection parameter is null");
         }
+
         // Execute Update
         try(PreparedStatement preparedStatement  = connection.prepareStatement(query)) {
             // Blocking update - waits for all the ingest sequence to complete via QG - site coordinator - workers
             logger.info("executeIngest() -> preparedStatement.executeUpdate()..");
-            int rowsUpdated = preparedStatement.executeUpdate();
+            
+            // Setup some metrics
+            String sourceSystemType = stream.getSourceConfig().getSystemType().name();
+            List<Tag> tags = List.of(Tag.of("stream.id", streamId), Tag.of("source.system.type", sourceSystemType), 
+                    Tag.of("database.name", databaseName), Tag.of("table.name", tableName));
+            Timer timer = meterRegistry.timer("insert.select.timer", tags);
+            DistributionSummary summary = meterRegistry.summary("insert.select.summary", tags);
+            
+            // Execute the statement and record it. The timer records the total time of the query and the number of 
+            // times it has been called. The summary records the total number of rows updated and the number of calls. 
+            // The two metrics can provide throughput (such as queries per time interval).
+            int rowsUpdated = timer.recordCallable(preparedStatement::executeUpdate);
+            summary.record(rowsUpdated);
+            
             logger.info("executeIngest() -> preparedStatement.executeUpdate() Records imported into table: {}.{},  count: {}", databaseName, tableName, rowsUpdated);
             return rowsUpdated;
         } catch (SQLException sqlException) {
             throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s",
                     sqlException.getErrorCode(),sqlException.getSQLState()), sqlException);
+        } catch (Exception ex) {
+            // This is unlikely to be reached. In order to time the execution of the prepared statement with Micrometer,
+            // Micrometer requires executeUpdate() to be wrapped in a Callable and Callable may throw an Exception.
+            throw new IngestExecutionException("Failed to execute Ingest - INSERT SELECT, Exception thrown by executeUpdate");
         }
     }
 

@@ -6,15 +6,15 @@ import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
 import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
-import java.util.function.Function;
 
 @Service
 public class StreamManagerImpl implements StreamManager {
@@ -46,6 +46,9 @@ public class StreamManagerImpl implements StreamManager {
     
     @Autowired
     private CoordinatorManagerService managementPlane;
+    
+    @Autowired
+    private MeterRegistry meterRegistry;
     
     private void handleWorkerTimedWaitException(Stream stream) {
         try {
@@ -88,6 +91,7 @@ public class StreamManagerImpl implements StreamManager {
         logger.debug("startStream() Begin Validation streamId: {}", streamId);
         validateConfiguration(stream);
         logger.info("startStream() Validation OK - streamId: {}", streamId);
+        
         // Async - Start Stream
         Runnable startStreamTask = () -> {
             try {
@@ -105,6 +109,11 @@ public class StreamManagerImpl implements StreamManager {
                 setAndReportError(stream, e.getMessage());
             }
         };
+        
+        // Wrap the StartStream task with a Micrometer timer so that we can time it
+        Timer startStreamTimer = meterRegistry.timer("start.stream.timer", "stream.id", streamId);
+        startStreamTask = startStreamTimer.wrap(startStreamTask);
+        
         siteCoordinatorScheduler.submitTask(startStreamTask);
 
     }
@@ -134,6 +143,7 @@ public class StreamManagerImpl implements StreamManager {
         logger.info("stopStream() begin - streamId: {}",streamId);
         // Get validated stream
         final Stream stream = siteManager.getStream(streamId);
+        
         // Async - Start Stream
         Runnable stopStreamTask = () -> {
             try {
@@ -145,6 +155,11 @@ public class StreamManagerImpl implements StreamManager {
                 logger.warn("stopStream() - FAILED to stop stream streamId: {}",streamId,e);
             }
         };
+
+        // Wrap the StopStream task with a Micrometer timer so that we can time it
+        Timer timer = meterRegistry.timer("stop.stream.timer", "stream.id", streamId);
+        stopStreamTask = timer.wrap(stopStreamTask);
+        
         siteCoordinatorScheduler.submitTask(stopStreamTask);
     }
 

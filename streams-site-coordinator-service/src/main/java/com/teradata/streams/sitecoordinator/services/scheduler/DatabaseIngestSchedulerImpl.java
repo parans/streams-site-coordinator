@@ -10,6 +10,8 @@ import java.util.concurrent.TimeUnit;
 
 import javax.annotation.PostConstruct;
 
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +60,8 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
     private ScheduledExecutorService schedule;
     private TaskQueue ingestTaskQueue;
     private volatile boolean stop;
+    
+    private final MeterRegistry meterRegistry;
 
     /**
      * The scheduler logic. 
@@ -133,7 +137,9 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
     void init() {
         this.stop = false;
         this.taskMap = new ConcurrentHashMap<>();
-        this.ingestTaskQueue = new TaskQueue();
+        // Monitor the size of the TaskQueue with a Gauge
+        this.ingestTaskQueue = meterRegistry.gauge("ingest.task.queue.size", Tags.empty(), 
+                new TaskQueue(), TaskQueue::size);
         this.taskExecutor = Executors.newFixedThreadPool(maxThreadPoolSize);
         this.schedule = Executors.newSingleThreadScheduledExecutor();
     }
@@ -155,15 +161,18 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
     * @param connectionPool
     * @param poolSize
     */
-    public DatabaseIngestSchedulerImpl(DBConnectionPool connectionPool, int poolSize) {
+    public DatabaseIngestSchedulerImpl(DBConnectionPool connectionPool, int poolSize, MeterRegistry meterRegistry) {
         this.connectionPool = connectionPool;
         this.maxThreadPoolSize = poolSize;
         this.initialDelayMs = DEFAULT_INITIAL_DELAY_MS;
         this.schedulingIntervalMs = DEFAULT_SCHEDULING_INTERVAL_MS;
+        this.meterRegistry = meterRegistry;
         init();
     }
 
-    public DatabaseIngestSchedulerImpl() {
+    @Autowired
+    public DatabaseIngestSchedulerImpl(MeterRegistry meterRegistry) {
+        this.meterRegistry = meterRegistry;
     }
     
     /**
