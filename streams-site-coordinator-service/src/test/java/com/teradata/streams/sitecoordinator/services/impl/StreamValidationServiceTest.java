@@ -58,6 +58,8 @@ class StreamValidationServiceTest {
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
 
 		StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
 				mockDBTableColumnInfo,
@@ -82,6 +84,8 @@ class StreamValidationServiceTest {
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
 
 		assertThrows(InvalidConfigException.class,()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
@@ -106,6 +110,8 @@ class StreamValidationServiceTest {
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
 
 		assertThrows(InvalidConfigException.class,()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
@@ -132,6 +138,8 @@ class StreamValidationServiceTest {
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
 
 		assertThrows(InvalidConfigException.class,()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
@@ -158,7 +166,84 @@ class StreamValidationServiceTest {
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
 
+		assertThrows(InvalidConfigException.class,()->{
+			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
+					mockDBTableColumnInfo,
+					recordFieldTranslationRuleDTOList);
+		});
+	}
+
+	@Test
+	void testValidateTranslationRulesAgainstTableColumnInfo_invalid_precision_and_scale() throws IOException,
+			InvalidConfigException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getDecimalTestStartStreamDTO();
+		List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = startStreamRequestDTO.getTransformationRules();
+
+		// null precision from tableColumn
+		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, null, 3, 0));
+
+		assertThrows(InvalidConfigException.class,()->{
+			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
+					mockDBTableColumnInfo,
+					recordFieldTranslationRuleDTOList);
+		});
+
+		// null scale from tableColumn
+		List<DBTableColumnMetadata> mockDBTableColumnInfo2 = new ArrayList<>();
+		mockDBTableColumnInfo2.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 6, null, 0));
+
+		assertThrows(InvalidConfigException.class,()->{
+			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
+					mockDBTableColumnInfo2,
+					recordFieldTranslationRuleDTOList);
+		});
+
+		// precision < scale
+		List<DBTableColumnMetadata> mockDBTableColumnInfo3 = new ArrayList<>();
+		mockDBTableColumnInfo3.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 3, 6, 0));
+
+
+		assertThrows(InvalidConfigException.class,()->{
+			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
+					mockDBTableColumnInfo3,
+					recordFieldTranslationRuleDTOList);
+		});
+	}
+
+	@Test
+	void testValidateTranslationRulesAgainstTableColumnInfo_scale_greater_than_precision() throws IOException,
+			InvalidConfigException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getDecimalTestStartStreamDTO();
+		List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = startStreamRequestDTO.getTransformationRules();
+
+		// precision < scale
+		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 1, 10, 0));
+
+		
+		assertThrows(InvalidConfigException.class,()->{
+			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
+					mockDBTableColumnInfo,
+					recordFieldTranslationRuleDTOList);
+		});
+	}
+
+
+	@Test
+	void testValidateTranslationRulesAgainstTableColumnInfo_colscale_greater_than_tablescale() throws IOException,
+			InvalidConfigException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getInvalidDecimalTestStartStreamDTO();
+		List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = startStreamRequestDTO.getTransformationRules();
+
+		// precision < scale
+		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 1, 1, 0));
+
+		
 		assertThrows(InvalidConfigException.class,()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
 					mockDBTableColumnInfo,

@@ -24,6 +24,9 @@ public class StreamValidationService {
 
     private static final Set<String> SQL_TYPES_WITH_VAR_LENGTH = new HashSet<>(
             Arrays.asList("VARCHAR","LONGVARCHAR","VARBINARY","LONGVARBINARY"));
+    
+    private static final Set<String> SQL_TYPES_WITH_PRECISION_SCALE = new HashSet<>(
+        Arrays.asList("DECIMAL","DEC","NUMERIC","NUMBER"));
 
     @Autowired
     private DBConnectionPool databaseConnectionPool;
@@ -121,6 +124,8 @@ public class StreamValidationService {
         return tableColumnInfo;
     }
 
+
+    // rewrite this 
     static void validateTranslationRulesAgainstTableColumnInfo(String streamId,
             List<DBTableColumnMetadata> dbTableColumnMetadataList,
             List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList) throws InvalidConfigException {
@@ -153,6 +158,60 @@ public class StreamValidationService {
                         tableColumnInfo.getLength(),recordFieldTranslationRuleDTO.getMaxLength()));
                 return;
             }
+
+            if(SQL_TYPES_WITH_PRECISION_SCALE.contains(recordFieldTranslationRuleDTO.getDataType())){
+                // precision validation 
+                if (tableColumnInfo.getPrecision() == null) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "DB Table column has no settable precision for this column, %s of type %s ",
+                            tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
+                    return;
+                }
+                
+                if (recordFieldTranslationRuleDTO.getPrecision() != null && recordFieldTranslationRuleDTO.getPrecision() > tableColumnInfo.getPrecision()) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                        "DB Table column precision less than mapping value precision, %s < %s ",
+                        tableColumnInfo.getPrecision(),recordFieldTranslationRuleDTO.getPrecision()));
+                    return;  
+                }
+                
+                if (recordFieldTranslationRuleDTO.getPrecision() == null) {
+                    recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
+                }
+            
+                // scale validation
+
+                if (tableColumnInfo.getScale() == null) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "DB Table column has no settable scale for this column, %s of type %s ",
+                            tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
+                    return;
+                }
+                
+                if (recordFieldTranslationRuleDTO.getScale() != null && recordFieldTranslationRuleDTO.getScale() > tableColumnInfo.getScale()) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                        "DB Table column scale less than mapping value scale, %s < %s ",
+                        tableColumnInfo.getScale(),recordFieldTranslationRuleDTO.getScale()));
+                    return;  
+                }
+                
+                if (recordFieldTranslationRuleDTO.getScale() == null) {
+                    recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
+                }
+
+                if (recordFieldTranslationRuleDTO.getPrecision() < recordFieldTranslationRuleDTO.getScale()) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                        "Data mapping column's precision less than mapping column's scale, %s < %s ",
+                        recordFieldTranslationRuleDTO.getPrecision(),recordFieldTranslationRuleDTO.getScale()));
+                    return; 
+                }
+            }
+            
             // Nullable Check
             if(!recordFieldTranslationRuleDTO.getRequired() && !tableColumnInfo.getNullable()){
                 recordFieldTranslationRuleDTO.setRuleValid(false);
@@ -161,10 +220,8 @@ public class StreamValidationService {
                 return;
             }
             recordFieldTranslationRuleDTO.setRuleValid(true);
-            // Save SQL Type code for later use
+            // Save java.Sql.Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
-            recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
-            recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
         });
 
         boolean result = recordFieldTranslationRuleDTOList

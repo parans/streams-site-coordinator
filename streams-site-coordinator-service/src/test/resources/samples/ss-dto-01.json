@@ -70,7 +70,6 @@
     {
       "required": false,
       "targetColumn": "Venue_Id",
-      "maxValue": 0,
       "dataType": "INTEGER",
       "precision": 4,
       "scale": 0,
@@ -111,6 +110,22 @@
       "scale": 0,
       "propertyPath": "/favorite_quote",
       "format": ""
+    },
+    {
+      "required": true,
+      "targetColumn": "FloatingPoint",
+      "dataType": "DECIMAL",
+      "precision": 4,
+      "scale": 2,
+      "propertyPath": "/floatingpoint"
+    },
+    {
+      "required": true,
+      "targetColumn": "NullPrecisionScale",
+      "dataType": "DECIMAL",
+      "precision": null,
+      "scale": null,
+      "propertyPath": "/nullparams"
     }
   ],
   "streamRecordParsingConfig": {

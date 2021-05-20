@@ -28,6 +28,26 @@ public class MockModels {
 				.getResource("samples/ss-dto-01.json"),StartStreamRequestDTO.class);
 	}
 
+	public StartStreamRequestDTO getDecimalTestStartStreamDTO() throws IOException {
+		ClassLoader classLoader = MockModels.class.getClassLoader();
+        if (classLoader == null) {
+        	throw new InvalidObjectException("classLoader is null, object represents a primitive type or void.");
+		}
+
+		return mapper.readValue(classLoader
+				.getResource("samples/ss-dto-02.json"),StartStreamRequestDTO.class);
+	}
+
+	public StartStreamRequestDTO getInvalidDecimalTestStartStreamDTO() throws IOException {
+		ClassLoader classLoader = MockModels.class.getClassLoader();
+        if (classLoader == null) {
+        	throw new InvalidObjectException("classLoader is null, object represents a primitive type or void.");
+		}
+
+		return mapper.readValue(classLoader
+				.getResource("samples/ss-dto-03.json"),StartStreamRequestDTO.class);
+	}
+
 	public StreamResource getStreamWithPlan() throws IOException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		StreamResource stream = new StreamResource(startStreamRequestDTO);
