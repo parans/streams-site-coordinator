@@ -1,14 +1,23 @@
 package com.teradata.streams.sitecoordinator.models;
 
 import java.time.Duration;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Provides Ingest worker State
  * @author  av25051
  */
 public class WorkerStatus {
-    public enum STATE {NEW,ONLINE,OFFLINE,ERROR,STOPPING}
-    private STATE state;
+    public enum STATE {
+        NEW /*Worker is registered internally*/,
+        BOUND /*Ingest worker process has received a config*/,
+        ONLINE /*Ingest worker process has checked in*/,
+        OFFLINE /*Ingest worker process has not checked in within an interval*/,
+        ERROR,
+        STOPPING
+    }
+    private AtomicReference<STATE> state;
     private long updatedTime;
     private  String errorStatusString;
 
@@ -22,7 +31,7 @@ public class WorkerStatus {
     }
 
     public WorkerStatus() {
-        this.state = STATE.NEW;
+        this.state = new AtomicReference<>(STATE.NEW);
         this.updatedTime = System.currentTimeMillis();
     }
 
@@ -35,11 +44,15 @@ public class WorkerStatus {
     }
 
     public STATE getState() {
-        return state;
+        return state.get();
     }
 
     public void setState(STATE state) {
-        this.state = state;
+        this.state.set(state);
+    }
+
+    public boolean compareAndSetState(STATE expected, STATE newValue) {
+        return this.state.compareAndSet(expected, newValue);
     }
 
     public long getUpdatedTime() {

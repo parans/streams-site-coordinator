@@ -34,8 +34,8 @@ public class WorkerManagerImpl implements WorkerManager {
     // streamId -> Map<workerId,Worker>
     private Map<String, Map<String, Worker>> workersByWorkerIdMapByStreamIdMap;
 
-    @Value("${site-coordinator.stream.worker.workerActiveCheckIntervalMinutes:2}")
-    private int workerActiveCheckIntervalMinutes;
+    @Value("${site-coordinator.stream.worker.workerActiveCheckIntervalSeconds:30}")
+    private int workerActiveCheckIntervalSeconds;
 
     @Autowired
     @Lazy
@@ -63,9 +63,9 @@ public class WorkerManagerImpl implements WorkerManager {
         // Register health check scheduled task
         this.scheduledExecutorService.scheduleAtFixedRate(
                 this::checkWorkerHealth,
-                workerActiveCheckIntervalMinutes,
-                workerActiveCheckIntervalMinutes,
-                TimeUnit.MINUTES);
+                workerActiveCheckIntervalSeconds,
+                workerActiveCheckIntervalSeconds,
+                TimeUnit.SECONDS);
     }
 
     @Override
@@ -273,23 +273,57 @@ public class WorkerManagerImpl implements WorkerManager {
         logger.debug("registerIngestWorkers() added workers - streamId: {}, worker list: {}",streamId,streamAllocationPlan.workers);
     }
 
+    public Worker getUnboundedWorker(String streamId) throws InvalidConfigException {
+        if (!this.workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
+            logger.warn("Workers not registered with Work Manager for stream streamId: {}", streamId);
+            throw new InvalidConfigException("Stream not configured");
+        }
+
+        Optional<Worker> result = workersByWorkerIdMapByStreamIdMap
+                .get(streamId)
+                .values()
+                .stream()
+                .findFirst()
+                .filter(worker -> worker.getWorkerStatus().getState() == WorkerStatus.STATE.NEW ||
+                        worker.getWorkerStatus().getState() == WorkerStatus.STATE.OFFLINE);
+        return result.isPresent() ? result.get() : null;
+    }
+
+    public Worker bindToWorker(String streamId, String workerSystemId) throws InvalidConfigException {
+        Worker worker = getUnboundedWorker(streamId);
+        if(worker == null) {
+            logger.warn("bindToWorker() - No unbounded workers at this time, streamId: {}, workerSystemId : {} ", streamId, workerSystemId);
+            throw new InvalidConfigException("No unbounded workers at this time, cannot bind to a worker");
+        }
+        try {
+            worker.bind(workerSystemId);
+        } catch (IllegalStateException exp) {
+            logger.warn("bindToWorker - exception in worker bind, {}", exp.getLocalizedMessage());
+            throw new InvalidConfigException("exception in worker bind", exp);
+        }
+        logger.debug("bindToWorker(), worker bind sucess, streamId: {},workerId: {} -> {}",streamId, workerSystemId, worker.getId());
+        return worker;
+    }
+
     @Override
-    public IngestWorkerAction fetchConfig(String streamId, String workerId) throws InvalidConfigException {
-        logger.debug("fetchConfig() Begin - streamId: {},workerId: {}",streamId,workerId);
+    public IngestWorkerAction fetchConfig(String streamId, String workerSystemId) throws InvalidConfigException {
+        logger.debug("fetchConfig() Begin - streamId: {},workerSystemId: {}",streamId,workerSystemId);
         Stream stream = siteManager.getStream(streamId);
         StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
-        final List<String> partitionIds = streamAllocationPlan.allocatePartitions(workerId);
-        IngestWorkerConsumeAction ingestWorkerConsumeAction = IngestWorkerConsumeAction.from(stream, workerId);
+        Worker worker = bindToWorker(streamId, workerSystemId);
+        final List<String> partitionIds = streamAllocationPlan.allocatePartitions(worker.getId());
+        IngestWorkerConsumeAction ingestWorkerConsumeAction = IngestWorkerConsumeAction.from(stream, worker.getId());
         StreamSourceConfig streamSourceConfig = stream.getSourceConfig();
         streamSourceConfig.setPartitons(partitionIds);
         ingestWorkerConsumeAction.setStreamSourceConfig(streamSourceConfig);
         return ingestWorkerConsumeAction;
     }
 
-    private void checkWorkerHealth() {
+
+    public void checkWorkerHealth() {
         // Loop through all the workers and if a worker has a last update older than 1 minute then mark it offline
         long inactiveIfNotUpdatedSince = System.currentTimeMillis() -
-                Duration.ofMinutes(workerActiveCheckIntervalMinutes).toMillis();
+                Duration.ofSeconds(workerActiveCheckIntervalSeconds).toMillis();
         // TODO - What should we do when a worker remains inactive for extended duration of time
         // JIRA - https://jira.td.teradata.com/jira/browse/STREAMING-603
         workersByWorkerIdMapByStreamIdMap
@@ -299,7 +333,8 @@ public class WorkerManagerImpl implements WorkerManager {
                         String workerId = workerEntry.getKey();
                         logger.debug("Checking worker health for streamId: {}, workerId: {}", streamId, workerId);
                         // if worker did not ping Site coordinator with in workerActiveCheckIntervalMinutes
-                        if (workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inactiveIfNotUpdatedSince)) {
+                        if (workerEntry.getValue().getWorkerStatus().getState().equals(WorkerStatus.STATE.ONLINE)
+                        && workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inactiveIfNotUpdatedSince)) {
                             logger.warn("Worker marked inactive  streamId: {}, workerId: {}", streamId, workerId);
                         }
                     }

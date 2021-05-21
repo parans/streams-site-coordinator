@@ -265,7 +265,6 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     }
 
     private ListTasksResult waitForDesiredState(String streamId, int numberOfWorkers, DesiredStatus desiredStatus, int desiredCount) throws WorkerTimedWaitException {
-
       //The number of retries is taskCreationWaitCount * number_of_workers
         int retries = taskCreationWaitCount * numberOfWorkers;
         ListTasksRequest listTasksRequest = new ListTasksRequest()
@@ -318,15 +317,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         
         //wait till the desired state is reached
         ListTasksResult result = waitForDesiredState(stream, DesiredStatus.RUNNING, service.getDesiredCount());
-        
-        //sample taskArn => arn:aws:ecs:us-west-1:839396675571:task/streams-mirage/3a998bd5ce3e4314a9a63a189bfdcb6a
-        List<String> workerIds = result.getTaskArns().stream().map(taskArn -> {
-            logger.info("Task arn is : {}", taskArn);
-            return getNameFromArn(taskArn); 
-        }).collect(Collectors.toList());
-        
-        //set the task ids as the worker ids 
-        stream.getStreamAllocationPlan().setWorkerIds(workerIds);
+
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.CREATED);
     }
 
@@ -391,7 +382,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             //TODO : Capture this metric, if deletion does not happen then report it
             logger.error("Could not delete task definition", e);
         }
-        
+
     }
 
     private String getNameFromArn(String arn) {

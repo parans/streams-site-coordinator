@@ -41,8 +41,50 @@ public class WorkerManagerImplTest {
 	public void testFetchConfig() throws InvalidConfigException, IOException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
-		assertTrue(workerManager.fetchConfig(stream.getId(),"worker0") instanceof IngestWorkerConsumeAction);
-		logger.info("Worker0 config :{}",workerManager.fetchConfig(stream.getId(),"worker0"));
+		IngestWorkerAction action = workerManager.fetchConfig(stream.getId(),"worker0") ;
+		assertTrue(action instanceof IngestWorkerConsumeAction);
+		logger.info("Worker0 config :{}", action);
+	}
+
+	@Test
+	public void testFetchInvalidConfig() throws IOException, InvalidConfigException {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		IngestWorkerAction action = workerManager.fetchConfig(stream.getId(),"awsworkerid") ;
+		assertTrue(action instanceof IngestWorkerConsumeAction);
+		logger.info("Worker0 config :{}", action);
+		assertThrows(InvalidConfigException.class, () -> workerManager.fetchConfig(stream.getId(),"awsworkerid"));
+	}
+
+	@Test
+	public void testBindException() throws IOException, InvalidConfigException {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		assertThrows(InvalidConfigException.class, () -> workerManager.getUnboundedWorker("random"));
+		Worker w1 = workerManager.getUnboundedWorker(stream.getId());
+
+		w1.getWorkerStatus().setState(WorkerStatus.STATE.ONLINE);
+		assertThrows(IllegalStateException.class, () -> w1.bind("randomSystemId"));
+		w1.getWorkerStatus().setState(WorkerStatus.STATE.OFFLINE);
+		Worker w = workerManager.getUnboundedWorker(stream.getId());
+		assertNotNull(w);
+		w1.bind("randomSystemId");
+		assertEquals("randomSystemId", w1.getWorkerSystemId());
+		w1.getWorkerStatus().setState(WorkerStatus.STATE.NEW);
+		w1.bind("randomSystemId");
+		assertEquals("randomSystemId", w1.getWorkerSystemId());
+	}
+
+	@Test
+	public void testCheckWorkerHealth() throws IOException, InvalidConfigException {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		Worker w = workerManager.getUnboundedWorker(stream.getId());
+		workerManager.checkWorkerHealth();
+		assertEquals(WorkerStatus.STATE.NEW, w.getWorkerStatus().getState());
+		w.getTodoQueue();
+		workerManager.checkWorkerHealth();
+		assertEquals(WorkerStatus.STATE.ONLINE, w.getWorkerStatus().getState());
 	}
 
 	@Test

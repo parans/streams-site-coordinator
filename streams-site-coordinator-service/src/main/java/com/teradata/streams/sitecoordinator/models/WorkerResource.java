@@ -11,6 +11,7 @@ public class WorkerResource implements  Worker{
     private String workerId;
     private WorkerStatus workerStatus;
     BlockingQueue<IngestWorkerAction> workerToDoActions;
+    private String workerSystemId;
 
     public WorkerResource(String workerId) {
         this.workerId = workerId;
@@ -44,4 +45,17 @@ public class WorkerResource implements  Worker{
         return workerToDoActions;
     }
 
+    @Override
+    public void bind(String workerSystemId) {
+        this.workerSystemId = workerSystemId;
+        if (!this.workerStatus.compareAndSetState(WorkerStatus.STATE.NEW, WorkerStatus.STATE.BOUND)
+        && !this.workerStatus.compareAndSetState(WorkerStatus.STATE.OFFLINE, WorkerStatus.STATE.BOUND)) {
+            throw new IllegalStateException("Could transition worker state to BOUND, worker already bound");
+        }
+    }
+
+    @Override
+    public String getWorkerSystemId() {
+        return workerSystemId;
+    }
 }
