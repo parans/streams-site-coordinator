@@ -16,25 +16,19 @@ public class ErrorRecordsConfig {
     
     static {
         transformationRules = new ArrayList<>();
-        transformationRules.add(new RecordFieldTranslationRuleDTO("RecordTimestamp", SqlTypeUtil.SqlTypeReference.TIMESTAMP.getType()
-                , true, SqlTypeUtil.SqlTypeReference.TIMESTAMP.getMaxLength()));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("Contents", SqlTypeUtil.SqlTypeReference.BLOB.getType()
-                , true, SqlTypeUtil.SqlTypeReference.BLOB.getMaxLength()));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("Topic", SqlTypeUtil.SqlTypeReference.VARCHAR.getType()
-                , true, SqlTypeUtil.SqlTypeReference.VARCHAR.getMaxLength()));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("Partition", SqlTypeUtil.SqlTypeReference.VARCHAR.getType()
-                , true, SqlTypeUtil.SqlTypeReference.VARCHAR.getMaxLength()));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("Offset", SqlTypeUtil.SqlTypeReference.VARCHAR.getType()
-                , true, SqlTypeUtil.SqlTypeReference.VARCHAR.getMaxLength()));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("SystemId", SqlTypeUtil.SqlTypeReference.VARCHAR.getType()
-                , true, SqlTypeUtil.SqlTypeReference.VARCHAR.getMaxLength()));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorType", SqlTypeUtil.SqlTypeReference.VARCHAR.getType()
-                , true, SqlTypeUtil.SqlTypeReference.VARCHAR.getMaxLength()));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorMessage", SqlTypeUtil.SqlTypeReference.VARCHAR.getType()
-                , true, SqlTypeUtil.SqlTypeReference.VARCHAR.getMaxLength()));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("RecordTimestamp", "TIMESTAMP", true, 0));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("Contents", "BLOB", true, 1024_000));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("Topic", "VARCHAR", true, 36));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("Partition", "VARCHAR", true, 16));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("Offset", "VARCHAR", true, 36));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("SystemId", "VARCHAR", true, 64));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorType", "VARCHAR", true, 64));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorMessage", "VARCHAR", true, 255));
         //transformationRules.add(new RecordFieldTranslationRuleDTO("BatchId", "VARCHAR", true, 36));
     }
-    
+
+
+
     public List<RecordFieldTranslationRuleDTO> getTransformationRules() {
        return transformationRules;
     }
