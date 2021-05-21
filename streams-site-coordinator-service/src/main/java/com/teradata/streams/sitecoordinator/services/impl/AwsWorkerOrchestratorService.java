@@ -114,7 +114,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private AmazonECS ecs;
     
     public AwsWorkerOrchestratorService() {
-        this.ecs = AmazonECSClientBuilder.standard().withRegion(region).build();
+        this.ecs = AmazonECSClientBuilder.standard().build();
     }
     
     public AwsWorkerOrchestratorService(AmazonECS ecs) {
