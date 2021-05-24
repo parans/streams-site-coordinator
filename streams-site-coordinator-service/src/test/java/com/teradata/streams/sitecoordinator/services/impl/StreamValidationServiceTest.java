@@ -26,6 +26,7 @@ import static org.mockito.Mockito.*;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
 
 @ExtendWith(MockitoExtension.class)
 class StreamValidationServiceTest {
@@ -271,4 +272,12 @@ class StreamValidationServiceTest {
 			streamValidationService.validateSourceConfig(stream);
 		});
 	}
+
+	@Test
+	void testValidateKafkaConfigurationProperties() throws IOException, InvalidConfigException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		Properties properties = kafkaLookupService.getConnectionProperties(startStreamRequestDTO.getKafkaConnectionConfig());
+		assertNotNull(properties.get("key.deserializer"));
+	}
+
 }

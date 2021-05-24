@@ -57,6 +57,10 @@ public class KafkaLookupService {
 					kafkaConnectionConfigDTO.getPassword());
 			kafkaConnectionProperties.put(SaslConfigs.SASL_JAAS_CONFIG, jaasCfg);
 		}
+		// Deserializers needed to initialize Kafka Consumer
+		kafkaConnectionProperties.setProperty("key.deserializer","org.apache.kafka.common.serialization.ByteArrayDeserializer");
+		kafkaConnectionProperties.setProperty("value.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+
 		return kafkaConnectionProperties;
 	}
 
