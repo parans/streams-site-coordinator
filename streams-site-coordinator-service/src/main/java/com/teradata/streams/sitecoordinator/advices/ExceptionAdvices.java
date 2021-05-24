@@ -78,7 +78,9 @@ public class ExceptionAdvices {
             InvalidWorkerStateException.class, InvalidStreamStateException.class})
     protected ResponseEntity<Object> handleApplicationErrors(
             Throwable ex, WebRequest request) {
-        logger.warn("handleApplicationErrors() in VALIDATION - message: {}",ex.getMessage());
+        logger.warn("handleApplicationErrors() in VALIDATION - message:" + ex);
+        logger.warn("handleApplicationErrors() in VALIDATION - message: {}" + ex.getMessage());
+
         // @TODO Add this error to metrics monitoring
         ErrorDto errorDto = new ErrorDto();
         StringBuilder errorMessageString = new StringBuilder();

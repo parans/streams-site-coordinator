@@ -105,7 +105,7 @@ public class StreamManagerImpl implements StreamManager {
                 // Start Stream Task is async.Just log the error here.
                 // We are not checking the status of startStreamTask as of now.
                 // There is no use of rethrowing this error
-                logger.warn("startStream() - FAILED to start stream streamId: {}",streamId,e);
+                logger.error("startStream() - FAILED to start stream streamId: {} {}",streamId, e);
                 setAndReportError(stream, e.getMessage());
             }
         };

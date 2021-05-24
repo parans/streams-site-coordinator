@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ import com.amazonaws.services.ecs.model.ListServicesResult;
 import com.amazonaws.services.ecs.model.ListTagsForResourceRequest;
 import com.amazonaws.services.ecs.model.ListTasksRequest;
 import com.amazonaws.services.ecs.model.ListTasksResult;
+import com.amazonaws.services.ecs.model.LogConfiguration;
 import com.amazonaws.services.ecs.model.MountPoint;
 import com.amazonaws.services.ecs.model.RegisterTaskDefinitionRequest;
 import com.amazonaws.services.ecs.model.RegisterTaskDefinitionResult;
@@ -172,12 +174,25 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                 .withReadOnly(false);
         mountPoints.add(mp);
         
+        String awsLogGroup = "/ecs/" + this.ecsCluster + "/worker";
+        logger.debug("region of container logs is {}", region);
+        logger.debug("the awsLogGroup is {}", awsLogGroup);
+        var logOptions = new HashMap<String, String>();
+        logOptions.put("awslogs-group", awsLogGroup);
+        logOptions.put("awslogs-region", region);
+        logOptions.put("awslogs-stream-prefix", stream.getId());
+
+        var logConfiguration = new LogConfiguration()
+                                            .withLogDriver("awslogs")
+                                            .withOptions(logOptions);
+        
         //Minimal Container definition is name, image and environment
         return new ContainerDefinition()
                 .withImage(ingestWorkerImageName())
                 .withEnvironment(kvPair1, kvPair2)
                 .withName(ingestWorkerContainerName)
-                .withMountPoints(mountPoints);
+                .withMountPoints(mountPoints)
+                .withLogConfiguration(logConfiguration);
     }
     
     private String taskDefinitionName(String streamId) {

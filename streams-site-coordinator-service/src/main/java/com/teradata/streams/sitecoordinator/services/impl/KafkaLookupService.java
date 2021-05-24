@@ -85,10 +85,12 @@ public class KafkaLookupService {
                     partitions);
 			return partitions.size();
 		} catch (AuthenticationException | AuthorizationException e) {
+            logger.error("Kafka error " + e);
 			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
 			throw new InvalidConfigException("Topic lookup failed due to security error", e);
 		} catch (KafkaException e) {
-			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
+            logger.error("Kafka error " + e);
+			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName );
 			throw new InvalidConfigException("Topic lookup failed due to Kafka error", e);
 		}
 	}
