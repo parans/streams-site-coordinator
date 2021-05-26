@@ -5,6 +5,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
+import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndTimestamp;
 import org.apache.kafka.common.KafkaException;
@@ -57,6 +58,7 @@ class KafkaLookupServiceTest {
 		assertNull(connectionProperties.get("sasl.jaas.config"));
 
 	}
+
 	@Test
 	void testConnectionProperties_validate_SASL_supported_values() throws IOException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
@@ -67,6 +69,18 @@ class KafkaLookupServiceTest {
 			kafkaLookupService.getConnectionProperties(kafkaConnectionConfigDTO);
 		});
 	}
+
+	@Test
+	void testConnectionProperties_validate_SASL_noProtocol() throws IOException, InvalidConfigException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		KafkaConnectionConfigDTO kafkaConnectionConfigDTO = startStreamRequestDTO.getKafkaConnectionConfig();
+		kafkaConnectionConfigDTO.setSecurityProtocol(null);
+
+		Properties connectionProperties = kafkaLookupService.getConnectionProperties(kafkaConnectionConfigDTO);
+		assertEquals(connectionProperties.get(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG),"SASL_PLAINTEXT");
+
+	}
+
 	@Test
 	void testConnectionProperties_invalid_username() throws IOException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();

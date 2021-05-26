@@ -44,8 +44,10 @@ public class KafkaLookupService {
 						" value PLAIN is supported");
 			}
 			kafkaConnectionProperties.put(SaslConfigs.SASL_MECHANISM, kafkaConnectionConfigDTO.getSaslMechanism());
+			String securityProtocol = kafkaConnectionConfigDTO.getSecurityProtocol() == null ?
+					"SASL_PLAINTEXT" :String.valueOf(kafkaConnectionConfigDTO.getSecurityProtocol());
 			kafkaConnectionProperties.put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG,
-                    String.valueOf(kafkaConnectionConfigDTO.getSecurityProtocol()));
+                   securityProtocol);
 			if (null == kafkaConnectionConfigDTO.getUsername() ||
 					null == kafkaConnectionConfigDTO.getPassword()) {
 				throw new InvalidConfigException("KafkaConnectionConfig->username/password value is invalid");
