@@ -45,4 +45,9 @@ public class NoopCoordinatorManagerService implements CoordinatorManagerService 
     public void reportStreamOffsets(Stream stream) throws CoordinatorManagerException {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public void bootstrapRequest() throws CoordinatorManagerException {
+        logger.info("Not sending the request as its NO Op");
+    }
 }

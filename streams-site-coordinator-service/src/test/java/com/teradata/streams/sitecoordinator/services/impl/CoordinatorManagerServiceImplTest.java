@@ -15,12 +15,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import java.net.URISyntaxException;
 
 @ExtendWith(MockitoExtension.class)
 class CoordinatorManagerServiceImplTest {
@@ -29,13 +29,15 @@ class CoordinatorManagerServiceImplTest {
 
     @Mock
     HttpUtil httpUtil;
-
+    
     @BeforeEach
     public void setUp() {
         ReflectionTestUtils.setField(coordinatorManagerService, "httpUtil", httpUtil);
-        ReflectionTestUtils.setField(coordinatorManagerService, "managementPlaneBaseUrl", "https://BaseUrl");
+        ReflectionTestUtils.setField(coordinatorManagerService, "managementPlaneBaseUrl", "https://BaseUrl/");
         ReflectionTestUtils.setField(coordinatorManagerService, "stateUrl", "/status/");
         ReflectionTestUtils.setField(coordinatorManagerService, "metricsUrl", "/metrics/");
+        ReflectionTestUtils.setField(coordinatorManagerService, "bootstrapUrl", "internal/api/v1/%s/init");
+        ReflectionTestUtils.setField(coordinatorManagerService, "siteId", "testSite");
     }
 
     @Test
@@ -101,4 +103,26 @@ class CoordinatorManagerServiceImplTest {
         return stream;
     }
 
+    @Test
+    void testBootStrapRequestHappyPath() throws  CoordinatorManagerException, Exception {
+        var URI= "https://BaseUrl/internal/api/v1/testSite/init";
+
+        coordinatorManagerService.bootstrapRequest();
+
+        verify(httpUtil, times(1))
+            .postMessage("", URI);
+    }
+
+    @Test
+    void testBootStrapRequestWhenSendingToSiteCordinatorFails() throws  CoordinatorManagerException, Exception {
+
+        var e = new URISyntaxException("test", "123");
+        doThrow(e)
+            .when(httpUtil)
+            .postMessage(anyString(), anyString());
+        
+         assertThrows(CoordinatorManagerException.class, ()-> {
+            coordinatorManagerService.bootstrapRequest();
+         });            
+     }
 }

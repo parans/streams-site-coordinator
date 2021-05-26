@@ -37,6 +37,12 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     @Value("${site-coordinator.managementplane.url.state:internal/api/v1/metrics/}")
     private String metricsUrl;
 
+    @Value("${site-coordinator.managementplane.url.bootstrap:internal/api/v1/%s/init}")
+    private String bootstrapUrl;
+
+    @Value("${site-coordinator.site.id:UnknownSiteId}")
+    private String siteId;
+
     @Autowired
     HttpUtil httpUtil;
 
@@ -106,7 +112,28 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             Thread.currentThread().interrupt();
             throw new CoordinatorManagerException(e.getMessage(), e);
         }
+    }
 
+    @Override
+    public void bootstrapRequest() throws CoordinatorManagerException {
+
+        try {
+            // the bootstrap does not have anything in body
+            String requestBody = "";
+            String url = managementPlaneBaseUrl + String.format(bootstrapUrl, siteId);
+
+            httpUtil.postMessage(requestBody, url);
+            
+            logger.info("Sent Bootstrap request to management plane");
+
+        } catch (URISyntaxException | IOException | InterruptedException e) {
+            logger.error("BootStrap is not sent during startup:", e);
+            
+            //This is to satisfy sonar, doing as recommended
+            Thread.currentThread().interrupt();
+            
+            throw new CoordinatorManagerException(e.getMessage(), e);
+        }
 
     }
 

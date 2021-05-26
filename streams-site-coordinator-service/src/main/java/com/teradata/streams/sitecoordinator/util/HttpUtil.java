@@ -1,7 +1,6 @@
 package com.teradata.streams.sitecoordinator.util;
 
 import java.io.IOException;
-import java.io.UnsupportedEncodingException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
@@ -20,7 +19,6 @@ import org.apache.http.client.methods.HttpPost;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClientBuilder;
-import org.apache.http.impl.client.HttpClients;
 import org.apache.http.protocol.HttpContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +65,31 @@ public class HttpUtil {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(new URI(inputPath)).headers(headers.get())
                 .method("PATCH", BodyPublishers.ofString(message)).build();
+
+        HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        if (response.statusCode() != HttpStatus.SC_NO_CONTENT) {
+            logger.error("Request failed with code: {} - {}", response.statusCode(), new String(response.body()));
+            throw new IOException("Server response:" + new String(response.body()));
+        }
+    }
+
+    /**
+     * Send a POST request with "message" to URI specified
+     * @param message  the message to send 
+     * @param URI The URI to send the post message
+     * @throws URISyntaxException Exception on URI invalid 
+     * @throws IOException Sending failure 
+     * @throws InterruptedException  Interruption during sending request
+     */
+    public void postMessage(String message, String URI)
+            throws URISyntaxException, IOException, InterruptedException {
+        if (message == null)
+            throw new IllegalArgumentException("Trying to send null message");
+        logger.info("sendMessage() - inputArg : {}", URI);
+        
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(new URI(URI)).headers(headers.get())
+                .POST( BodyPublishers.ofString(message)).build();
 
         HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
         if (response.statusCode() != HttpStatus.SC_NO_CONTENT) {

@@ -28,4 +28,12 @@ public interface CoordinatorManagerService {
      * @throws CoordinatorManagerException when communication fails with Management Plane
      */
     void reportStreamOffsets(Stream stream) throws CoordinatorManagerException;
+
+
+    /**
+     * BootStrap Request is sent by the site coordinator to tell the management plane on startup
+     * This helps the management plane to resend all the start stream requests so that we can restore 
+     * the site coordinator state
+     */
+    void bootstrapRequest() throws CoordinatorManagerException;
 }

@@ -1,7 +1,9 @@
 package com.teradata.streams.sitecoordinator;
 
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
+import com.teradata.streams.sitecoordinator.services.StartUpHandlerService;
 import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
 import com.teradata.streams.sitecoordinator.services.impl.AwsWorkerOrchestratorService;
 import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServiceImpl;
@@ -116,14 +118,26 @@ public class AppConfig {
         return Executors.newSingleThreadScheduledExecutor();
     }
 
+    @Bean
+    public StartUpHandlerService startUpHandlerService() {
+        return new StartUpHandlerService();
+    }
+
     @Autowired
-    DatabaseIngestScheduler databaseIngestScheduler;
+    private DatabaseIngestScheduler databaseIngestScheduler;
+
+    @Autowired
+    private StartUpHandlerService startUpHandlerService;
 
     @EventListener
-    public void onApplicationReadyEvent(ApplicationReadyEvent event) {
+    public void onApplicationReadyEvent(ApplicationReadyEvent event) throws InvalidConnectionStateException {
         logger.info("startup()");
+
+        startUpHandlerService.bootstrap();
+
         databaseIngestScheduler.startUp();
     }
+
     @PreDestroy
     private void shutdown(){
         logger.info("shutdown()");

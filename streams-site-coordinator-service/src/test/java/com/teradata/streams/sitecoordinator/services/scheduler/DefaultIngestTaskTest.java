@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.util.stream.IntStream;
 
 import com.teradata.streams.sitecoordinator.utils.MockModels;
-import org.junit.Ignore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.runner.RunWith;
@@ -24,7 +23,7 @@ import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask.Ingest
 
 @ActiveProfiles("test")
 @RunWith(SpringJUnit4ClassRunner.class)
-@SpringBootTest(classes = ApplicationLauncher.class, properties = { "site-coordinator.stream.orchestrator.platform=dummy" })
+@SpringBootTest(classes = ApplicationLauncher.class, properties = { "site-coordinator.stream.orchestrator.platform=vra" })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public class DefaultIngestTaskTest {
 
