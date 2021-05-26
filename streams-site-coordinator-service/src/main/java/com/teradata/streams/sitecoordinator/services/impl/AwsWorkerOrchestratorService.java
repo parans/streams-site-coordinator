@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.amazonaws.services.ecs.model.*;
 import org.apache.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import com.amazonaws.arn.Arn;
 import com.amazonaws.services.ecs.AmazonECS;
 import com.amazonaws.services.ecs.AmazonECSClientBuilder;
+
 import com.amazonaws.services.ecs.model.ClientException;
 import com.amazonaws.services.ecs.model.ContainerDefinition;
 import com.amazonaws.services.ecs.model.CreateServiceRequest;
@@ -452,5 +454,40 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
             lastToken = result.getNextToken();
         } while(lastToken != null);
+    }
+
+    @Override
+    public void destroyWorkerInstance(String streamId, String workerSystemId) {
+        logger.debug("destroyWorkerInstance() begin - streamId: {}," +
+                " workerSystemId: {}", streamId, workerSystemId);
+        int tryCount = 0;
+        boolean success = false;
+        while(tryCount < 3) {
+            try {
+                StopTaskRequest stopTaskRequest =
+                        new StopTaskRequest()
+                                .withCluster(ecsCluster)
+                                .withTask(workerSystemId);
+                StopTaskResult result = ecs.stopTask(stopTaskRequest);
+                if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
+                    logger.error("destroyWorkerInstance() Unable to stop worker task.streamId: {}," +
+                            " workerSystemId: {}, response: {}", streamId, workerSystemId, result.getSdkResponseMetadata());
+                    tryCount++;
+                } else {
+                    logger.info("destroyWorkerInstance() OK - streamId: {}," +
+                            " workerSystemId: {}", streamId, workerSystemId);
+                    success = true;
+                    break;
+                }
+            } catch (ServerException | ClientException | InvalidParameterException e) {
+                logger.error("destroyWorkerInstance() failed.streamId: {}," +
+                        " workerSystemId: {}", streamId, workerSystemId, e);
+                tryCount++;
+            }
+        }
+        if(!success){
+            logger.error("destroyWorkerInstance() Unable to stop worker task after 3 retries.streamId: {}" +
+                    " workerSystemId: {}", streamId, workerSystemId);
+        }
     }
 }

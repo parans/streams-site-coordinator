@@ -42,4 +42,11 @@ public interface StreamManager {
      * @throws InvalidConfigException when stream is absent
      */
     void updateIngestStatus(String streamId, int ingestedCount, int ingestedErrorsCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
+
+    /**
+     * Requests Worker Orchestration Service to bring down the ingest worker instance
+     * @param streamId The owner streamId
+     * @param workerSystemId The worker System Id
+     */
+    void destroyIngestWorkerInstance(String streamId, String workerSystemId);
 }

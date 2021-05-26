@@ -20,8 +20,7 @@ import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
 import java.io.IOException;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 @ActiveProfiles("test")
 @RunWith(SpringJUnit4ClassRunner.class)
@@ -147,6 +146,13 @@ class StreamManagerImplTest {
 		// Now the stream should close
 		assertThrows(InvalidConfigException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
+		});
+	}
+
+	@Test
+	public void testDestroyIngestWorkerInstance() {
+		assertDoesNotThrow(()->{
+			streamManager.destroyIngestWorkerInstance("dummyStream","dummySystemId");
 		});
 	}
 }

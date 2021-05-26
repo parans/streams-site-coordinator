@@ -335,6 +335,8 @@ public class WorkerManagerImpl implements WorkerManager {
                         // if worker did not ping Site coordinator with in workerActiveCheckIntervalMinutes
                         if (workerEntry.getValue().getWorkerStatus().getState().equals(WorkerStatus.STATE.ONLINE)
                         && workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inactiveIfNotUpdatedSince)) {
+                            String workerSystemId = workerEntry.getValue().getWorkerSystemId();
+                            streamManager.destroyIngestWorkerInstance(streamId,workerSystemId);
                             logger.warn("Worker marked inactive  streamId: {}, workerId: {}", streamId, workerId);
                         }
                     }

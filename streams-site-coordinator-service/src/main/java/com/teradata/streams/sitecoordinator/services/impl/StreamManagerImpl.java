@@ -221,6 +221,13 @@ public class StreamManagerImpl implements StreamManager {
             handleStreamError(stream,streamRuntimeError);
         }
     }
+
+    @Override
+    public void destroyIngestWorkerInstance(String streamId, String workerSystemId) {
+        logger.info("destroyIngestWorkerInstance()  Begin - streamId: {} ,workerSystemId :{}",streamId,workerSystemId);
+        workerOrchestratorService.destroyWorkerInstance(streamId,workerSystemId);
+    }
+
     private void clearStreamError(Stream stream,StreamRuntimeError runtimeError){
         stream.getStreamStatus().clearRuntimeError(runtimeError);
     }

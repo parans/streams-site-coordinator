@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import java.util.LinkedList;
 import java.util.List;
 
+import com.amazonaws.services.ecs.model.*;
+import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.runner.RunWith;
@@ -23,24 +25,6 @@ import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
 import com.amazonaws.http.SdkHttpMetadata;
 import com.amazonaws.services.ecs.AmazonECS;
-import com.amazonaws.services.ecs.model.CreateServiceRequest;
-import com.amazonaws.services.ecs.model.CreateServiceResult;
-import com.amazonaws.services.ecs.model.DeleteServiceRequest;
-import com.amazonaws.services.ecs.model.DeleteServiceResult;
-import com.amazonaws.services.ecs.model.DeregisterTaskDefinitionRequest;
-import com.amazonaws.services.ecs.model.DeregisterTaskDefinitionResult;
-import com.amazonaws.services.ecs.model.ListServicesResult;
-import com.amazonaws.services.ecs.model.ListTagsForResourceResult;
-import com.amazonaws.services.ecs.model.ListTasksRequest;
-import com.amazonaws.services.ecs.model.ListTasksResult;
-import com.amazonaws.services.ecs.model.RegisterTaskDefinitionRequest;
-import com.amazonaws.services.ecs.model.RegisterTaskDefinitionResult;
-import com.amazonaws.services.ecs.model.ServerException;
-import com.amazonaws.services.ecs.model.Service;
-import com.amazonaws.services.ecs.model.Tag;
-import com.amazonaws.services.ecs.model.TaskDefinition;
-import com.amazonaws.services.ecs.model.UpdateServiceRequest;
-import com.amazonaws.services.ecs.model.UpdateServiceResult;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
@@ -57,12 +41,12 @@ import static org.mockito.Mockito.*;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public class AwsWorkerOrchestratorServiceTest {
 
-    private static AmazonECS amazonEcs = Mockito.mock(AmazonECS.class);
+    public static AmazonECS amazonEcs = Mockito.mock(AmazonECS.class);
     
     private Stream stream;
     
     private AwsWorkerOrchestratorService spyOrchestrator;
-    
+
     @TestConfiguration
     public static class AwsOrchestratorTestConfig {
         
@@ -524,5 +508,38 @@ public class AwsWorkerOrchestratorServiceTest {
 
         assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
             ()-> orchestrator.deleteAllWorkers());
+    }
+
+    @Test
+    public void testDestroyWorkerInstance_OK() {
+        SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        StopTaskResult stopTaskResult = new StopTaskResult();
+        when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_OK);
+        stopTaskResult.setSdkHttpMetadata(sdkHttpMetadata);
+        when(amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
+        orchestrator.destroyWorkerInstance("dummy","dummySystemId");
+        verify(amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
+    }
+
+    @Test
+    public void testDestroyWorkerInstance_FAIL() {
+        SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        StopTaskResult stopTaskResult = new StopTaskResult();
+        when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_CONFLICT);
+        stopTaskResult.setSdkHttpMetadata(sdkHttpMetadata);
+        when(amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
+        orchestrator.destroyWorkerInstance("dummy","dummySystemId");
+        verify(amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
+    }
+
+    @Test
+    public void testDestroyWorkerInstance_Exception() {
+        SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        StopTaskResult stopTaskResult = new StopTaskResult();
+        when(sdkHttpMetadata.getHttpStatusCode()).thenThrow(ServerException.class);
+        stopTaskResult.setSdkHttpMetadata(sdkHttpMetadata);
+        when(amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
+        orchestrator.destroyWorkerInstance("dummy","dummySystemId");
+        verify(amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
     }
 }

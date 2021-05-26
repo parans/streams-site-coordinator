@@ -1,16 +1,21 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.amazonaws.http.SdkHttpMetadata;
+import com.amazonaws.services.ecs.model.StopTaskRequest;
+import com.amazonaws.services.ecs.model.StopTaskResult;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.*;
-import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
+import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
+import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,15 +23,18 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 @ActiveProfiles("test")
 @RunWith(SpringJUnit4ClassRunner.class)
-@SpringBootTest(classes = ApplicationLauncher.class)
+@SpringBootTest(classes = ApplicationLauncher.class,
+		properties = { "site-coordinator.stream.orchestrator.platform=dummy" })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public class WorkerManagerImplTest {
 	private final static Logger logger = LoggerFactory.getLogger(WorkerManagerImplTest.class);
@@ -36,6 +44,9 @@ public class WorkerManagerImplTest {
 
 	@Autowired
 	SiteManager siteManager;
+
+	@Autowired
+	StreamManager streamManager;
 
 	@Test
 	public void testFetchConfig() throws InvalidConfigException, IOException {
@@ -166,5 +177,55 @@ public class WorkerManagerImplTest {
 		workerManager.reportConsumeStatus("worker0", dto);
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
+	}
+
+	@Test
+	public void testCheckWorkerHealth_destroy_inactive_worker_success() throws IOException, InvalidConfigException {
+		// Implement mock for stopTask
+
+		SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+		StopTaskResult stopTaskResult = new StopTaskResult();
+		when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_OK);
+		stopTaskResult.setSdkHttpMetadata(sdkHttpMetadata);
+		when(AwsWorkerOrchestratorServiceTest.amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
+
+
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		Worker w = workerManager.getUnboundedWorker(stream.getId());
+		workerManager.checkWorkerHealth();
+		assertEquals(WorkerStatus.STATE.NEW, w.getWorkerStatus().getState());
+		w.getTodoQueue();
+		workerManager.checkWorkerHealth();
+		assertEquals(WorkerStatus.STATE.ONLINE, w.getWorkerStatus().getState());
+		// Change the last updated timestamp of the worker to 5 minutes ago.
+		// The testcase will make the worker offline
+		w.getWorkerStatus().setUpdatedTime(System.currentTimeMillis()- Duration.ofMinutes(5).toMillis());
+		workerManager.checkWorkerHealth();
+		verify(AwsWorkerOrchestratorServiceTest.amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
+
+	}
+
+	@Test
+	public void testCheckWorkerHealth_destroy_inactive_worker_failure() throws IOException, InvalidConfigException {
+		// Implement mock for stopTask
+
+		SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+		StopTaskResult stopTaskResult = new StopTaskResult();
+		when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_BAD_REQUEST);
+		stopTaskResult.setSdkHttpMetadata(sdkHttpMetadata);
+		when(AwsWorkerOrchestratorServiceTest.amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
+
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		Worker w = workerManager.getUnboundedWorker(stream.getId());
+		w.bind("demoAWSTaskId");
+		w.getTodoQueue();
+		assertEquals(WorkerStatus.STATE.ONLINE, w.getWorkerStatus().getState());
+		// Change the last updated timestamp of the worker to 5 minutes ago.
+		// The testcase will make the worker offline
+		w.getWorkerStatus().setUpdatedTime(System.currentTimeMillis() - Duration.ofMinutes(5).toMillis());
+		workerManager.checkWorkerHealth();
+		verify(AwsWorkerOrchestratorServiceTest.amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
 	}
 }

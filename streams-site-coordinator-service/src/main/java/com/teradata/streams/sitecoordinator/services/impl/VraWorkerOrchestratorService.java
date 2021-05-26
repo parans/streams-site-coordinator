@@ -34,4 +34,10 @@ public class VraWorkerOrchestratorService implements WorkerOrchestratorService {
         // Do nothing on dev/local setup 
         logger.warn("No workers provisioned in this setup, nop");
     }
+
+    @Override
+    public void destroyWorkerInstance(String streamId, String workerSystemId) {
+        // Do nothing on dev/local setup
+        logger.warn("No workers provisioned in this setup, nop");
+    }
 }
