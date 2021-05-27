@@ -8,6 +8,7 @@ import com.teradata.streams.sitecoordinator.services.SiteCoordinatorSchedulerSer
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -40,6 +41,9 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
     @Autowired
     private SiteCoordinatorSchedulerService defaultSiteCoordinatorScheduler;
 
+    @Value("${site-coordinator.site.erroraggregation.enabled:false}")
+    private boolean errorAggregationEnabled;
+
     private long aggregateWindowInMs;
     /**
      * Don't have to aggregate errors at a partition level. This is a map of streamId
@@ -58,7 +62,8 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
      */
 
     Runnable aggregator = () -> {
-        while (true) {
+        log.debug("the error Aggregator service is set to {} ", errorAggregationEnabled);
+        while (errorAggregationEnabled) {
             try {
                 /**
                  * workQueue has the streamId whose errors have to be aggregated
@@ -220,6 +225,11 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
     }
 
     public void reportError(String streamId, List<ErrorDefinitionDTO> errorsList) {
+
+        if(!errorAggregationEnabled) {
+            return;
+        }
+
         if (errorsList == null || errorsList.isEmpty() || streamId == null || streamId.isBlank()) {
             log.error("Illegal argument");
             throw new IllegalArgumentException("Null parameter ErrorDefinitionDTO");
