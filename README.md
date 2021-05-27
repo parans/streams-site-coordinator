@@ -42,7 +42,6 @@ cd streams-site-coordinator
 #Compile and Run
 mvn clean install && \
 mvn  spring-boot:run -pl streams-site-coordinator-service
-
 ```
 Note: The project is configured to pull the base docker image of openjdk 11 from
 sdartifact.td.teradata.com:7002 while building the docker image of the current project build. We can
