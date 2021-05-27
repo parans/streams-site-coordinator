@@ -3,7 +3,6 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
 import java.util.Map;
 
 // @TODO Convert properties to explicit attributes [https://jira.td.teradata.com/jira/browse/STREAMING-247]
@@ -12,7 +11,6 @@ import java.util.Map;
         name = "KafkaConnectionConfig",
         description = "Configuration Parameters to establish connection with Kafka")
 public class KafkaConnectionConfigDTO {
-    private  enum KafkaSecurityProtocol {PLAINTEXT,SASL_PLAINTEXT,SSL,SASL_SSL}
     @NotBlank(message = "KafkaConnectionConfig->systemName should not be blank")
     @Schema(name = "systemName",
             example = "test-cluster",
@@ -122,4 +120,6 @@ public class KafkaConnectionConfigDTO {
     public void setExtraConnectionProperties(Map<String, String> extraConnectionProperties) {
         this.extraConnectionProperties = extraConnectionProperties;
     }
+
+    public enum KafkaSecurityProtocol {PLAINTEXT, SASL_PLAINTEXT, SSL, SASL_SSL}
 }
