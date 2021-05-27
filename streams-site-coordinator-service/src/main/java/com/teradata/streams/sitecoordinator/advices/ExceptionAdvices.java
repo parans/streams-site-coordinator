@@ -24,7 +24,8 @@ public class ExceptionAdvices {
 
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<ErrorDto> handleValidationExceptions(InvalidRequestException ex) {
-        logger.warn("handleValidationExceptions() - message: {}",ex.getMessage());
+        logger.warn("handleValidationExceptions() - reason: {}",ex.getMessage());
+        logger.debug("controller exception",ex);
         ErrorDto errorDto = new ErrorDto();
         errorDto.setMessage(ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDto);
@@ -33,7 +34,8 @@ public class ExceptionAdvices {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorDto> handleExceptions(Exception ex) {
-        logger.warn("handleExceptions() - message: {}",ex.getMessage());
+        logger.warn("handleExceptions() - reason: {}",ex.getMessage());
+        logger.debug("controller exception",ex);
         ErrorDto errorDto = new ErrorDto();
         errorDto.setMessage(ex.getMessage());
         return new ResponseEntity<>(errorDto, HttpStatus.INTERNAL_SERVER_ERROR);
@@ -44,7 +46,8 @@ public class ExceptionAdvices {
      */
     @ExceptionHandler(value = {MethodArgumentNotValidException.class})
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
-        logger.warn("handleMethodArgumentNotValid() in VALIDATION - message: {}",ex.getMessage());
+        logger.warn("handleMethodArgumentNotValid() - reason: {}",ex.getMessage());
+        logger.debug("controller exception",ex);
         // @TODO Add this error to metrics monitoring
         ErrorDto errorDto = new ErrorDto();
         StringBuilder errorMessageString = new StringBuilder();
@@ -65,7 +68,8 @@ public class ExceptionAdvices {
             AssertionError.class, InterruptedException.class, Throwable.class})
     protected ResponseEntity<Object> handleRequestProcessingException(
             Throwable ex, WebRequest request) {
-        logger.warn("handleRequestProcessingException() in VALIDATION - message: {}",ex.getMessage());
+        logger.warn("handleRequestProcessingException() - reason: {}",ex.getMessage());
+        logger.debug("controller exception",ex);
         // @TODO Add this error to metrics monitoring
         ErrorDto errorDto = new ErrorDto();
         errorDto.setMessage(ex.getMessage());
@@ -78,8 +82,8 @@ public class ExceptionAdvices {
             InvalidWorkerStateException.class, InvalidStreamStateException.class})
     protected ResponseEntity<Object> handleApplicationErrors(
             Throwable ex, WebRequest request) {
-        logger.warn("handleApplicationErrors() in VALIDATION - message:" + ex);
-        logger.warn("handleApplicationErrors() in VALIDATION - message: {}" + ex.getMessage());
+        logger.warn("handleApplicationErrors() - reason: {}",ex.getMessage());
+        logger.debug("controller exception",ex);
 
         // @TODO Add this error to metrics monitoring
         ErrorDto errorDto = new ErrorDto();
