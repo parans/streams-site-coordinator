@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
 
@@ -250,6 +251,26 @@ class StreamValidationServiceTest {
 					mockDBTableColumnInfo,
 					recordFieldTranslationRuleDTOList);
 		});
+	}
+
+	@Test
+	void testValidateTranslationRulesAgainstTableColumnInfo_precision_scale_updated() throws InvalidConfigException {
+
+		RecordFieldTranslationRuleDTO rftrd = new RecordFieldTranslationRuleDTO("NAME","VARCHAR",true,20);
+		// For NAME precision = null and Scale is null in DTO
+		rftrd.setPrecision(null);
+		rftrd.setScale(null);
+		List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = Collections.singletonList(rftrd);
+
+		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
+		// For FloatingPoint precision = 6 and Scale is 6 in Database table column
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NAME", "VARCHAR", 12, false, 0, 0, 20));
+
+		StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
+				mockDBTableColumnInfo,
+				recordFieldTranslationRuleDTOList);
+		assertEquals(0,rftrd.getPrecision());
+		assertEquals(0,rftrd.getScale());
 	}
 
 	@InjectMocks

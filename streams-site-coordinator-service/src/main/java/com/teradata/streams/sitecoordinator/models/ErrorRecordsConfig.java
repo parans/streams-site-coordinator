@@ -12,10 +12,8 @@ public class ErrorRecordsConfig {
     
     private RecordErrorHandlingConfigDTO recordErrorHandlingConfigDTO;
     
-    private static final List<RecordFieldTranslationRuleDTO> transformationRules;
-    
-    static {
-        transformationRules = new ArrayList<>();
+    public List<RecordFieldTranslationRuleDTO> getTransformationRules() {
+        List<RecordFieldTranslationRuleDTO> transformationRules = new ArrayList<>();
         transformationRules.add(new RecordFieldTranslationRuleDTO("RecordTimestamp", "TIMESTAMP", true, 0));
         transformationRules.add(new RecordFieldTranslationRuleDTO("Contents", "BLOB", true, 1024_000));
         transformationRules.add(new RecordFieldTranslationRuleDTO("Topic", "VARCHAR", true, 36));
@@ -25,11 +23,6 @@ public class ErrorRecordsConfig {
         transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorType", "VARCHAR", true, 64));
         transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorMessage", "VARCHAR", true, 255));
         //transformationRules.add(new RecordFieldTranslationRuleDTO("BatchId", "VARCHAR", true, 36));
-    }
-
-
-
-    public List<RecordFieldTranslationRuleDTO> getTransformationRules() {
        return transformationRules;
     }
     

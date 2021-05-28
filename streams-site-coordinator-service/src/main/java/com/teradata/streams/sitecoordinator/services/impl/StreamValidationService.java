@@ -34,37 +34,6 @@ public class StreamValidationService {
     private KafkaLookupService kafkaLookupService;
 
     /**
-     * Get the validation rules for error table columns.
-     * Example SQL for creating an Error Records table is
-     * <pre>CREATE TABLE EVENTS_ERROR_TABLE (
-     *     RecordTimestamp TIMESTAMP,
-     *     Contents BLOB,
-     *     Topic VARCHAR(36),
-     *     Partition VARCHAR(16),
-     *     Offset VARCHAR(36),
-     *     SystemId VARCHAR(64),
-     *     ErrorType VARCHAR(64),
-     *     ErrorMessage VARCHAR(255),
-     *     BatchId VARCHAR(36) )
-     * </pre>
-     * @return rules list for error table
-     */
-    private static List<RecordFieldTranslationRuleDTO> getErrorTableColumnMappingConfig() {
-        List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = new ArrayList<>();
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("RecordTimestamp", "TIMESTAMP", true,
-                0));
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("Contents", "BLOB", true, 0));
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("Topic", "VARCHAR", true, 36));
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("Partition", "VARCHAR", true, 16));
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("Offset", "VARCHAR", true, 36));
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("SystemId", "VARCHAR", true, 64));
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("ErrorType", "VARCHAR", true, 64));
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("ErrorMessage", "VARCHAR", true, 255));
-        recordFieldTranslationRuleDTOList.add(new RecordFieldTranslationRuleDTO("BatchId", "VARCHAR", true, 36));
-        return recordFieldTranslationRuleDTOList;
-    }
-
-    /**
      * @param stream    Stream
      * @param tableName table Name for getting the column metadata
      * @return List of DBTableColumnMetadata from querying DB Table
@@ -218,6 +187,16 @@ public class StreamValidationService {
                 recordFieldTranslationRuleDTO.setValidationError(
                         "DB Table column is NOT NULLABLE but recordFieldTranslationRuleDTO->required is false");
                 return;
+            }
+
+            // At this point the rule is valid.
+            // Matching the translation rule precision and scale to the one coming from Database table
+            // metadata
+            if (recordFieldTranslationRuleDTO.getPrecision() == null) {
+                recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
+            }
+            if (recordFieldTranslationRuleDTO.getScale() == null) {
+                recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
             }
             recordFieldTranslationRuleDTO.setRuleValid(true);
             // Save java.Sql.Type code for later use
