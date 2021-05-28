@@ -1,16 +1,7 @@
 package com.teradata.streams.sitecoordinator.util;
 
-import java.io.IOException;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpRequest.BodyPublishers;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.Arrays;
-import java.util.function.Supplier;
-
+import com.teradata.streams.api.client.JwtClient;
+import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.ServiceUnavailableRetryStrategy;
@@ -22,24 +13,58 @@ import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.protocol.HttpContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.Supplier;
 
 @Component("httpUtil")
 public class HttpUtil {
-    
+
     private static Logger logger = LoggerFactory.getLogger(HttpUtil.class);
     public static final String SC_TIMEOUT_MS_ENV = "SC_TIMEOUT_MS";
     public static final String SC_DEFAULT_TIMEOUT = "5000";
-    
+
     private static final long DEFAULT_BACKOFF = 1000L;
     private static final int DEFAULT_RETRY_COUNT = 3;
 
+    @Autowired
+    private JwtClient jwtClient;
+
+    @Value("${site-coordinator.managementplane.enabled:true}")
+    private boolean isManagementPlaneEnabled;
+
+    @Value("${service.user.name}")
+    private String serviceUserName;
+
+    @Value("${service.user.password}")
+    private String serviceUserPassword;
+
     private Supplier<String[]> headers = () -> {
-        return new String[] { "Content-Type", "application/json" };
+        List<String> headersList = new ArrayList<>();
+        headersList.add("Content-Type");
+        headersList.add(ServiceConstants.APPLICATION_JSON);
+        if (isManagementPlaneEnabled) {
+            headersList.add("Authorization");
+            headersList.add("Bearer " + jwtClient.getAccessToken(serviceUserName, serviceUserPassword));
+        }
+        return headersList.toArray(new String[0]);
     };
 
     private HttpClient internal;
-    
+
     private long scTimeOutMs;
 
     public HttpUtil() {
@@ -51,7 +76,7 @@ public class HttpUtil {
     public HttpUtil(String timeoutMs) {
         scTimeOutMs = Long.parseLong(timeoutMs);
         internal = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(scTimeOutMs)).build();
-        
+
         HttpClientBuilder.create().build();
     }
 
@@ -61,7 +86,7 @@ public class HttpUtil {
         if (message == null)
             throw new IllegalArgumentException("Trying to send null message");
         logger.info("sendMessage() - inputArg : {}", inputPath);
-        
+
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(new URI(inputPath)).headers(headers.get())
                 .method("PATCH", BodyPublishers.ofString(message)).build();
@@ -102,30 +127,14 @@ public class HttpUtil {
         @Override
         public boolean retryRequest(org.apache.http.HttpResponse response, int executionCount, HttpContext context) {
             //Only retry for 500, 502 and 503, refer to error codes here https://kinsta.com/blog/http-status-codes/
-             return Arrays.asList(500, 502, 503).stream().anyMatch( code -> {
-                 return code == response.getStatusLine().getStatusCode();
-             }) && executionCount < DEFAULT_RETRY_COUNT;
+            return Arrays.asList(500, 502, 503).stream().anyMatch(code -> {
+                return code == response.getStatusLine().getStatusCode();
+            }) && executionCount < DEFAULT_RETRY_COUNT;
         }
-        
+
         @Override
         public long getRetryInterval() {
             return DEFAULT_BACKOFF;
         }
     };
-    
-    public void function(String message) throws ClientProtocolException, IOException {
-        CloseableHttpClient client = HttpClientBuilder.create()
-                .setServiceUnavailableRetryStrategy(serviceUnavailableRetryStrategy)
-                .build();
-        
-        HttpPost httpPost = new HttpPost("http://www.example.com");
-        
-        StringEntity entity = new StringEntity(message);
-        httpPost.setEntity(entity);
-        httpPost.setHeader("Accept", "application/json");
-        httpPost.setHeader("Content-type", "application/json");
-
-        CloseableHttpResponse response = client.execute(httpPost);
-        client.close();
-    }
 }
