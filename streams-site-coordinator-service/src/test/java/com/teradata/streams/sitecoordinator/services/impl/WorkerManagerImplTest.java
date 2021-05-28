@@ -3,36 +3,48 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.amazonaws.http.SdkHttpMetadata;
 import com.amazonaws.services.ecs.model.StopTaskRequest;
 import com.amazonaws.services.ecs.model.StopTaskResult;
+import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
-import com.teradata.streams.sitecoordinator.models.*;
+import com.teradata.streams.sitecoordinator.models.IngestWorkerAction;
+import com.teradata.streams.sitecoordinator.models.IngestWorkerConsumeAction;
+import com.teradata.streams.sitecoordinator.models.IngestWorkerStopAction;
+import com.teradata.streams.sitecoordinator.models.StreamResource;
+import com.teradata.streams.sitecoordinator.models.StreamStatus;
+import com.teradata.streams.sitecoordinator.models.Worker;
+import com.teradata.streams.sitecoordinator.models.WorkerStatus;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
-import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.apache.http.HttpStatus;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
 import org.mockito.Mockito;
-import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ActiveProfiles("test")
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(MockitoExtension.class)
 @SpringBootTest(classes = ApplicationLauncher.class,
 		properties = { "site-coordinator.stream.orchestrator.platform=dummy" })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -45,14 +57,23 @@ public class WorkerManagerImplTest {
 	@Autowired
 	SiteManager siteManager;
 
-	@Autowired
-	StreamManager streamManager;
+	@Mock
+	MetricServiceImpl metricService;
+
+	String SITE_ID = UUID.randomUUID().toString();
+
+	@BeforeEach
+	void setUp() {
+		ReflectionTestUtils.setField(workerManager, "metricService", metricService);
+	}
 
 	@Test
 	public void testFetchConfig() throws InvalidConfigException, IOException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
-		IngestWorkerAction action = workerManager.fetchConfig(stream.getId(),"worker0") ;
+
+		IngestWorkerAction action = workerManager.fetchConfig(stream.getId(),"worker0");
+
 		assertTrue(action instanceof IngestWorkerConsumeAction);
 		logger.info("Worker0 config :{}", action);
 	}
@@ -61,7 +82,9 @@ public class WorkerManagerImplTest {
 	public void testFetchInvalidConfig() throws IOException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
-		IngestWorkerAction action = workerManager.fetchConfig(stream.getId(),"awsworkerid") ;
+
+		IngestWorkerAction action = workerManager.fetchConfig(stream.getId(),"awsworkerid");
+
 		assertTrue(action instanceof IngestWorkerConsumeAction);
 		logger.info("Worker0 config :{}", action);
 		assertThrows(InvalidConfigException.class, () -> workerManager.fetchConfig(stream.getId(),"awsworkerid"));
@@ -91,8 +114,10 @@ public class WorkerManagerImplTest {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		Worker w = workerManager.getUnboundedWorker(stream.getId());
+
 		workerManager.checkWorkerHealth();
 		assertEquals(WorkerStatus.STATE.NEW, w.getWorkerStatus().getState());
+
 		w.getTodoQueue();
 		workerManager.checkWorkerHealth();
 		assertEquals(WorkerStatus.STATE.ONLINE, w.getWorkerStatus().getState());
@@ -100,7 +125,7 @@ public class WorkerManagerImplTest {
 
 	@Test
 	public void testIngestWorkerStopActionBuilder() {
-		IngestWorkerStopAction ingestWorkerStopAction = new IngestWorkerStopAction("demostream","worker0");
+		IngestWorkerStopAction ingestWorkerStopAction = new IngestWorkerStopAction(SITE_ID,"worker0");
 		assertEquals("stop",ingestWorkerStopAction.getAction());
 	}
 
@@ -114,7 +139,13 @@ public class WorkerManagerImplTest {
 		dto.setConsumeStatus(ConsumeTaskStatusDTO.Status.CURRENT);
 		dto.setIngestReadyCount(40);
 		dto.setErrorCount(0);
+
+		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
+				.thenReturn(new MetricEventDto());
+
 		workerManager.reportConsumeStatus("worker0", dto);
+
+		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(40, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
@@ -129,7 +160,13 @@ public class WorkerManagerImplTest {
 		dto.setConsumeStatus(ConsumeTaskStatusDTO.Status.CURRENT);
 		dto.setIngestReadyCount(40);
 		dto.setErrorCount(40);
+
+		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
+				.thenReturn(new MetricEventDto());
+
 		workerManager.reportConsumeStatus("worker0", dto);
+
+		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(40, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(40, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
@@ -144,7 +181,13 @@ public class WorkerManagerImplTest {
 		dto.setConsumeStatus(ConsumeTaskStatusDTO.Status.CURRENT);
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(40);
+
+		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
+				.thenReturn(new MetricEventDto());
+
 		workerManager.reportConsumeStatus("worker0", dto);
+
+		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(40, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
@@ -159,7 +202,13 @@ public class WorkerManagerImplTest {
 		dto.setConsumeStatus(ConsumeTaskStatusDTO.Status.CURRENT);
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(0);
+
+		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
+				.thenReturn(new MetricEventDto());
+
 		workerManager.reportConsumeStatus("worker0", dto);
+
+		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
@@ -174,7 +223,13 @@ public class WorkerManagerImplTest {
 		dto.setConsumeStatus(ConsumeTaskStatusDTO.Status.ERROR);
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(0);
+
+		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
+				.thenReturn(new MetricEventDto());
+
 		workerManager.reportConsumeStatus("worker0", dto);
+
+		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
