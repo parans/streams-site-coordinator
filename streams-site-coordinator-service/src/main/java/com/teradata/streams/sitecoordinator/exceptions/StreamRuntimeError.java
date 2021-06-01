@@ -5,5 +5,6 @@ public enum StreamRuntimeError {
     CONNECTION_ERROR,
     INGEST_ERROR,
     CONSUME_ERROR,
-    UNCHECKED_ERROR
+    UNCHECKED_ERROR,
+    OFFSET_COMMIT_ERROR
 }

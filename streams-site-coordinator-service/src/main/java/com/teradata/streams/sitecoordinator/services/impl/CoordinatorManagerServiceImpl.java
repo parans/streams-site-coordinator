@@ -34,7 +34,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     @Value("${site-coordinator.managementplane.url.state:internal/api/v1/streams/}")
     private String stateUrl;
 
-    @Value("${site-coordinator.managementplane.url.state:internal/api/v1/metrics/}")
+    @Value("${site-coordinator.managementplane.url.state:internal/api/v1/metrics}")
     private String metricsUrl;
 
     @Value("${site-coordinator.managementplane.url.bootstrap:internal/api/v1/%s/init}")
@@ -83,8 +83,9 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
         MetricEventDto metricEventDto = new MetricEventDto();
         metricEventDto.setResourceId(stream.getId());
         metricEventDto.setTimestamp(System.currentTimeMillis());
+        metricEventDto.setResourceType("Stream");
+        metricEventDto.setType(MetricEventType.STREAM_OFFSETS);
 
-        metricEventDto.setResourceType(MetricEventType.STREAM_STATS.toString());
         MetricEventDto.MetricStatistic metricStatistic = new MetricEventDto.MetricStatistic();
         metricStatistic.setKey("offsets");
         List<PartitionOffsetsDTO> partitionOffsets = stream
@@ -104,8 +105,9 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
         String message;
         try {
             message = JsonUtil.serializeAsString(metricEventDto);
-            String url = managementPlaneBaseUrl.concat(metricsUrl).concat(stream.getId());
-            httpUtil.updateState(message, url);
+            logger.debug("Stats reported:{}", message);
+            String url = managementPlaneBaseUrl.concat(metricsUrl);
+            httpUtil.postMessage(message, url);
         } catch (URISyntaxException | IOException | InterruptedException e) {
             logger.error("Status not reported:{}", e);
             //This is to satisfy sonar, doing as recommended

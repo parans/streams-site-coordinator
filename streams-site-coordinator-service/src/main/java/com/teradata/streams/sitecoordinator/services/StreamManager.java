@@ -5,6 +5,7 @@ import java.util.function.Function;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 
 /**
@@ -49,4 +50,11 @@ public interface StreamManager {
      * @param workerSystemId The worker System Id
      */
     void destroyIngestWorkerInstance(String streamId, String workerSystemId);
+
+    /**
+     * Handle stream runtime error
+     * @param stream
+     * @param runtimeError
+     */
+    void handleStreamError(Stream stream, StreamRuntimeError runtimeError);
 }

@@ -117,7 +117,7 @@ public class HttpUtil {
                 .POST( BodyPublishers.ofString(message)).build();
 
         HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        if (response.statusCode() != HttpStatus.SC_NO_CONTENT) {
+        if (response.statusCode() != HttpStatus.SC_NO_CONTENT && response.statusCode() != HttpStatus.SC_OK) {
             logger.error("Request failed with code: {} - {}", response.statusCode(), new String(response.body()));
             throw new IOException("Server response:" + new String(response.body()));
         }

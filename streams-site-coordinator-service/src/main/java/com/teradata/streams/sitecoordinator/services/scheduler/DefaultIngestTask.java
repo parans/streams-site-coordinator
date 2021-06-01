@@ -1,10 +1,16 @@
 package com.teradata.streams.sitecoordinator.services.scheduler;
 
 import java.sql.Connection;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
+import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
+import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
+import com.teradata.streams.sitecoordinator.services.StreamManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -26,22 +32,26 @@ public class DefaultIngestTask extends AbstractIngestTask {
     private static long DEFAULT_INGEST_INTERVAL_MS = 10000L;
     private long periodInMs;
     private long deadline;
+    private CoordinatorManagerService coordinatorManagerService;
+    private StreamManager streamManager;
     
-    private void init(long periodInMs) {
+    private void init(long periodInMs, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
         this.periodInMs = periodInMs;
         this.deadline = periodInMs + System.currentTimeMillis();
+        this.coordinatorManagerService = coordinatorManagerService;
+        this.streamManager = streamManager;
     }
     
-    public DefaultIngestTask(Stream stream) {
+    public DefaultIngestTask(Stream stream, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
         super(stream);
-        init(DEFAULT_INGEST_INTERVAL_MS);
+        init(DEFAULT_INGEST_INTERVAL_MS, streamManager, coordinatorManagerService);
     }
 
-    public DefaultIngestTask(Stream stream, long periodInMs) {
+    public DefaultIngestTask(Stream stream, long periodInMs, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
         super(stream);
         if (periodInMs < 0)
             throw new IllegalArgumentException("Invalid scheduling interval");
-        init(periodInMs);
+        init(periodInMs, streamManager, coordinatorManagerService);
     }
 
     @Override
@@ -92,18 +102,68 @@ public class DefaultIngestTask extends AbstractIngestTask {
         }
         return qmList;
     }
-    
+
+    Map<String, String> reconcileOffsets(List<Map<String, String>> offsetList) {
+        if (offsetList == null || offsetList.isEmpty()) {
+            throw new IllegalArgumentException("Invalid List of offsets");
+        }
+        if (offsetList.size() == 1) {
+            return offsetList.get(0);
+        }
+        Map<String, String> reconciledOffsets = new HashMap<>();
+        Map<String, String> mapDataOffsets = offsetList.get(0);
+        Map<String, String> mapErrorOffsets = offsetList.get(1);
+        mapDataOffsets.entrySet().forEach(entry -> {
+            if(mapErrorOffsets.containsKey(entry.getKey())) {
+                int errorOffset = Integer.parseInt(mapErrorOffsets.get(entry.getKey()));
+                int dataOffset = Integer.parseInt(entry.getValue());
+                reconciledOffsets.put(entry.getKey(), Integer.toString(Math.min(dataOffset, errorOffset)));
+            } else {
+                reconciledOffsets.put(entry.getKey(), entry.getValue());
+            }
+        });
+
+        mapErrorOffsets.entrySet().forEach(entry -> {
+            if(!mapDataOffsets.containsKey(entry.getKey())) {
+                reconciledOffsets.put(entry.getKey(), entry.getValue());
+            }
+        });
+        return reconciledOffsets;
+    }
+
     @Override
     public void execute(Connection connection) {
         long startTime = System.currentTimeMillis();
         logger.info("execute() - INSERT SELECT *");
+        List<Map<String, String>> partitionOffsets = new LinkedList<>();
         try {
-            for(DataIngestQueryManager queryManager : queryManagers(this.getStream())) {
+            for (DataIngestQueryManager queryManager : queryManagers(this.getStream())) {
                 queryManager.executeIngestQuery(this.getStream(), connection);
+                logger.info("execute() - Offsets received:{}", getStream().getStreamStatus().getCurrentIngestedOffsets());
+                partitionOffsets.add(new HashMap<>(getStream().getStreamStatus().getCurrentIngestedOffsets()));
             }
+            //reconcile list here
+            Map<String, String> finalOffsets = reconcileOffsets(partitionOffsets);
+            //update in the stream status
+            getStream()
+                    .getStreamStatus()
+                    .getCurrentIngestedOffsets()
+                    .entrySet()
+                    .forEach(entry -> {
+                        String value = finalOffsets.get(entry.getKey());
+                        if (value != null ) {
+                            getStream().getStreamStatus().updateOffset(entry.getKey(), value);
+                        }
+                    });
+            //finally send to management plane
+            coordinatorManagerService.reportStreamOffsets(getStream());
+        } catch(CoordinatorManagerException e) {
+            logger.error("Error committing offsets, {}", e);
+            streamManager.handleStreamError(getStream(), StreamRuntimeError.OFFSET_COMMIT_ERROR);
         } catch (Throwable e) {
-            logger.error("Failed to execute ingest for stream , streamId: {}", this.getStream().getId(), e);
+            logger.error("Failed to execute ingest for stream , streamId: {}, {}", this.getStream().getId(), e);
             // @TODO Report Metrics
+            streamManager.handleStreamError(getStream(), StreamRuntimeError.UNCHECKED_ERROR);
         }
         long endTime = System.currentTimeMillis();
         logger.info("execute() - time(ms):{}", endTime - startTime);

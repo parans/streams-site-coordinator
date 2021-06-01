@@ -318,13 +318,8 @@ public class WorkerManagerImpl implements WorkerManager {
     public IngestWorkerAction fetchConfig(String streamId, String workerSystemId) throws InvalidConfigException {
         logger.debug("fetchConfig() Begin - streamId: {},workerSystemId: {}",streamId,workerSystemId);
         Stream stream = siteManager.getStream(streamId);
-        StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
         Worker worker = bindToWorker(streamId, workerSystemId);
-        final List<String> partitionIds = streamAllocationPlan.allocatePartitions(worker.getId());
         IngestWorkerConsumeAction ingestWorkerConsumeAction = IngestWorkerConsumeAction.from(stream, worker.getId());
-        StreamSourceConfig streamSourceConfig = stream.getSourceConfig();
-        streamSourceConfig.setPartitons(partitionIds);
-        ingestWorkerConsumeAction.setStreamSourceConfig(streamSourceConfig);
         return ingestWorkerConsumeAction;
     }
 

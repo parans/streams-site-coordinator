@@ -1,7 +1,5 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import java.util.List;
-
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.SystemType;
@@ -19,5 +17,7 @@ public abstract class StreamSourceConfig {
 		this.systemType = systemType;
 	}
     
-	public abstract void setPartitons(List<String> partitons);
+	public abstract void setPartitonsForWorker(Stream stream, String workerId);
+
+	public abstract StreamSourceConfig copy();
 }

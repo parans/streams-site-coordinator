@@ -43,7 +43,12 @@ public class NoopCoordinatorManagerService implements CoordinatorManagerService 
 
     @Override
     public void reportStreamOffsets(Stream stream) throws CoordinatorManagerException {
-        throw new UnsupportedOperationException();
+        try {
+            String message = JsonUtil.serializeAsString(stream.getStreamStatus().getCurrentIngestedOffsets());
+            logger.warn("Proxy implementation, reporting to control plane is off, paylod:{}", message);
+        } catch (IOException  e) {
+            logger.error("Status not reported:{}", e);
+        }
     }
 
     @Override

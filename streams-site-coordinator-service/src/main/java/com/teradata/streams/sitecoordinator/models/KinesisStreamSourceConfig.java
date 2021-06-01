@@ -1,7 +1,5 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import java.util.List;
-
 import com.amazonaws.services.kms.model.UnsupportedOperationException;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
@@ -25,9 +23,14 @@ public class KinesisStreamSourceConfig extends StreamSourceConfig {
         this.kinesisConsumerConfigDTO = kinesisConsumerConfigDTO;
     }
     @Override
-    public void setPartitons(List<String> partitons) {
+    public void setPartitonsForWorker(Stream stream, String workerId) {
         //TODO: kinesis is currently unsupported
         throw new UnsupportedOperationException("Kinesis is not supported");
+    }
+
+    @Override
+    public StreamSourceConfig copy() {
+        throw new UnsupportedOperationException("Kinesis not supported");
     }
 
     @Override

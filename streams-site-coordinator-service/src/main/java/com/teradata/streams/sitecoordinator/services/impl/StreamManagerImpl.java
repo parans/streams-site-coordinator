@@ -130,7 +130,7 @@ public class StreamManagerImpl implements StreamManager {
         // 3. Register Stream with Site Manager - this registers workers too
         this.siteManager.registerStream(stream);
         // 4. Register ingest tasks
-        dataIngestScheduler.submit(new DefaultIngestTask(stream));
+        dataIngestScheduler.submit(new DefaultIngestTask(stream, this, managementPlane));
         // 5. Mark Stream as STARTED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
         //report status of the stream to the control plane
@@ -231,13 +231,20 @@ public class StreamManagerImpl implements StreamManager {
     private void clearStreamError(Stream stream,StreamRuntimeError runtimeError){
         stream.getStreamStatus().clearRuntimeError(runtimeError);
     }
-    private void handleStreamError(Stream stream,StreamRuntimeError runtimeError){
+
+    @Override
+    public void handleStreamError(Stream stream,StreamRuntimeError runtimeError) {
         stream.getStreamStatus().incrementErrorCount(runtimeError);
         Map<StreamRuntimeError, StreamErrorCount> errorCounts = stream.getStreamStatus().getErrorCounts();
         boolean shouldStopStream = false;
         if(errorCounts.containsKey(StreamRuntimeError.UNCHECKED_ERROR)){
             // Stop stream on an unchecked runtime error
             logger.info("Stopping stream due to an unchecked runtime exception");
+            shouldStopStream = true;
+        }
+        if(errorCounts.containsKey(StreamRuntimeError.OFFSET_COMMIT_ERROR)){
+            // Stop stream on an unchecked runtime error
+            logger.info("Stopping stream due to error in committing offsets");
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.CONNECTION_ERROR)
@@ -270,6 +277,5 @@ public class StreamManagerImpl implements StreamManager {
                 logger.warn("handleStreamError() - failed to stop stream",invalidConfigException);
             }
         }
-
     }
 }

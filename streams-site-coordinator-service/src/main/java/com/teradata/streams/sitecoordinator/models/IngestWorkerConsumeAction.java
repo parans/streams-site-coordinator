@@ -24,7 +24,9 @@ public class IngestWorkerConsumeAction extends IngestWorkerAction {
         IngestWorkerConsumeAction ingestWorkerConsumeAction = new IngestWorkerConsumeAction();
         ingestWorkerConsumeAction.setStreamId(stream.getId());
         ingestWorkerConsumeAction.setWorkerId(workerId);
-        ingestWorkerConsumeAction.setStreamSourceConfig(stream.getSourceConfig());
+        StreamSourceConfig streamSourceConfig = stream.getSourceConfig().copy();
+        streamSourceConfig.setPartitonsForWorker(stream, workerId);
+        ingestWorkerConsumeAction.setStreamSourceConfig(streamSourceConfig);
         ingestWorkerConsumeAction.setShreddingConfig(stream.getShreddingConfig());
         return ingestWorkerConsumeAction;
     }

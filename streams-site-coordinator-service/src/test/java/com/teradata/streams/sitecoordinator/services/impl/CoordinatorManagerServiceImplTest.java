@@ -1,11 +1,17 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
+import com.teradata.streams.api.common.internal.metrics.MetricEventType;
+import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
+import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
+import com.teradata.streams.sitecoordinator.util.JsonUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +27,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.net.URISyntaxException;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @ExtendWith(MockitoExtension.class)
 class CoordinatorManagerServiceImplTest {
@@ -89,7 +97,7 @@ class CoordinatorManagerServiceImplTest {
         // report status
         coordinatorManagerService.reportStreamOffsets(stream);
         // Verify
-        verify(httpUtil, times(1)).updateState(anyString(), anyString());
+        verify(httpUtil, times(1)).postMessage(anyString(), anyString());
     }
 
     private Stream getDummyStream() {

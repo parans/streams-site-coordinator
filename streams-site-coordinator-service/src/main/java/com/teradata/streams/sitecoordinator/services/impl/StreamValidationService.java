@@ -285,6 +285,14 @@ public class StreamValidationService {
             logger.info("Validated Kafka Config -streamId: {}, topic: {}, partitionCount: {}",streamId,topic,partitionCount);
             // Update consume partition offsets
             kafkaLookupService.updateOffsets(kafkaConnectionConfigDTO,kafkaConsumerConfigDTO);
+            //update the offsets in the StreamStatus for this stream
+            kafkaConsumerConfigDTO
+                    .getPartitionOffsets()
+                    .stream()
+                    .forEach(offsetDto -> {
+                        stream.getStreamStatus().updateOffset(Integer.toString(offsetDto.getPartition()),
+                                Long.toString(offsetDto.getStartOffset()));
+                    });
         }else{
             throw new UnsupportedOperationException("KINESIS Support not yet implemented");
         }

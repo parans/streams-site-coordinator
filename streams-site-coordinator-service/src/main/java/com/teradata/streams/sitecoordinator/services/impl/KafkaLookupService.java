@@ -16,10 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Properties;
+import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -166,6 +163,19 @@ public class KafkaLookupService {
 									.collect(Collectors.toMap(PartitionOffsetsDTO::getPartition,
 											PartitionOffsetsDTO::getStartOffset))
 							: new HashMap<>();
+
+			//This is for the case when mgmt plane provides partitions which are not in source
+			//For example input partitions {partition: "0", offset: "0"}, {partition: "1", offset: "0"}
+			//but only one partition exists in the topic
+			if (!initialOffsetsAtStreamStart.isEmpty()) {
+				List<Integer> beginOffsetPartitions = new ArrayList<>();
+				defaultBeginOffsetMap.keySet().forEach(topicPartition -> beginOffsetPartitions.add(topicPartition.partition()));
+				for(Integer inputPartition : initialOffsetsAtStreamStart.keySet()) {
+					if(!beginOffsetPartitions.contains(inputPartition)) {
+						throw new IllegalArgumentException("Invalid input partition");
+					}
+				}
+			}
 
 			defaultBeginOffsetMap
 					.entrySet()

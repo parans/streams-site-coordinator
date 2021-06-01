@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services.scheduler;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 
 import java.sql.Connection;
 import java.util.Collections;
@@ -9,6 +10,8 @@ import java.util.LinkedList;
 import java.util.stream.IntStream;
 
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import com.teradata.streams.sitecoordinator.services.StreamManager;
+import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -24,14 +27,16 @@ public class DatabaseIngestSchedulerTest {
 
     LinkedList<String> data;
     
-    MeterRegistry meterRegistry = Mockito.mock(MeterRegistry.class);
+    MeterRegistry meterRegistry = mock(MeterRegistry.class);
+
+    StreamManager streamManager = mock(StreamManager.class);
 
     class DefaultTestStreamTask extends DefaultIngestTask {
 
         String sid;
 
         public DefaultTestStreamTask(Stream stream, long periodInMs) {
-            super(stream, periodInMs);
+            super(stream, periodInMs, streamManager, new NoopCoordinatorManagerService());
             sid = stream.getId();
         }
 
@@ -56,7 +61,7 @@ public class DatabaseIngestSchedulerTest {
         dbis = new DatabaseIngestSchedulerImpl(new DBConnectionPool() {
             int cap = 3;
             int size = 3;
-            Connection connection = Mockito.mock(Connection.class);
+            Connection connection = mock(Connection.class);
 
             @Override
             public Connection getJDBCConnection(Stream stream) throws Exception {
