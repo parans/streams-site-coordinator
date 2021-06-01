@@ -83,8 +83,10 @@ public class StreamResource implements Stream {
         this.targetTableConf = startStreamRequestDTO.getTargetTableConf();
         this.databaseConnectionConf = startStreamRequestDTO.getTeradataConnectionConf();
         this.managementPlaneTaskId = startStreamRequestDTO.getTaskId();
-        this.recordErrorHandlingConfig = ErrorRecordsConfig.from(startStreamRequestDTO);
-
+        if(startStreamRequestDTO.getRecordErrorHandlingConfig() !=null &&
+                startStreamRequestDTO.getRecordErrorHandlingConfig().getErrorTableName() != null) {
+            this.recordErrorHandlingConfig = new ErrorRecordsConfig(startStreamRequestDTO.getRecordErrorHandlingConfig());
+        }
         this.streamStatus = new StreamStatus();
         this.streamAllocationPlan = null;
     }

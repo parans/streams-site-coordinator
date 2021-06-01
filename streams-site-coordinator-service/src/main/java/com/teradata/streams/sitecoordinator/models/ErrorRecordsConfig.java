@@ -11,8 +11,12 @@ import com.teradata.streams.sitecoordinator.util.SqlTypeUtil;
 public class ErrorRecordsConfig {
     
     private RecordErrorHandlingConfigDTO recordErrorHandlingConfigDTO;
-    
-    public List<RecordFieldTranslationRuleDTO> getTransformationRules() {
+
+    private List<RecordFieldTranslationRuleDTO> transformationRules;
+
+    public ErrorRecordsConfig(RecordErrorHandlingConfigDTO recordErrorHandlingConfigDTO) {
+        this.recordErrorHandlingConfigDTO = recordErrorHandlingConfigDTO;
+
         List<RecordFieldTranslationRuleDTO> transformationRules = new ArrayList<>();
         transformationRules.add(new RecordFieldTranslationRuleDTO("RecordTimestamp", "TIMESTAMP", true, 0));
         transformationRules.add(new RecordFieldTranslationRuleDTO("Contents", "BLOB", true, 1024_000));
@@ -23,20 +27,14 @@ public class ErrorRecordsConfig {
         transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorType", "VARCHAR", true, 64));
         transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorMessage", "VARCHAR", true, 255));
         //transformationRules.add(new RecordFieldTranslationRuleDTO("BatchId", "VARCHAR", true, 36));
-       return transformationRules;
-    }
-    
-    public static ErrorRecordsConfig from(StartStreamRequestDTO startStreamRequestDTO){
-        ErrorRecordsConfig erc = new ErrorRecordsConfig();
-        erc.setRecordErrorHandlingConfigDTO(startStreamRequestDTO.getRecordErrorHandlingConfig());
-        return erc;
+        this.transformationRules = transformationRules;
     }
 
+    public List<RecordFieldTranslationRuleDTO> getTransformationRules() {
+        return transformationRules;
+    }
     public RecordErrorHandlingConfigDTO getRecordErrorHandlingConfigDTO() {
         return recordErrorHandlingConfigDTO;
     }
 
-    public void setRecordErrorHandlingConfigDTO(RecordErrorHandlingConfigDTO recordErrorHandlingConfigDTO) {
-        this.recordErrorHandlingConfigDTO = recordErrorHandlingConfigDTO;
-    }
 }

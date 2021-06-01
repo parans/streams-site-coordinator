@@ -1,38 +1,40 @@
 package com.teradata.streams.sitecoordinator.models;
 
 import com.teradata.streams.sitecoordinator.dto.stream.RecordErrorHandlingConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class ErrorRecordsConfigTests {
-
     @Test
-    public void testErrorDto() {
-        ErrorRecordsConfig erc = new ErrorRecordsConfig();
-        assertEquals(8, erc.getTransformationRules().size());
+    void testGetTransformationRules() throws IOException {
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+        ErrorRecordsConfig errorRecordsConfig = new ErrorRecordsConfig(startStreamRequestDTO.getRecordErrorHandlingConfig());
+        List<RecordFieldTranslationRuleDTO> list =
+                errorRecordsConfig.getTransformationRules();
+        assertNotNull(list);
+        assertNotNull(errorRecordsConfig.getRecordErrorHandlingConfigDTO());
+        assertEquals(8, errorRecordsConfig.getTransformationRules().size());
+
     }
 
-    @Test
-    public void testErrorDtoSetter() {
-        ErrorRecordsConfig erc = new ErrorRecordsConfig();
-        RecordErrorHandlingConfigDTO dto = new RecordErrorHandlingConfigDTO();
-        dto.setErrorTableName("LOL_ERROR_TABLE");
-        erc.setRecordErrorHandlingConfigDTO(dto);
-        RecordErrorHandlingConfigDTO ref = erc.getRecordErrorHandlingConfigDTO();
-        assertEquals(dto.getErrorTableName(), ref.getErrorTableName());
-    }
 
     @Test
-    public void testErrorDtoFrom() {
-        RecordErrorHandlingConfigDTO dto = new RecordErrorHandlingConfigDTO();
-        dto.setErrorTableName("LOL_ERROR_TABLE");
-        StartStreamRequestDTO startDto = new StartStreamRequestDTO();
-        startDto.setRecordErrorHandlingConfig(dto);
-        ErrorRecordsConfig erc = ErrorRecordsConfig.from(startDto);
+    public void testErrorDto_verify_error_table() throws IOException {
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+        startStreamRequestDTO.getRecordErrorHandlingConfig().setErrorTableName("LOL_ERROR_TABLE");
+        ErrorRecordsConfig erc = new ErrorRecordsConfig(startStreamRequestDTO.getRecordErrorHandlingConfig());
+
         assertEquals("LOL_ERROR_TABLE", erc.getRecordErrorHandlingConfigDTO().getErrorTableName());
     }
+
 
 
 }
