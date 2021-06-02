@@ -39,6 +39,7 @@ public class MetricServiceImplTest {
     @BeforeEach
     public void setUp() {
         ReflectionTestUtils.setField(metricService, "metricClient", metricClient);
+        ReflectionTestUtils.setField(metricService, "isManagementPlaneEnabled", true);
     }
 
     @Test

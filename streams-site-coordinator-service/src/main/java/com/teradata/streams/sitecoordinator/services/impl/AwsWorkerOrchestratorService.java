@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import com.amazonaws.services.ecs.model.*;
 import org.apache.http.HttpStatus;
@@ -44,7 +43,6 @@ import com.amazonaws.services.ecs.model.TaskDefinition;
 import com.amazonaws.services.ecs.model.UpdateServiceRequest;
 import com.amazonaws.services.ecs.model.UpdateServiceResult;
 import com.amazonaws.services.ecs.model.Volume;
-import com.teradata.jdbc.jdbc_4.logging.Log;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -97,6 +95,9 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     
     @Value("#{${site-coordinator.site.worker.volumemap}}")
     private Map<String, String> volumeMap;
+
+    @Value("${site-coordinator.site.worker.javaflags:}")
+    private String ingestWorkerJavaFlags;
     
     public static final String IW_TASK = "ingest-worker";
     
@@ -107,6 +108,8 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     public static final String WORKER_ID_ENV = "WORKER_ID";
     
     public static final String TYPE = "type";
+
+    public static final String WORKER_JAVA_OPTIONS = "JDK_JAVA_OPTIONS";
 
     private static final Tag INGEST_WORKER_TAG = new Tag().withKey(TYPE).withValue(IW_TASK);
     
@@ -138,18 +141,24 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     }
     
     private ContainerDefinition createIngestWorkerContainerDefinition(Stream stream) {
-        KeyValuePair kvPair1 = new KeyValuePair();
-        kvPair1.setName(SITE_COORDINATOR_URL_ENV);
-        kvPair1.setValue(siteUrl);
         
-        KeyValuePair kvPair2 = new KeyValuePair();
-        kvPair2.setName(STREAM_ID_ENV);
-        kvPair2.setValue(stream.getId());
-        
-        /*KeyValuePair kvPair3 = new KeyValuePair();
-        kvPair3.setName(WORKER_ID_ENV);
-        kvPair3.setValue("worker0");*/
-        
+        var kValuePairs = new LinkedList<KeyValuePair>();
+        var kvPair = new KeyValuePair()
+                        .withName(SITE_COORDINATOR_URL_ENV)
+                        .withValue(siteUrl);
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                    .withName(STREAM_ID_ENV)
+                    .withValue(stream.getId());
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+            .withName(WORKER_JAVA_OPTIONS)
+            .withValue(ingestWorkerJavaFlags);
+        kValuePairs.add(kvPair);
+
+            
        List<MountPoint> mountPoints = new LinkedList<>();
         
         MountPoint mp = new MountPoint()
@@ -191,7 +200,8 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         //Minimal Container definition is name, image and environment
         return new ContainerDefinition()
                 .withImage(ingestWorkerImageName())
-                .withEnvironment(kvPair1, kvPair2)
+                .withMemory(Integer.valueOf(memory))
+                .withEnvironment(kValuePairs)
                 .withName(ingestWorkerContainerName)
                 .withMountPoints(mountPoints)
                 .withLogConfiguration(logConfiguration);

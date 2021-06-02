@@ -5,6 +5,7 @@ import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.stereotype.Service;
@@ -30,8 +31,17 @@ public class MetricServiceImpl implements MetricService {
     @Autowired
     private MetricClient metricClient;
 
+    @Value("${site-coordinator.managementplane.enabled:true}")
+    private boolean isManagementPlaneEnabled;
+
     @Async
     public void postMetric(MetricEventDto metricEvent) {
+
+        //ignore sending to management plane if not enabled
+        if(!isManagementPlaneEnabled) {
+            return;
+        }
+
         logger.debug("Received request to log metric {}. Calling control plane to post the metric", metricEvent);
         try {
             metricClient.postMetric(metricEvent);
