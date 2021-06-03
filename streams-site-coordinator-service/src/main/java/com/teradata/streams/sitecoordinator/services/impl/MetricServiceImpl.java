@@ -43,11 +43,7 @@ public class MetricServiceImpl implements MetricService {
         }
 
         logger.debug("Received request to log metric {}. Calling control plane to post the metric", metricEvent);
-        try {
-            metricClient.postMetric(metricEvent);
-        } catch (InvalidInputException e) {
-            throw new InvalidRequestException(e.getMessage(), e);
-        }
+        metricClient.postMetric(metricEvent);
         logger.trace("Successfully sent the metric even to control plane");
     }
 

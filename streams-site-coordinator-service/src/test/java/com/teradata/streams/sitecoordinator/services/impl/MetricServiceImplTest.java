@@ -55,18 +55,6 @@ public class MetricServiceImplTest {
     }
 
     @Test
-    public void testReportError_clientThrowsInvalidInputException_shouldReturnInvalidRequestException()
-            throws InvalidInputException {
-        // Setup
-        MetricEventDto dummyMetricEventDto = getDummyMetricEventDto();
-        doThrow(InvalidInputException.class).when(metricClient).postMetric(eq(dummyMetricEventDto));
-
-        // Execute & Verify
-        assertThrows(InvalidRequestException.class,
-                () -> metricService.postMetric(dummyMetricEventDto));
-    }
-
-    @Test
     public void testGenerateMetricEventDto() {
 
         String streamId = UUID.randomUUID().toString();
