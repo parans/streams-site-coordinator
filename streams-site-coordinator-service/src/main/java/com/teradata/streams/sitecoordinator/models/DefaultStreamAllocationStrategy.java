@@ -18,7 +18,8 @@ public class DefaultStreamAllocationStrategy implements StreamAllocationStrategy
             throw new IllegalArgumentException("worker ids cannot be null");
         }
         this.workerIds = workerIds;
-        this.limit = this.numberOfPartitions / this.workerIds.size();
+        int workerSize = this.workerIds.size();
+        this.limit = (this.numberOfPartitions + workerSize - 1)/ workerSize;
     }
 
     @Override
@@ -28,7 +29,7 @@ public class DefaultStreamAllocationStrategy implements StreamAllocationStrategy
         }
         List<String> partitions = new LinkedList<>();
         int idx = workerIds.indexOf(workerId);
-        for (int i = idx * limit; i < (idx * limit) + limit; i++) {
+        for (int i = idx * limit; i < numberOfPartitions && i < (idx * limit) + limit; i++) {
             partitions.add(Integer.toString(i));
         }
         return partitions;

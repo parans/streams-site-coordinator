@@ -292,9 +292,9 @@ public class WorkerManagerImpl implements WorkerManager {
                 .get(streamId)
                 .values()
                 .stream()
-                .findFirst()
                 .filter(worker -> worker.getWorkerStatus().getState() == WorkerStatus.STATE.NEW ||
-                        worker.getWorkerStatus().getState() == WorkerStatus.STATE.OFFLINE);
+                        worker.getWorkerStatus().getState() == WorkerStatus.STATE.OFFLINE)
+                .findAny();
         return result.isPresent() ? result.get() : null;
     }
 

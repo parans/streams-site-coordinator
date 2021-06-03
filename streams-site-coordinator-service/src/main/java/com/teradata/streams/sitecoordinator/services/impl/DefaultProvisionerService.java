@@ -23,13 +23,13 @@ import com.teradata.streams.sitecoordinator.services.ProvisionerService;
  *
  */
 interface ThroughputScheme {
-	int maxWorkersPerPartiton(int partitonCount);
+	int maxPartitonsPerWorker(int partitonCount);
 }
 
 class DefaultThroughputScheme implements ThroughputScheme {
 	@Override
-	public int maxWorkersPerPartiton(int partitionCount) {
-		return partitionCount;
+	public int maxPartitonsPerWorker(int partitionCount) {
+		return 3;
 	}
 }
 
@@ -47,8 +47,14 @@ public class DefaultProvisionerService implements ProvisionerService {
 		throughputScheme = new DefaultThroughputScheme();
 	}
 	
-	private int numberOfWorkers(int partitionCount) {
-	    return partitionCount/throughputScheme.maxWorkersPerPartiton(partitionCount);
+	int numberOfWorkers(int partitionCount) throws InvalidConfigException {
+		int partitionsPerWorker = throughputScheme.maxPartitonsPerWorker(partitionCount);
+		if(partitionsPerWorker <= 0) {
+			throw new InvalidConfigException("Invalid partitions per worker, Number of workers cannot be determined");
+		}
+		//This equation will provide the ceiling; ceiling is taken when partitionCount
+		// is less than partitions per worker
+	    return (partitionCount + partitionsPerWorker - 1)/partitionsPerWorker;
 	}
 	
 	@Override
