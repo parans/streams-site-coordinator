@@ -6,6 +6,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
@@ -83,8 +84,8 @@ public class StreamController {
     private ResponseEntity<Void> stopStream(
             @PathVariable String streamId
     ) throws InvalidConfigException {
-        logger.info("Request received to stop streamId " + streamId);
-        streamManager.stopStream(streamId);
+        logger.info("Request received to stop streamId {}", streamId);
+        streamManager.stopStream(streamId, StreamStatus.STATE.STOPPED);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 

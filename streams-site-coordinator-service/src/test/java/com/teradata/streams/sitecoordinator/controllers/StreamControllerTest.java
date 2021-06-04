@@ -5,6 +5,7 @@ import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventType;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
+import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
@@ -28,6 +29,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ActiveProfiles("test")
@@ -35,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 public class StreamControllerTest {
     public static final String METRIC_API_ENDPOINT = "/api/v1/streams/metrics";
+    public static final String STOP_STREAM_API_ENDPOINT = "/api/v1/streams/{streamId}/stop";
 
     @MockBean
     private MetricService metricService;
@@ -94,6 +97,20 @@ public class StreamControllerTest {
         mockMvc.perform(requestBuilder)
                 .andExpect(status().isBadRequest())
                 .andReturn();
+    }
+    
+    @Test
+    void testStopStreamUsesStreamStatusAsStopped() throws Exception {
+        MockHttpServletRequestBuilder requestBuilder =
+                MockMvcRequestBuilders.post(STOP_STREAM_API_ENDPOINT.replace("{streamId}", "stream123"));
+
+        // Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isNoContent())
+                .andReturn();
+        
+        verify(streamManager)
+                .stopStream("stream123", StreamStatus.STATE.STOPPED);
     }
 
     private MetricEventDto getDummyMetricEventDto() {

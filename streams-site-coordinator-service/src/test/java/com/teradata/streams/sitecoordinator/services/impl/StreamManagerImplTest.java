@@ -5,6 +5,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
+import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,7 @@ class StreamManagerImplTest {
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Cleanup
-		streamManager.stopStream(stream.getId());
+		streamManager.stopStream(stream.getId(), StreamStatus.STATE.STOPPED);
 		assertThrows(Exception.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
@@ -72,10 +73,21 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.stopStreamSequence(stream);
+		streamManager.stopStreamSequence(stream, StreamStatus.STATE.STOPPED);
 		assertThrows(InvalidConfigException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
+	}
+	
+	@Test
+	void testStopStreamSequenceWithInvalidStreamState() throws IOException, InvalidConfigException, IngestSchedulerException, 
+			InvalidStreamStateException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
+		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
+		assertNotNull(stream);
+		assertThrows(InvalidStreamStateException.class, 
+				() -> streamManager.stopStreamSequence(stream, StreamStatus.STATE.DATA_TRANSFER_ACTIVE));
 	}
 
 	@Test

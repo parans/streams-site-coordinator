@@ -139,7 +139,7 @@ public class StreamManagerImpl implements StreamManager {
     }
 
     @Override
-    public void stopStream(String streamId) throws InvalidConfigException {
+    public void stopStream(String streamId, StreamStatus.STATE state) throws InvalidConfigException {
         logger.info("stopStream() begin - streamId: {}",streamId);
         // Get validated stream
         final Stream stream = siteManager.getStream(streamId);
@@ -147,7 +147,7 @@ public class StreamManagerImpl implements StreamManager {
         // Async - Start Stream
         Runnable stopStreamTask = () -> {
             try {
-                stopStreamSequence(stream);
+                stopStreamSequence(stream, state);
             } catch (Exception e) {
                 // Stop Stream Task is async.Just log the error here.
                 // We are not checking the status of stopStreamTask as of now.
@@ -163,7 +163,11 @@ public class StreamManagerImpl implements StreamManager {
         siteCoordinatorScheduler.submitTask(stopStreamTask);
     }
 
-    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+    void stopStreamSequence(Stream stream, StreamStatus.STATE state) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+        if (state != StreamStatus.STATE.ERROR && state != StreamStatus.STATE.STOPPED) {
+            throw new InvalidStreamStateException("Cannot stop a stream using status " + state.name());
+        }
+        
         String streamId = stream.getId();
         logger.info("stopStreamAction() begin - streamId: {}",streamId);
         // 1. Remove scheduled tasks for the worker
@@ -173,7 +177,7 @@ public class StreamManagerImpl implements StreamManager {
         // 3. Invalidate Stream with Site Manager - this invalidates workers too
         this.siteManager.unregisterStream(streamId);
         // 4. Set Stream state to STOPPED
-        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.STOPPED);
+        stream.getStreamStatus().getCurrentState().set(state);
         //report status to control plane
         this.managementPlane.reportStreamStatus(stream);
         logger.info("stopStreamAction() completed - streamId: {}",streamId);
@@ -272,7 +276,7 @@ public class StreamManagerImpl implements StreamManager {
 
         if(shouldStopStream){
             try {
-                this.stopStream(stream.getId());
+                this.stopStream(stream.getId(), StreamStatus.STATE.ERROR);
             } catch (InvalidConfigException invalidConfigException) {
                 logger.warn("handleStreamError() - failed to stop stream",invalidConfigException);
             }

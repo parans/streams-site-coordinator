@@ -1,6 +1,5 @@
 package com.teradata.streams.sitecoordinator.services;
 
-import java.util.function.Function;
 
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -22,8 +21,9 @@ public interface StreamManager {
     /**
      * Idempotent call to stop stream operations and de-provision stream resources
      * @param streamId Unique stream Id
+     * @param state The state of the stream, should be STOPPED or ERROR
      */
-    void stopStream(String streamId) throws InvalidConfigException;
+    void stopStream(String streamId, StreamStatus.STATE state) throws InvalidConfigException;
 
     /**
      * Called on new Consume response from Ingest Worker
