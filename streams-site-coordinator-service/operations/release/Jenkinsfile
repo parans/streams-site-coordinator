@@ -78,12 +78,12 @@ pipeline {
                     mvn -B \
                         -Dartifactory.username=${STREAMS_SERVICE_CRED_USR} \
                         -Dartifactory.password=${ARTIFACTORY_API_KEY} \
-                        -Dsonar.jacoco.reportPath=streams-api-service/target/jacoco.exec \
-                        -Dsonar.surefire.reportsPath=streams-api-service/target/surefire_report \
-                        -Dsonar.java.binaries=target clean install sonar:sonar conventional-commits:version \
                         -Dserver.ssl.enabled=true \
                         -Dserver.ssl.key-store-password=$(aws secretsmanager get-secret-value \
                         --secret-id /vantage-streams/keystore-password | jq '.SecretString' | tr -d '"') \
+                        -Dsonar.jacoco.reportPath=streams-api-service/target/jacoco.exec \
+                        -Dsonar.surefire.reportsPath=streams-api-service/target/surefire_report \
+                        -Dsonar.java.binaries=target clean install sonar:sonar conventional-commits:version \
                         release:clean release:prepare release:perform
                 '''
             }
