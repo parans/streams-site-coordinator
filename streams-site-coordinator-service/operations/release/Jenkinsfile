@@ -6,9 +6,27 @@ pipeline {
             args '-v /var/run/docker.sock:/var/run/docker.sock'
         }
     }
+    parameters {
+        choice(
+                name: 'STAGE',
+                choices: ['dev', 'stable', 'preprod', 'prod'],
+                description: 'Specify the release environment.'
+        )
+        choice(
+                name: 'REGION',
+                choices: ['us-west-1', 'us-west-2', 'us-east-1', 'us-east-2', 'af-south-1', 'ap-east-1', 'ap-south-1',
+                          'ap-northeast-3', 'ap-northeast-2', 'ap-southeast-1', 'ap-southeast-2', 'ap-northeast-1',
+                          'ca-central-1', 'cn-north-1', 'cn-northwest-1', 'eu-central-1', 'eu-west-1', 'eu-west-2',
+                          'eu-south-1', 'eu-west-3', 'eu-north-1', 'me-south-1', 'sa-east-1'],
+                description: 'Specify the region. It will use the private certificate in that region(needs to exist)'
+        )
+    }
     environment {
         ARTIFACTORY_API_KEY = credentials("artifactory-api-key")
         STREAMS_SERVICE_CRED = credentials("streams-service-user")
+        AWS_ACCESS_KEY_ID=credentials("streams-svc-usr-aws-access-key-${params.STAGE}")
+        AWS_SECRET_ACCESS_KEY=credentials("streams-svc-usr-aws-secret-key-${params.STAGE}")
+        AWS_DEFAULT_REGION="${params.REGION}"
     }
     stages {
         stage('Release') {
@@ -23,18 +41,49 @@ pipeline {
                     
                     docker login -u $STREAMS_SERVICE_CRED_USR -p $ARTIFACTORY_API_KEY \
                         sdartifact.td.teradata.com:7002
+           
+                    # Downloading ACM Private Certificate and preparing the keystore in pkcs12 format
+                    aws secretsmanager get-secret-value --secret-id /vantage-streams/private-certificate | jq '.SecretString' \
+                        | tr -d '"' | tr -s ' ' | sed 's/\\\\n/\\n/g' | sed -e :a -e '/./,$!d;/^\\n*$/{$d;N;};/\\n$/ba'\
+                        >> acm_cert.pem
+                    
+                    # tr -d '"' is trimming the " character encapsulating the secret string
+                    # tr -s ' ' is trimming the extra spaces (if present)
+                    # the 1st sed command is removing the newline characters and replacing it with newline in the .pem file 
+                    #   where the secret string is getting stored
+                    # the 2nd sed command is removing any n number of extra emtpy lines at the beginning or end of file
+                    
+                    aws secretsmanager get-secret-value --secret-id /vantage-streams/private-certificate-key \
+                        | jq '.SecretString' | tr -d '"' | tr -s ' ' \
+                        | sed 's/\\\\n/\\n/g' | sed -e :a -e '/./,$!d;/^\\n*$/{$d;N;};/\\n$/ba'>> acm_cert_pvt_key.pem
+                    
+                    set +x
+                    
+                    openssl pkcs12 -export -out cert.p12 -in acm_cert.pem -inkey  acm_cert_pvt_key.pem \
+                        -passout pass:$(aws secretsmanager get-secret-value --secret-id /vantage-streams/keystore-password \
+                        | jq '.SecretString' | tr -d '"') -passin pass:$(aws secretsmanager get-secret-value \
+                        --secret-id /vantage-streams/keystore-password | jq '.SecretString' | tr -d '"')
+                    
+                    set -x
+                    
+                    mv cert.p12 streams-site-coordinator-service/src/main/resources
                     
                     # These exports are used by release plugins
                     export GIT_USERNAME="${STREAMS_SERVICE_CRED_USR}"
                     export GIT_PASSWORD="${STREAMS_SERVICE_CRED_PSW}"
                     export JAVA_HOME=$(readlink -f /usr/bin/java | sed "s:/bin/java::")
-
+                    
+                    set +x
+                    
                     mvn -B \
                         -Dartifactory.username=${STREAMS_SERVICE_CRED_USR} \
                         -Dartifactory.password=${ARTIFACTORY_API_KEY} \
                         -Dsonar.jacoco.reportPath=streams-api-service/target/jacoco.exec \
                         -Dsonar.surefire.reportsPath=streams-api-service/target/surefire_report \
                         -Dsonar.java.binaries=target clean install sonar:sonar conventional-commits:version \
+                        -Dserver.ssl.enabled=true \
+                        -Dserver.ssl.key-store-password=$(aws secretsmanager get-secret-value \
+                        --secret-id /vantage-streams/keystore-password | jq '.SecretString' | tr -d '"') \
                         release:clean release:prepare release:perform
                 '''
             }

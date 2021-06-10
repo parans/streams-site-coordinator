@@ -32,8 +32,8 @@ Mappings:
       "DockerRepoRegion": "us-west-2"
       "MaxCapacity": 2
       "MinCapacity": 1
-      "ContainerPort": 8080
-      "HostPort": 80
+      "ContainerPort": 8443
+      "HostPort": 443
       "LogRetentionInDays": 30
       "VPC": "vpc-05ea1e8d49a495ae8"
       "PublicSubnets": "subnet-094945ebca790f850, subnet-0315e2cd5d3ddc9b1"
@@ -48,8 +48,8 @@ Mappings:
       "DockerRepoRegion": "us-west-2"
       "MaxCapacity": 2
       "MinCapacity": 1
-      "ContainerPort": 8080
-      "HostPort": 80
+      "ContainerPort": 8443
+      "HostPort": 443
       "LogRetentionInDays": 30
       # Need to change Vpc and subnets as per the env
       "VPC": "vpc-05ea1e8d49a495ae8"
@@ -65,8 +65,8 @@ Mappings:
       "DockerRepoRegion": "us-west-2"
       "MaxCapacity": 2
       "MinCapacity": 1
-      "ContainerPort": 8080
-      "HostPort": 80
+      "ContainerPort": 8443
+      "HostPort": 443
       "LogRetentionInDays": 30
       # Need to change Vpc and subnets as per the env
       "VPC": "vpc-05ea1e8d49a495ae8"
@@ -82,8 +82,8 @@ Mappings:
       "DockerRepoRegion": "us-west-2"
       "MaxCapacity": 2
       "MinCapacity": 1
-      "ContainerPort": 8080
-      "HostPort": 80
+      "ContainerPort": 8443
+      "HostPort": 443
       "LogRetentionInDays": 30
       # Need to change Vpc and subnets as per the env
       "VPC": "vpc-05ea1e8d49a495ae8"

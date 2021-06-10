@@ -57,7 +57,7 @@ Or skip the docker image build step using the following command:
 mvn -Ddockerfile.skip=true clean install
 ```
 
-Swagger Test UI - [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+Swagger Test UI - [http://localhost:8443/swagger-ui.html](https://localhost:8443/swagger-ui.html)
 
 ## Docker build 
 
@@ -79,4 +79,22 @@ and run the project
 docker compose down && docker compose up -d --remove-orphans
 ```
 
-Swagger Test UI - [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+Swagger Test UI - [http://localhost:8443/swagger-ui.html](https://localhost:8443/swagger-ui.html)
+
+
+###### NOTE:
+To disable TLS while running the server in localhost set the below property to false:
+```
+server.ssl.enabled=false
+```
+One can also pass it as an environment variable while running the jar:
+```
+mvn -Dserver.ssl.enabled=true -Dserver.ssl.key-store-password=samplepassword spring-boot:run 
+```
+Or while building the project:
+```
+mvn -Dserver.ssl.enabled=true -Dserver.ssl.key-store-password=samplepassword clean install
+```
+If server.ssl.enabled is to true, then we also need to generate the keystore file.
+
+As TLS is enabled, site-coordinator has been configured to start on the port number 8443

@@ -42,12 +42,12 @@ Parameters:
   SiteCoordinatorContainerPort:
     Description: The port on which service will be running inside the container
     Type: Number
-    Default: 8080
+    Default: 8443
 
   SiteCoordinatorHostPort:
     Description: The port on which API will be accessible
     Type: Number
-    Default: 80
+    Default: 443
 
   CPU:
     Description: The CPU value needs to be defined for container definition
@@ -123,7 +123,7 @@ Resources:
             Options:
               awslogs-group: !Ref CloudWatchLogsGroup
               awslogs-region: !Ref AWS::Region
-
+              
   CloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
@@ -135,14 +135,14 @@ Resources:
     Properties:
       VpcId: !Ref VPC
       Port: !Ref 'SiteCoordinatorHostPort'
-      Protocol: HTTP
+      Protocol: HTTPS
       Matcher:
         HttpCode: 200-299
       HealthCheckIntervalSeconds: 10
       HealthCheckPath: /actuator/health
-      HealthCheckProtocol: HTTP
+      HealthCheckProtocol: HTTPS
       HealthCheckTimeoutSeconds: 5
-      HealthyThresholdCount: 2
+      HealthyThresholdCount: 3
 
   SiteCoordinatorListenerRule: # This is to allow certain path 
     Type: AWS::ElasticLoadBalancingV2::ListenerRule

@@ -14,4 +14,4 @@ services:
     hostname: streams-site-coordinator-service
     container_name: streams-site-coordinator-service
     ports: 
-      - 8080:8080
+      - 8443:8443

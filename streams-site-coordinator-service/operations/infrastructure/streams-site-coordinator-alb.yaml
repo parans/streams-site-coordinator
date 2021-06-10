@@ -38,7 +38,7 @@ Parameters:
   NetworkProtocol:
     Description: Protocol which will be used to send requests
     Type: String
-    Default: HTTP
+    Default: HTTPS
 
 Resources:
   SiteCoordinatorLoadBalancer:
