@@ -1,0 +1,108 @@
+{
+  "streamId": "6356ef02-6273-11eb-ae93-0242ac130002",
+  "taskId": "6356ef02-6273-11eb-ae93-0242ac130002",
+  "sourceSystemType": "KAFKA",
+  "kafkaConnectionConfig": {
+    "systemName": "test-cluster",
+    "bootstrapServers": "sdl53252.labs.teradata.com:9092",
+    "saslMechanism": "PLAIN",
+    "securityProtocol": "SASL_PLAINTEXT",
+    "username": "alice",
+    "password": "alice_secret",
+    "extraConnectionProperties": {
+      "ssl.truststore.location": "/opt/certs/kafka.client.truststore.jks"
+    }
+  },
+  "kafkaConsumerConfig": {
+    "topicName": "arrivals.topic",
+    "defaultStartOffset": "latest",
+    "partitionOffsets": [
+      {
+        "partition": "0",
+        "startOffset": "100000"
+      },
+      {
+        "partition": "1",
+        "startOffset": "100000"
+      }
+    ],
+    "maxBatchSize": 4096,
+    "pollTimeOutMs": 500,
+    "earliestOffsetTimestamp": "2021-03-05T16:46:35.176Z"
+  },
+  "kinesisConnectionConfig": {
+    "properties": {
+      "region": "us-west"
+    }
+  },
+  "kinesisConsumerOffsets": {
+    "shardOffsets": {
+      "additionalProp1": 0,
+      "additionalProp2": 0,
+      "additionalProp3": 0
+    }
+  },
+  "teradataConnectionConf": {
+    "systemName": "DevTestDb",
+    "host": "sdt39123.labs.teradata.com",
+    "port": "1025",
+    "logmech": "TD2",
+    "username": "user1",
+    "password": "expired",
+    "extraConnectionProperties": {}
+  },
+  "targetTableConf": {
+    "tableName": "EVENTS_TABLE",
+    "databaseName": "user1"
+  },
+  "transformationRules": [
+    {
+      "required": true,
+      "targetColumn": "Event_Id",
+      "dataType": "VARCHAR",
+      "precision": 0,
+      "minLength": 8,
+      "maxLength": 16,
+      "scale": 0,
+      "propertyPath": "/Event_Id",
+      "format": ""
+    },
+    {
+      "required": false,
+      "targetColumn": "Venue_Id",
+      "maxValue": 5000,
+      "dataType": "INTEGER",
+      "precision": 4,
+      "scale": 0,
+      "propertyPath": "/Venue_Id",
+      "format": "",
+      "minValue": 100
+    }
+  ],
+  "streamRecordParsingConfig": {
+    "dataFormat": "JSON",
+    "characterEncoding": "UTF-8",
+    "csvDelimiter": ",",
+    "csvEscapeCharacter": "\"",
+    "csvQuoteCharacter": "|",
+    "rawBinaryBodyColumnName": "E_BODY",
+    "rawBinaryTimestampColumnName": "E_TIME",
+    "rawTextBodyColumnName": "E_BODY",
+    "rawTextTimestampColumnName": "E_TIME"
+  },
+  "recordErrorHandlingConfig": {
+    "errorThresholdPercentForNotification": 10,
+    "errorThresholdPercentForStopStream": 50,
+    "errorTableName": "EVENT_ERRORS_TABLE"
+  },
+  "throughputConfig": {
+    "scheme": "MANUAL",
+    "manualConfig": {
+      "maxWorkers": 1,
+      "maxPartitionsPerWorker": 2
+    },
+    "autoConfig": {
+      "provisioningModel": "LOW"
+    }
+  }
+}

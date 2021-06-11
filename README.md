@@ -98,3 +98,13 @@ mvn -Dserver.ssl.enabled=true -Dserver.ssl.key-store-password=samplepassword cle
 If server.ssl.enabled is to true, then we also need to generate the keystore file.
 
 As TLS is enabled, site-coordinator has been configured to start on the port number 8443
+
+##How to build changes from streams-site-coordinator-common module
+
+cd to streams-site-coordinator-common folder
+```
+run mvn clean install , installs the new changes to local maven repository(This should be done to pick up the changes)
+```
+chnage the version in the pom.xml file of streams-site-coordinator-service folder
+```
+To build on jenking push the common jar to https://sdartifact.td.teradata.com/artifactory/list/dependencies-snapshot-sd/com/teradata/streams/streams-site-coordinator-common/ location

@@ -82,7 +82,7 @@ public class StreamManagerImpl implements StreamManager {
     }
 
     @Override
-    public void startStream(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException{
+    public void startStream(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException {
         final String streamId = startStreamRequestDTO.getStreamId();
         logger.info("startStream()  Begin streamId: {}", streamId);
 

@@ -107,6 +107,11 @@ public class StartStreamRequestDTO {
             description = "Configuration for handling the failures in processing stream records")
     private RecordErrorHandlingConfigDTO recordErrorHandlingConfig;
 
+
+    @Schema(name = "throughputConfig",
+            description="Configuration to control the throughput of the stream")
+    private ThroughputConfigDTO throughputConfig;
+
 	public String getStreamId() {
 		return streamId;
 	}
@@ -154,6 +159,7 @@ public class StartStreamRequestDTO {
                 ", transformationRules=" + transformationRules +
                 ", streamRecordParsingConfig=" + streamRecordParsingConfig +
                 ", recordErrorHandlingConfig=" + recordErrorHandlingConfig +
+                ", throughputConfig=" + throughputConfig +
                 '}';
     }
 
@@ -221,4 +227,11 @@ public class StartStreamRequestDTO {
         this.streamRecordParsingConfig = streamRecordParsingConfig;
     }
 
+    public ThroughputConfigDTO getThroughputConfig() {
+        return throughputConfig;
+    }
+
+    public void setThroughputConfig(ThroughputConfigDTO throughputConfig) {
+        this.throughputConfig = throughputConfig;
+    }
 }

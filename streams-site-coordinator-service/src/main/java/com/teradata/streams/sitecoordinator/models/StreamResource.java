@@ -3,6 +3,7 @@ package com.teradata.streams.sitecoordinator.models;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.ThroughputConfigDTO;
 
 public class StreamResource implements Stream {
     public static final String ERROR_STREAM_PREFIX = "err-";
@@ -17,6 +18,7 @@ public class StreamResource implements Stream {
     private String managementPlaneTaskId;
     private StreamAllocationPlan streamAllocationPlan;
     private ErrorRecordsConfig recordErrorHandlingConfig;
+    private ThroughputConfig throughputConfig;
 
     @Override
     public String getId() {
@@ -89,6 +91,7 @@ public class StreamResource implements Stream {
         }
         this.streamStatus = new StreamStatus();
         this.streamAllocationPlan = null;
+        this.throughputConfig = ThroughputConfig.from(startStreamRequestDTO.getThroughputConfig());
     }
 
     @Override
@@ -99,5 +102,10 @@ public class StreamResource implements Stream {
     @Override
     public String getErrorStreamId() {
         return errorStreamId;
+    }
+
+    @Override
+    public ThroughputConfig getThroughputConfig() {
+        return throughputConfig;
     }
 }

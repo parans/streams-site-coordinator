@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.models;
 
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.ThroughputConfigDTO;
 
 /**
  * Provides the internal state of Stream along with all the configuration
@@ -19,4 +20,5 @@ public interface Stream {
     ErrorRecordsConfig getRecordErrorHandlingConfig();
     void setStreamAllocationPlan(StreamAllocationPlan streamAllocationPlan);
     String getErrorStreamId();
+    ThroughputConfig getThroughputConfig();
 }

@@ -16,16 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 public class DefaultProvisionerServiceTest {
 
     @Test
-    public void testNumberOfWorkers() throws InvalidConfigException {
-        DefaultProvisionerService provisionerService = new DefaultProvisionerService();
-        assertEquals(1, provisionerService.numberOfWorkers(1));
-        assertEquals(1, provisionerService.numberOfWorkers(2));
-        assertEquals(1, provisionerService.numberOfWorkers(3));
-        assertEquals(2, provisionerService.numberOfWorkers(4));
-        assertEquals(3, provisionerService.numberOfWorkers(7));
-    }
-
-    @Test
     public void testStreamAllocationPlan() {
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demo",
                 4, 2, new DefaultStreamAllocationStrategy(4));

@@ -221,6 +221,50 @@ public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRe
             return false;
         }
 
+        if(startStreamRequestDTO.getThroughputConfig() != null) {
+            if (startStreamRequestDTO.getThroughputConfig().getScheme() == null) {
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.ThroughputConfigDto.scheme");
+                return false;
+            }
+
+            if (startStreamRequestDTO.getThroughputConfig().getScheme() == ThroughputConfigDTO.ThroughputScheme.MANUAL) {
+                if(startStreamRequestDTO.getThroughputConfig().getManualConfig() == null) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.ThroughputConfigDto.manualConfig");
+                    return false;
+                }
+                if (startStreamRequestDTO.getThroughputConfig().getManualConfig().getMaxPartitionsPerWorker() == null) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.ThroughputConfigDto.maxPartitionsPerWorker");
+                    return false;
+                }
+                if (startStreamRequestDTO.getThroughputConfig().getManualConfig().getMaxPartitionsPerWorker() <= 0) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.ThroughputConfigDto.maxPartitionsPerWorker");
+                    return false;
+                }
+                if (startStreamRequestDTO.getThroughputConfig().getManualConfig().getMaxWorkers() != null &&
+                        startStreamRequestDTO.getThroughputConfig().getManualConfig().getMaxWorkers() <= 0) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.ThroughputConfigDto.maxWorkers");
+                    return false;
+                }
+            } else if (startStreamRequestDTO.getThroughputConfig().getScheme() == ThroughputConfigDTO.ThroughputScheme.AUTO) {
+                if(startStreamRequestDTO.getThroughputConfig().getAutoConfig() == null) {
+                    addValidationErrorMessage(constraintValidatorContext,
+                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.ThroughputConfigDto.autoConfig");
+                    return false;
+                }
+
+            } else {
+                addValidationErrorMessage(constraintValidatorContext,
+                        "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.ThroughputConfigDto.missingScheme");
+                return false;
+            }
+
+        }
+
         return validationResult.get();
     }
 
