@@ -5,7 +5,7 @@
 
     <groupId>com.teradata.streams</groupId>
     <artifactId>streams-site-coordinator-parent</artifactId>
-    <version>1.9.1</version>
+    <version>1.9.2-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>Vantage Streams Site Coordinator Parent</name>
@@ -20,7 +20,7 @@
     <scm>
         <url>https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git</url>
         <connection>scm:git:https://${env.GIT_USERNAME}:${env.GIT_PASSWORD}@github.td.teradata.com/vantage-streams/streams-site-coordinator.git</connection>
-        <tag>streams-site-coordinator-parent-1.9.1</tag>
+        <tag>streams-site-coordinator-parent-1.5.0</tag>
     </scm>
 
     <distributionManagement>
