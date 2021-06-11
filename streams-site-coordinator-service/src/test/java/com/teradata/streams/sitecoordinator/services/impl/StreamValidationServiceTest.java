@@ -130,9 +130,9 @@ class StreamValidationServiceTest {
 				= startStreamRequestDTO.getTransformationRules();
 
 		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
-		// mock Event_Id column length is 15 here but the maxLength in transformation rule is 16
+		// mock Event_Id column length is 1 here but the maxLength in transformation rule is 16
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "VARCHAR", 12,
-				true, 12, 0, 15));
+				true, 12, 0, 1));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", 4, true, 10, 0, 0));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", 12, true, 32, 0, 32));
 		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", 12, true, 32, 0, 32));

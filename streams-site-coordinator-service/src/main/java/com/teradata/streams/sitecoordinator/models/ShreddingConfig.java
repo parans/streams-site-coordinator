@@ -24,6 +24,18 @@ public class ShreddingConfig {
 
     public void setTransformationRules(List<RecordFieldTranslationRuleDTO> transformationRules) {
         this.transformationRules = transformationRules;
+        // For QUERYGRID Load Utilities only. QueryGrid requires length to be in BYTES
+        // If adding future loading mechanisms do not require this length in BYTES, then 
+        // this must be refactored and a "loadMech" type parameter should be added to the 
+        // StartStream Request
+        if (this.transformationRules != null) {
+            for (RecordFieldTranslationRuleDTO rule : this.transformationRules) {
+                if (rule.getMaxLength() != null) {
+                    int lengthInBytes = rule.getMaxLength() * 2;
+                    rule.setMaxLength(lengthInBytes);
+                }
+            }
+        }
     }
     
     public static ShreddingConfig from(StartStreamRequestDTO startStreamRequestDTO){
