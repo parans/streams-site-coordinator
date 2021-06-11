@@ -76,6 +76,10 @@
                     <excludes>
                         <exclude>**/*Dto.class</exclude>
                         <exclude>**/*Entity.class</exclude>
+
+                        <!-- Excluding it as it does not have service logic -->
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
+                            interceptors/LoggingContextInterceptor.class</exclude>
                     </excludes>
                 </configuration>
                 <executions>

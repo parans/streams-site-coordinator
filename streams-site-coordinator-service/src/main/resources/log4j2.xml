@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <configuration status="INFO" monitorInterval="10">
+    <Properties>
+        <Property name="applicationName">SiteCoordinator</Property>
+    </Properties>
 
     <appenders>
         <Console name="Console" target="SYSTEM_OUT">
-            <PatternLayout charset="UTF8"
-                           pattern="%d{ISO8601} %p  [%t] %X %C{1.}.%M(%L) - %m%n"/>
-<!--            <PatternLayout charset="UTF8"-->
-<!--                           pattern="%d{ISO8601} %p [$${env:SERVICE_NAME},$${env:SERVICE_VERSION}] [%t] %X %C{1.}.%M(%L) - %m%n"/>-->
+            <PatternLayout charset="UTF8" pattern="%d %-5p ${applicationName} [%25t] %-40.40logger{0} %-40.40M Ln-%-4L ---
+[%notEmpty{CORR:%X{correlationId}}%notEmpty{, STRM:%X{streamId}}%notEmpty{, WRKR:%X{workerId}}%notEmpty{, TASK:%X{taskId}}]
+Message: %msg%n"/>
+
         </Console>
     </appenders>
 
