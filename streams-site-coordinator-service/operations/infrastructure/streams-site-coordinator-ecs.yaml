@@ -15,7 +15,7 @@ Parameters:
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: Streams-SC
+    Default: StreamsSiteCoordinator
 
   InstanceType:
     Description: Which instance type should we use to build the ECS cluster?
@@ -30,18 +30,18 @@ Parameters:
   ClusterMinSize:
     Description: How many min ECS hosts do you want to initially deploy?
     Type: Number
-    Default: 2
+    Default: 1
 
   DesireCount:
     Description: How many no of tasks should be running?
     Type: Number
-    Default: 2
+    Default: 1
 
   VPC:
     Description: Choose which VPC this ECS cluster should be deployed to
     Type: AWS::EC2::VPC::Id
 
-  PublicSubnets:
+  Subnets:
     Description: Choose which subnets this ECS cluster should be deployed to
     Type: CommaDelimitedList
 
@@ -52,7 +52,7 @@ Parameters:
   ECSAMI:
     Description: ECS-Optimized AMI ID
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
-    Default: /aws/service/ecs/optimized-ami/amazon-linux/recommended/image_id
+    Default: /aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id
 
   ASGCreationTimeout:
     Description: Timeout to create autoscaling group
@@ -64,24 +64,67 @@ Parameters:
     Type: String
     Default: PT15M  # Default value is 15 min
 
-Resources:
-  SiteCoordinatorECSCluster:
-    Type: AWS::ECS::Cluster
-    Properties:
-      ClusterName: !Sub ${ServiceName}-Cluster-${Environment}
+  SiteCoordinatorEC2Role:
+    Description: IAM role for EC2 execution
+    Type: String
 
-  SiteCoordinatorAutoScalingGroup:
-    DependsOn: SiteCoordinatorECSCluster
+  SSHKey:
+    Description: Key pair to connect with EC2 instance
+    Type: String
+
+  SiteId:
+    Type: String
+    Description: Site Id (In lower case) in which site-coordinator will be deployed
+
+Resources:
+  SiteCoordinatorInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Path: /
+      Roles:
+        - !Ref 'SiteCoordinatorEC2Role'
+
+  StreamingInstanceLaunchConfiguration:
+    Type: AWS::AutoScaling::LaunchConfiguration
+    Properties:
+      ImageId: !Ref 'ECSAMI'
+      InstanceType: !Ref 'InstanceType'
+      KeyName: !Ref 'SSHKey'
+      SecurityGroups:
+        - !Ref 'SiteCoordinatorSecurityGroup'
+      IamInstanceProfile: !Ref 'SiteCoordinatorInstanceProfile'
+      UserData: !Base64
+        'Fn::Join':
+          - ''
+          - - |
+              #!/bin/bash -x
+            - "echo ECS_CLUSTER="
+            - !Sub '${ServiceName}-Cluster-${SiteId}'
+            - " >> /etc/ecs/ecs.config\n"
+            - "yum install -y aws-cfn-bootstrap\n"
+            - "/opt/aws/bin/cfn-signal -e $? "
+            - "         --stack "
+            - !Ref "AWS::StackName"
+            - "         --resource StreamingAutoScalingGroup "
+            - "         --region "
+            - !Ref 'AWS::Region'
+            - "\n"
+
+  StreamingAutoScalingGroup:
     Type: AWS::AutoScaling::AutoScalingGroup
     Properties:
-      VPCZoneIdentifier: !Ref 'PublicSubnets'
-      LaunchConfigurationName: !Ref 'SiteCoordinatorLaunchConfiguration'
+      VPCZoneIdentifier: !Ref 'Subnets'
+      LaunchConfigurationName: !Ref 'StreamingInstanceLaunchConfiguration'
       MinSize: !Ref 'ClusterMinSize'
       MaxSize: !Ref 'ClusterMaxSize'
       DesiredCapacity: !Ref 'DesireCount'
+      NewInstancesProtectedFromScaleIn: true
+      TerminationPolicies:
+        - ClosestToNextInstanceHour
+        - AllocationStrategy
       Tags:
         - Key: Name
-          Value: !Sub ${ServiceName}-EC2-host
+          Value: !Sub 'Streaming-EC2Host-${Environment}'
           PropagateAtLaunch: true
     CreationPolicy:
       ResourceSignal:
@@ -99,114 +142,40 @@ Resources:
           - ScheduledActions
         WaitOnResourceSignals: true
 
-  SiteCoordinatorLaunchConfiguration:
-    Type: AWS::AutoScaling::LaunchConfiguration
+  ECSCapacityProvider:
+    Type: AWS::ECS::CapacityProvider
+    DependsOn: StreamingAutoScalingGroup
     Properties:
-      ImageId: !Ref 'ECSAMI'
-      InstanceType: !Ref 'InstanceType'
-      SecurityGroups:
-        - !Ref 'SiteCoordinatorSecurityGroup'
-      IamInstanceProfile: !Ref 'SiteCoordinatorInstanceProfile'
-      UserData: !Base64
-        'Fn::Join':
-          - ''
-          - - |
-              #!/bin/bash -x
-            - "echo ECS_CLUSTER="
-            - !Ref 'SiteCoordinatorECSCluster'
-            - " >> /etc/ecs/ecs.config\n"
-            - "yum install -y aws-cfn-bootstrap\n"
-            - "/opt/aws/bin/cfn-signal -e $? "
-            - "         --stack "
-            - !Ref "AWS::StackName"
-            - "         --resource SiteCoordinatorAutoScalingGroup "
-            - "         --region "
-            - !Ref 'AWS::Region'
-            - "\n"
+      AutoScalingGroupProvider:
+        AutoScalingGroupArn: !Ref "StreamingAutoScalingGroup"
+        ManagedScaling:
+          # Maximum no of instance to scale in or out at a time
+          MaximumScalingStepSize: 10
+          # Minimum no of instance to scale in or out at a time
+          MinimumScalingStepSize: 1
+          # To enable managed scaling
+          Status: ENABLED
+          # Target capacity value to apply scaling
+          # We can change TargetCapacity based on size
+          TargetCapacity: 100
+        # To protect instance from termination while scale in operation
+        ManagedTerminationProtection: ENABLED
+      Tags:
+        - Key: environment
+          Value: !Ref "Environment"
 
-  SiteCoordinatorEC2Role: # Will be attached to task to execute it.
-    Type: AWS::IAM::Role
+  SiteCoordinatorECSCluster:
+    Type: AWS::ECS::Cluster
     Properties:
-      Path: /
-      RoleName: !Sub ${ServiceName}-EC2Role-${Environment}
-      AssumeRolePolicyDocument: |
-        {
-          "Statement": [{
-            "Action": "sts:AssumeRole",
-            "Effect": "Allow",
-            "Principal": {
-              "Service": "ec2.amazonaws.com"
-            }
-          }]
-        }
-      ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/service-role/AmazonEC2RoleforSSM
-        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
-      Policies:
-        - PolicyName: ecs-service
-          PolicyDocument: |
-            {
-                "Statement": [{
-                    "Effect": "Allow",
-                    "Action": [
-                        "ecs:CreateCluster",
-                        "ecs:DeregisterContainerInstance",
-                        "ecs:DiscoverPollEndpoint",
-                        "ecs:Poll",
-                        "ecs:RegisterContainerInstance",
-                        "ecs:StartTelemetrySession",
-                        "ecs:Submit*",
-                        "ecr:BatchCheckLayerAvailability",
-                        "ecr:BatchGetImage",
-                        "ecr:GetDownloadUrlForLayer",
-                        "ecr:GetAuthorizationToken"
-                    ],
-                    "Resource": "*"
-                }]
-            }
-  SiteCoordinatorInstanceProfile:
-    Type: AWS::IAM::InstanceProfile
-    Properties:
-      Path: /
-      Roles:
-        - !Ref SiteCoordinatorEC2Role
-
-  SiteCoordinatorServiceAutoScalingRole:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          Action:
-            - "sts:AssumeRole"
-          Effect: Allow
-          Principal:
-            Service:
-              - application-autoscaling.amazonaws.com
-      Path: /
-      Policies:
-        - PolicyName: ecs-service-autoscaling
-          PolicyDocument:
-            Statement:
-              Effect: Allow
-              Action:
-                - application-autoscaling:*
-                - cloudwatch:DescribeAlarms
-                - cloudwatch:PutMetricAlarm
-                - ecs:DescribeServices
-                - ecs:UpdateService
-                - cloudformation:SignalResource
-              Resource: "*"
+      ClusterName: !Sub ${ServiceName}-Cluster-${SiteId}
+      CapacityProviders:
+        - !Ref 'ECSCapacityProvider'
 
 Outputs:
   SiteCoordinatorCluster:
     Description: A reference to the ECS cluster
     Value: !Ref SiteCoordinatorECSCluster
 
-  SCServiceAutoScalingRole:
-    Description: A reference to ECS service auto scaling role
-    Value: !GetAtt SiteCoordinatorServiceAutoScalingRole.Arn
-
   SCAutoScalingGroupName:
     Description: A reference to ECS AutoScaling Group Name
-    Value: !Ref SiteCoordinatorAutoScalingGroup
+    Value: !Ref StreamingAutoScalingGroup

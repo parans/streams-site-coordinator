@@ -16,11 +16,21 @@ Parameters:
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: Streams-SC
+    Default: StreamsSiteCoordinator
 
   VPC:
     Type: AWS::EC2::VPC::Id
     Description: Choose which VPC the security groups should be deployed to
+
+  HostPort:
+    Description: Port on which user will send request
+    Type: Number
+    Default: 443
+
+  ContainerPort:
+    Description: Port on which application will run
+    Type: Number
+    Default: 8443
 
 Resources:
   # This security group defines who/where is allowed to access the EC2 hosts directly.
@@ -31,13 +41,13 @@ Resources:
     Properties:
       VpcId: !Ref VPC
       GroupDescription: Access to the ECS hosts and the tasks/containers that run on them
-      GroupName: ${ServiceName}-ECSSecurityGroup-${Environment}
+      GroupName: !Sub ${ServiceName}-ECSSecurityGroup-${Environment}
       SecurityGroupIngress:
         # Only allow inbound access to ECS from the ELB
         - SourceSecurityGroupId: !Ref SiteCoordinatorALBSecurityGroup
           IpProtocol: tcp
-          FromPort: 443
-          ToPort: 443
+          FromPort: !Ref 'HostPort'
+          ToPort: !Ref 'ContainerPort'
       Tags:
         - Key: Name
           Value: !Sub ${ServiceName}-ECS-Hosts-${Environment}
@@ -49,14 +59,14 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Properties:
       VpcId: !Ref VPC
-      GroupName: ${ServiceName}-ALBSecurityGroup-${Environment}
+      GroupName: !Sub ${ServiceName}-ALBSecurityGroup-${Environment}
       GroupDescription: Access to the load balancer that sits in front of ECS
       SecurityGroupIngress:
         # Allow access from anywhere to our ECS services
         - CidrIp: 0.0.0.0/0
           IpProtocol: tcp
-          FromPort: 443
-          ToPort: 443
+          FromPort: !Ref 'HostPort'
+          ToPort: !Ref 'HostPort'
       Tags:
         - Key: Name
           Value: !Sub ${ServiceName}-LoadBalancers-${Environment}

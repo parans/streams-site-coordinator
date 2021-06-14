@@ -15,7 +15,7 @@ Parameters:
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: Streams-SC
+    Default: StreamsSiteCoordinator
 
   VPC:
     Description: The VPC that the ECS cluster is deployed to
@@ -28,16 +28,7 @@ Parameters:
   DesiredCount:
     Description: How many instances of this task should we run across our cluster?
     Type: Number
-    Default: 2
-
-  SiteCoordinatorListener:
-    Description: The Application Load Balancer listener to register with
-    Type: String
-
-  Path:
-    Description: The path to register with the Application Load Balancer
-    Type: String
-    Default: /
+    Default: 1
 
   SiteCoordinatorContainerPort:
     Description: The port on which service will be running inside the container
@@ -77,63 +68,87 @@ Parameters:
     Type: String
     Default: 'vantage-streams/streams-site-coordinator'
 
+  SiteCoordinatorServiceRole:
+    Description: IAM role for ECS service
+    Type: String
+
+  SiteId:
+    Type: String
+    Description: Site Id (In lower case) in which site-coordinator will be deployed
+
+  WorkerImage:
+    Type: String
+    Description: Docker image path for ingest worker
+
+  LoadBalancerArn:
+    Type: String
+    Description: ALB ARN to attach with ECS cluster
+
 Resources:
   SiteCoordinatorService:
     Type: AWS::ECS::Service
-    DependsOn: SiteCoordinatorListenerRule
+    DependsOn: SiteCoordinatorTaskDefinition
     Properties:
-      Cluster: !Ref SiteCoordinatorCluster
-      ServiceName: !Join
-        - '-'
-        - - !Ref 'ServiceName'
-          - 'Service'
-          - !Ref 'Environment'
-      Role: !Ref SiteCoordinatorServiceRole
-      DesiredCount: !Ref DesiredCount
-      TaskDefinition: !Ref SiteCoordinatorTaskDefinition
+      Cluster: !Ref 'SiteCoordinatorCluster'
+      ServiceName: !Sub '${ServiceName}-Service-${Environment}'
+      DesiredCount: !Ref 'DesiredCount'
+      TaskDefinition: !Ref 'SiteCoordinatorTaskDefinition'
       LoadBalancers:
-        - ContainerName: !Sub ${ServiceName}-service-container-${Environment}
+        - ContainerName: !Sub '${ServiceName}-Container-${Environment}'
           ContainerPort: !Ref 'SiteCoordinatorContainerPort'
           TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
 
   SiteCoordinatorTaskDefinition:
     Type: AWS::ECS::TaskDefinition
+    DependsOn: SiteCoordinatorTargetGroup
     Properties:
-      Family: !Sub ${ServiceName}-service-${Environment}
+      Family: !Sub '${ServiceName}-TaskDefinition-${Environment}'
       ContainerDefinitions:
-        - Name: !Sub ${ServiceName}-service-container-${Environment}
+        - Name: !Sub '${ServiceName}-Container-${Environment}'
           Essential: true
-          Image: !Join
-            - '/'
-            - - !Join
-                - '.'
-                - - !Ref 'DockerImageAccountId'
-                  - 'dkr.ecr'
-                  - !Ref 'DockerRepoRegion'
-                  - 'amazonaws.com'
-              - !Ref 'Environment'
-              - !Ref 'DockerImage'
+          Image: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${DockerImage}'
           Memory: !Ref 'Memory'
           Cpu: !Ref 'CPU'
+          Environment:
+            - Name: SITE-COORDINATOR.SITE.CLUSTER
+              Value: !Sub '${ServiceName}-Cluster-${SiteId}'
+            - Name: SITE-COORDINATOR.SITE.REGION
+              Value: !Ref 'AWS::Region'
+            - Name: SITE-COORDINATOR.SITE.WORKER.IMAGE
+              Value: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${WorkerImage}'
+            - Name: SITE-COORDINATOR.STREAM.ORCHESTRATOR.PLATFORM
+              Value: 'AWS'
+            - Name: SPRING_PROFILES_ACTIVE
+              Value: !Ref 'Environment'
           PortMappings:
             - ContainerPort: !Ref 'SiteCoordinatorContainerPort'
-            - HostPort: !Ref 'SiteCoordinatorHostPort'
+              HostPort: !Ref 'SiteCoordinatorHostPort'
           LogConfiguration:
             LogDriver: awslogs
             Options:
-              awslogs-group: !Ref CloudWatchLogsGroup
-              awslogs-region: !Ref AWS::Region
-              
+              awslogs-group: !Ref 'CloudWatchLogsGroup'
+              awslogs-region: !Ref 'AWS::Region'
+
+  # Log group for site-coordinator
   CloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Ref AWS::StackName
+      LogGroupName: !Sub '${ServiceName}-LogGroup-${Environment}'
+      RetentionInDays: !Ref 'LogRetentionPeriod'
+
+  # Log group for Ingest worker
+  # Can be attached to worker task definition
+  WorkerCloudWatchLogsGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub 'IngestWorker-LogGroup-${Environment}'
       RetentionInDays: !Ref 'LogRetentionPeriod'
 
   SiteCoordinatorTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      VpcId: !Ref VPC
+      Name: 'SiteCoordinator-TG'
+      VpcId: !Ref 'VPC'
       Port: !Ref 'SiteCoordinatorHostPort'
       Protocol: HTTPS
       Matcher:
@@ -144,54 +159,13 @@ Resources:
       HealthCheckTimeoutSeconds: 5
       HealthyThresholdCount: 3
 
-  SiteCoordinatorListenerRule: # This is to allow certain path 
-    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+  SiteCoordinatorALBListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
     Properties:
-      ListenerArn: !Ref 'SiteCoordinatorListener'
-      Priority: 2
-      Conditions:
-        - Field: path-pattern
-          Values:
-            - !Ref Path # Getting path values which needs to be allowed
-      Actions:
-        - TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
-          Type: forward
-
-  SiteCoordinatorServiceRole: # Will be attached to service to manages aws resources
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub ${ServiceName}-service-role
-      Path: /
-      AssumeRolePolicyDocument: |
-        {
-            "Statement": [{
-                "Effect": "Allow",
-                "Principal": { "Service": [ "ecs.amazonaws.com" ]},
-                "Action": [ "sts:AssumeRole" ]
-            }]
-        }
-      Policies:
-        - PolicyName: !Sub ${ServiceName}-service-policy
-          PolicyDocument:
-            {
-              "Version": "2012-10-17",
-              "Statement":
-                [
-                  {
-                    "Effect": "Allow",
-                    "Action":
-                      [
-                        "ec2:AuthorizeSecurityGroupIngress",
-                        "ec2:Describe*",
-                        "elasticloadbalancing:DeregisterInstancesFromLoadBalancer",
-                        "elasticloadbalancing:Describe*",
-                        "elasticloadbalancing:RegisterInstancesWithLoadBalancer",
-                        "elasticloadbalancing:DeregisterTargets",
-                        "elasticloadbalancing:DescribeTargetGroups",
-                        "elasticloadbalancing:DescribeTargetHealth",
-                        "elasticloadbalancing:RegisterTargets"
-                      ],
-                    "Resource": "*"
-                  }
-                ]
-            }
+      # Allowed to access API in ALB
+      LoadBalancerArn: !Ref 'LoadBalancerArn'
+      Port: !Ref 'SiteCoordinatorHostPort'
+      Protocol: HTTP
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
