@@ -65,7 +65,7 @@ pipeline {
                     
                     set -x
                     
-                    mv cert.p12 streams-site-coordinator-service/src/main/resources
+                    mv cert.p12 streams-site-coordinator-service
                     
                     # These exports are used by release plugins
                     export GIT_USERNAME="${STREAMS_SERVICE_CRED_USR}"
