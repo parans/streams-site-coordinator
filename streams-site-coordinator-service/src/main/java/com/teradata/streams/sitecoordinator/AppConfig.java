@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator;
 
+import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
@@ -13,6 +14,8 @@ import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorS
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,10 +41,25 @@ import java.util.concurrent.ScheduledExecutorService;
 @Configuration
 public class AppConfig {
     public static final Logger logger = LoggerFactory.getLogger(AppConfig.class);
+
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
-                .components(new Components())
+                .addSecurityItem(new SecurityRequirement().addList(ServiceConstants.BASIC_AUTH_SECURITY_SCHEME_NAME))
+                .components(new Components()
+                        .addSecuritySchemes(ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME,
+                                new SecurityScheme()
+                                        .name(ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME)
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("bearer")
+                                        .bearerFormat("JWT")
+                        )
+                        .addSecuritySchemes(ServiceConstants.BASIC_AUTH_SECURITY_SCHEME_NAME,
+                                new SecurityScheme()
+                                        .name(ServiceConstants.BASIC_AUTH_SECURITY_SCHEME_NAME)
+                                        .type(SecurityScheme.Type.HTTP)
+                                        .scheme("basic")
+                        ))
                 .info(new Info()
                         .title("Streams Site Coordinator API")
                         .description(

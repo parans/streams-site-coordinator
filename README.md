@@ -100,11 +100,26 @@ If server.ssl.enabled is to true, then we also need to generate the keystore fil
 As TLS is enabled, site-coordinator has been configured to start on the port number 8443
 
 ##How to build changes from streams-site-coordinator-common module
-
+```
 cd to streams-site-coordinator-common folder
 ```
 run mvn clean install , installs the new changes to local maven repository(This should be done to pick up the changes)
 ```
-chnage the version in the pom.xml file of streams-site-coordinator-service folder
+Change the version in the pom.xml file of streams-site-coordinator-service folder
 ```
 To build on jenking push the common jar to https://sdartifact.td.teradata.com/artifactory/list/dependencies-snapshot-sd/com/teradata/streams/streams-site-coordinator-common/ location
+
+Swagger Test UI - [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+
+## How to authenticate APIs in the Local environment
+
+- For APIs with `Basic Authentication`:
+use dummy service user credentials from the application.properties file.
+```
+service.user.name = dummy-username
+service.user.password = dummy-password
+```
+
+- For APIs with `OAuth` enabled:
+Use service user Bearer token. Curl command to generate the JWT token can be found in
+the `Aws Dev secrets manager` with the secret name `StreamsCustomersForTesting`.

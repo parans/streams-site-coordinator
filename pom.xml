@@ -76,10 +76,23 @@
                     <excludes>
                         <exclude>**/*Dto.class</exclude>
                         <exclude>**/*Entity.class</exclude>
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
+                            advices/ExceptionAdvices.class</exclude>
 
                         <!-- Excluding it as it does not have service logic -->
                         <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
                             interceptors/LoggingContextInterceptor.class</exclude>
+
+                        <!-- Security config exclusion -->
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator
+                            /configurations/SecurityConfig.class</exclude>
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
+                            advices/RestAuthenticationEntryPoint.class</exclude>
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
+                            interceptors/FilterChainExceptionHandler.class</exclude>
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
+                            interceptors/CustomJwtAuthenticationConverter.class</exclude>
+
                     </excludes>
                 </configuration>
                 <executions>

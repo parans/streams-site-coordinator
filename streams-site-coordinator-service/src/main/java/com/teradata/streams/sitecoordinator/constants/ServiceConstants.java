@@ -2,6 +2,8 @@ package com.teradata.streams.sitecoordinator.constants;
 
 public class ServiceConstants {
     public static final String APPLICATION_JSON = "application/json";
+    public static final String BEARER_AUTH_SECURITY_SCHEME_NAME = "bearerAuth";
+    public static final String BASIC_AUTH_SECURITY_SCHEME_NAME = "basicAuth";
 
     private ServiceConstants() {
     }

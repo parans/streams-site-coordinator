@@ -6,6 +6,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -99,4 +103,34 @@ public class ExceptionAdvices {
         return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
     }
 
+    /**
+     * Exception Handler for Security
+     */
+    @ExceptionHandler({InsufficientAuthenticationException.class, BadCredentialsException.class,
+            AuthenticationException.class })
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ResponseEntity<ErrorDto> handleAuthenticationException(
+            Throwable ex) {
+        logger.warn("handleAuthenticationException() - reason: {}",ex.getMessage());
+        logger.debug("security filter exception",ex);
+
+        String errorMessage = "Access denied for the given credentials";
+        logger.error(errorMessage, ex);
+        ErrorDto errorResponseDTO = new ErrorDto();
+        errorResponseDTO.setMessage(errorMessage);
+
+        return new ResponseEntity<>(errorResponseDTO, HttpStatus.UNAUTHORIZED);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ResponseEntity<ErrorDto> handleAccessDeniedException(AccessDeniedException ex) {
+        logger.warn("handleAccessDeniedException() - reason: {}",ex.getMessage());
+        logger.debug("security filter exception",ex);
+
+        ErrorDto errorResponseDTO = new ErrorDto();
+        errorResponseDTO.setMessage(ex.getMessage());
+
+        return new ResponseEntity<>(errorResponseDTO, HttpStatus.UNAUTHORIZED);
+    }
 }

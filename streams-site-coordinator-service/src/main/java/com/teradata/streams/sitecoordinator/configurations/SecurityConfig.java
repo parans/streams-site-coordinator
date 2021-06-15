@@ -1,0 +1,142 @@
+package com.teradata.streams.sitecoordinator.configurations;
+
+import com.teradata.streams.sitecoordinator.advices.RestAuthenticationEntryPoint;
+import com.teradata.streams.sitecoordinator.interceptors.CustomJwtAuthenticationConverter;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+import org.springframework.security.config.annotation.method.configuration.EnableGlobalMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.builders.WebSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+@EnableWebSecurity
+@EnableGlobalMethodSecurity(prePostEnabled = true, securedEnabled = true, proxyTargetClass = true)
+public class SecurityConfig extends WebSecurityConfigurerAdapter {
+
+    @Configuration
+    @Order(1)
+    public static class BasicAuthSecurityConfig extends WebSecurityConfigurerAdapter {
+
+        @Value("${service.user.name}")
+        private String serviceUserName;
+
+        @Value("${service.user.password.encoded}")
+        private String encodedServiceUserPassword;
+
+        @Autowired
+        private RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+
+       /**
+        * Ignore security:
+        * ----------------
+        * Config to ignore endpoints that needn't be secured.
+        * If the swagger endpoints are not ignored from spring security, then a login form
+        * will be displayed when you hit the swagger url in the browser.
+        * */
+        @Override
+        public void configure(WebSecurity web)  {
+            web.ignoring().antMatchers(
+                    "/v3/api-docs/**",
+                    "/swagger-ui.html/**",
+                    "/swagger-ui/**",
+                    "/actuator/**"); // TODO: secure actuator endpoint
+        }
+
+        /**
+         * In-memory auth config for basic authentication:
+         * -----------------------------------------------
+         * Validates user provided credentials against the in-memory username/password configured here.
+         * Note: The password must be encoded with BCryptPasswordEncoder before storing it in the secrets manager.
+         * Spring security 5 does not recommend storing passwords in plain text. NoOpPasswordEncoder is thus deprecated.
+         * For more info: @see https://www.baeldung.com/spring-security-5-default-password-encoder
+         */
+        @Override
+        public void configure(AuthenticationManagerBuilder auth) throws Exception {
+            auth.inMemoryAuthentication()
+                    .passwordEncoder(new BCryptPasswordEncoder())
+                    .withUser(serviceUserName)
+                    .password(encodedServiceUserPassword)
+                    .roles("WORKER");
+        }
+
+        /**
+         * Basic auth security config:
+         * ---------------------------
+         * This configuration will be applied to those requests that match the regex Matcher pattern of
+         * requestMatcher object. Further, all valid requests that match the above pattern will be filtered using
+         * mvcMatchers and appropriate authentication and authorization rules are applied. Any request that does not
+         * match the specified patterns is denied access.
+         * CSRF is disabled so that the CsrfFilter will not return a forbidden response when it does not find a csrf
+         * token in the request header. By default, HttpSession will be enabled and Spring security skips
+         * re-authentication of credentials if the request is already authenticated in the existing session.
+         */
+        @Override
+        protected void configure(HttpSecurity http) throws Exception {
+            String[] allowList = {"/api/v1/streams/**"};
+
+            http
+                    .csrf().disable()
+                    .requestMatchers()
+                    .regexMatchers("^((?!start|stop).)*$")
+                    .and()
+                    .authorizeRequests()
+                    .mvcMatchers(allowList).authenticated()
+                    .anyRequest().denyAll()
+                    .and()
+                    .httpBasic()
+                    .authenticationEntryPoint(restAuthenticationEntryPoint)
+                    .and()
+                    .exceptionHandling();
+
+        }
+    }
+
+    /**
+     * JWT auth security config:
+     * -------------------------
+     * This configuration will be applied to those requests that match the regex Matcher pattern of
+     * requestMatcher object. Further, all valid requests that match the above pattern will be filtered using
+     * mvcMatchers and appropriate authentication and authorization rules are applied. CSRF is disabled so that
+     * the CsrfFilter will not return a forbidden response when it does not find a csrf token in the request header.
+     * By default, HttpSession will be enabled and Spring security skips re-authentication of JWT token if the
+     * request is already authenticated in the existing session. Whitelist new URLs by adding it in the
+     * authorizeRequest's mvcMatchers. Any request that does not match the specified patterns is denied access.
+     */
+    @Configuration
+    @Order(2)
+    public static class JwtAuthSecurityConfig extends WebSecurityConfigurerAdapter {
+
+        @Autowired
+        private RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+
+        @Autowired
+        private CustomJwtAuthenticationConverter customJwtAuthenticationConverter;
+
+
+        @Override
+        protected void configure(HttpSecurity http) throws Exception {
+            String[] allowList = {"/api/v1/streams/start", "/api/v1/streams/**/stop" };
+
+            http
+                    .csrf().disable()
+                    .requestMatchers()
+                    .mvcMatchers("/api/v1/streams/**")
+                    .and()
+                    .exceptionHandling()
+                    .authenticationEntryPoint(restAuthenticationEntryPoint)
+                    .and()
+                    .authorizeRequests()
+                    .mvcMatchers(allowList).authenticated() // whitelist
+                    .anyRequest().denyAll() // any request - blacklisted
+                    .and()
+                    .oauth2ResourceServer()
+                    .jwt()
+                    .jwtAuthenticationConverter(customJwtAuthenticationConverter);
+        }
+    }
+}

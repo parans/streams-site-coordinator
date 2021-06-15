@@ -24,6 +24,9 @@ Message: %msg%n"/>
         <Logger name="com.teradata.streams.sitecoordinator.services.scheduler" level="INFO" additivity="false">
             <AppenderRef ref="Console"/>
         </Logger>
+        <Logger name="org.springframework.security" level="INFO" additivity="false">
+            <AppenderRef ref="Console"/>
+        </Logger>
     </loggers>
 
 </configuration>

@@ -1,7 +1,9 @@
 package com.teradata.streams.sitecoordinator.controllers;
 
+import com.teradata.streams.api.common.external.annotations.IsStreamServiceUser;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.common.dto.ErrorDTO;
+import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
@@ -15,6 +17,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +40,7 @@ import java.util.List;
         "<br/><strong>Consumer: Control Plane</strong>")
 public class StreamController {
 
-    Logger logger = LoggerFactory.getLogger(StreamController.class);
+    private static final Logger logger = LoggerFactory.getLogger(StreamController.class);
 
     @Autowired
     private StreamManager streamManager;
@@ -48,7 +51,8 @@ public class StreamController {
     @Autowired
     private ErrorAggregatorService errorAggregatorService;
 
-    @Operation(summary = "Start Stream")
+    @IsStreamServiceUser
+    @Operation(summary = "Start Stream", security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
     @ApiResponses(value = {
             @ApiResponse(responseCode = "202", description = "Start stream operation accepted"),
             @ApiResponse(responseCode = "404",
@@ -59,7 +63,7 @@ public class StreamController {
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
     @PostMapping(value = "/start", consumes = MediaType.APPLICATION_JSON_VALUE)
-    private ResponseEntity<StreamStatusDTO> startStream(
+    public ResponseEntity<StreamStatusDTO> startStream(
             @Valid @RequestBody StartStreamRequestDTO startStreamRequestDTO
     ) throws InvalidConfigException {
         logger.info("Request received to start StreamDTO {}" , startStreamRequestDTO);
@@ -72,7 +76,8 @@ public class StreamController {
         }}, HttpStatus.ACCEPTED);
     }
 
-    @Operation(summary = "Stop Stream")
+    @IsStreamServiceUser
+    @Operation(summary = "Stop Stream", security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Successfully Updated Stream"),
             @ApiResponse(responseCode = "404",
@@ -81,7 +86,7 @@ public class StreamController {
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
     @PostMapping(value = "/{streamId}/stop", consumes = MediaType.ALL_VALUE)
-    private ResponseEntity<Void> stopStream(
+    public ResponseEntity<Void> stopStream(
             @PathVariable String streamId
     ) throws InvalidConfigException {
         logger.info("Request received to stop streamId {}", streamId);
@@ -114,7 +119,7 @@ public class StreamController {
             @ApiResponse(responseCode = "401", description = "Unauthorized",
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
     })
-    private ResponseEntity<Void> postStreamMetrics(
+    public ResponseEntity<Void> postStreamMetrics(
             @Valid @RequestBody MetricEventDto metricEventDto) {
 
         metricService.postMetric(metricEventDto);

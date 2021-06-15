@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.controllers;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.teradata.streams.api.common.external.constants.StreamAuthorities;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventType;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -100,6 +102,7 @@ public class StreamControllerTest {
     }
     
     @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
     void testStopStreamUsesStreamStatusAsStopped() throws Exception {
         MockHttpServletRequestBuilder requestBuilder =
                 MockMvcRequestBuilders.post(STOP_STREAM_API_ENDPOINT.replace("{streamId}", "stream123"));
