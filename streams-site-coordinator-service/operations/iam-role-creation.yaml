@@ -48,6 +48,7 @@ Resources:
                 Action:
                   - ecs:RegisterTaskDefinition
                   - secretsmanager:GetSecretValue
+                Resource: "*"
 
   # Role to attach with Autoscaling group
   StreamAutoscalingRole:
@@ -133,4 +134,4 @@ Resources:
     Type: 'AWS::IAM::ServiceLinkedRole'
     Properties:
       AWSServiceName: ecs.amazonaws.com
-      Description: Service linked role for ECS
+      Description: Role to enable Amazon ECS to manage your cluster.
