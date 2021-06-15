@@ -19,6 +19,9 @@ Parameters:
     Type: String
 
 Resources:
+  # Role which is attached to instance
+  # Used for getting Docker image and pushing logs to cloudwatch
+  # Used for execution of tasks
   StreamExecutionRole:
     Type: 'AWS::IAM::Role'
     Properties:
@@ -33,29 +36,39 @@ Resources:
             Action:
               - 'sts:AssumeRole'
       ManagedPolicyArns:
-              - arn:aws:iam::aws:policy/service-role/AmazonEC2ContainerServiceforEC2Role
+        - arn:aws:iam::aws:policy/service-role/AmazonEC2ContainerServiceforEC2Role
       Path: "/"
+      Policies:
+        - PolicyName: "StreamTaskExecutionPolicy"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: VisualEditor0
+                Effect: Allow
+                Action:
+                  - ecs:RegisterTaskDefinition
+                  - secretsmanager:GetSecretValue
 
+  # Role to attach with Autoscaling group
   StreamAutoscalingRole:
     Type: "AWS::IAM::Role"
-    Properties: 
-      AssumeRolePolicyDocument: 
+    Properties:
+      AssumeRolePolicyDocument:
         Version: "2012-10-17"
-        Statement: 
-          - 
-            Effect: "Allow"
-            Principal: 
-              Service: 
+        Statement:
+          - Effect: "Allow"
+            Principal:
+              Service:
                 - "ec2.amazonaws.com"
                 - "ecs-tasks.amazonaws.com"
-            Action: 
+            Action:
               - "sts:AssumeRole"
       Path: "/"
       Policies:
         - PolicyName: "StreamAutoscalingPolicy"
-          PolicyDocument: 
+          PolicyDocument:
             Version: "2012-10-17"
-            Statement: 
+            Statement:
               - Sid: VisualEditor0
                 Effect: Allow
                 Action: application-autoscaling:*
@@ -63,57 +76,57 @@ Resources:
               - Sid: VisualEditor1
                 Effect: Allow
                 Action:
-                - ecs:UpdateService
-                - cloudwatch:PutMetricAlarm
-                - cloudwatch:DescribeAlarms
-                - cloudformation:SignalResource
-                - ecs:DescribeServices
+                  - ecs:UpdateService
+                  - cloudwatch:PutMetricAlarm
+                  - cloudwatch:DescribeAlarms
+                  - cloudformation:SignalResource
+                  - ecs:DescribeServices
                 Resource:
-                - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/*/*
-                - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/StreamsSiteCoordinator-Service-${Environment}
-                - !Sub arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:*
+                  - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/*/*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/StreamsSiteCoordinator-Service-${Environment}
+                  - !Sub arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:*
 
-  StreamECSTaskRole: 
+  # Role which has the permission for code running on cluster
+  StreamECSTaskRole:
     Type: "AWS::IAM::Role"
-    Properties: 
-      AssumeRolePolicyDocument: 
+    Properties:
+      AssumeRolePolicyDocument:
         Version: "2012-10-17"
-        Statement: 
-          - 
-            Effect: "Allow"
-            Principal: 
-              Service: 
+        Statement:
+          - Effect: "Allow"
+            Principal:
+              Service:
                 - "ec2.amazonaws.com"
                 - "ecs-tasks.amazonaws.com"
-            Action: 
+            Action:
               - "sts:AssumeRole"
       Path: "/"
       Policies:
         - PolicyName: "StreamECSTaskPolicy"
-          PolicyDocument: 
+          PolicyDocument:
             Version: "2012-10-17"
-            Statement: 
+            Statement:
               - Sid: VisualEditor0
                 Effect: Allow
                 Action:
-                - ecs:Poll
-                - ecs:StartTelemetrySession
-                - ecr:GetDownloadUrlForLayer
-                - ecr:BatchGetImage
-                - ecs:RegisterContainerInstance
-                - ecs:Submit*
-                - ecs:DeregisterContainerInstance
-                - ecr:BatchCheckLayerAvailability
-                - secretsmanager:GetSecretValue
+                  - ecs:Poll
+                  - ecs:StartTelemetrySession
+                  - ecr:GetDownloadUrlForLayer
+                  - ecr:BatchGetImage
+                  - ecs:RegisterContainerInstance
+                  - ecs:Submit*
+                  - ecs:DeregisterContainerInstance
+                  - ecr:BatchCheckLayerAvailability
+                  - secretsmanager:GetSecretValue
                 Resource:
-                - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/*
-                - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:container-instance/*
-                - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/StreamsSiteCoordinator-Cluster-${SiteId}
+                  - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:container-instance/*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/StreamsSiteCoordinator-Cluster-${SiteId}
               - Sid: VisualEditor1
                 Effect: Allow
                 Action:
-                - ecs:DiscoverPollEndpoint
-                - ecr:GetAuthorizationToken
+                  - ecs:DiscoverPollEndpoint
+                  - ecr:GetAuthorizationToken
                 Resource: "*"
 
   BasicSLR:
