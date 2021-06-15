@@ -1,0 +1,123 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Parameters:
+  Environment:
+    Description: Environment to deploy service
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - stable
+      - preprod
+      - prod
+
+  SiteId:
+    Description: Site Id(In lower case)
+    Type: String
+
+  StreamsServiceAccountID:
+    Description: Stream AWS Service Account Id
+    Type: String
+
+Resources:
+  StreamExecutionRole:
+    Type: 'AWS::IAM::Role'
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service:
+                - "ec2.amazonaws.com"
+                - "ecs-tasks.amazonaws.com"
+            Action:
+              - 'sts:AssumeRole'
+      ManagedPolicyArns:
+              - arn:aws:iam::aws:policy/service-role/AmazonEC2ContainerServiceforEC2Role
+      Path: "/"
+
+  StreamAutoscalingRole:
+    Type: "AWS::IAM::Role"
+    Properties: 
+      AssumeRolePolicyDocument: 
+        Version: "2012-10-17"
+        Statement: 
+          - 
+            Effect: "Allow"
+            Principal: 
+              Service: 
+                - "ec2.amazonaws.com"
+                - "ecs-tasks.amazonaws.com"
+            Action: 
+              - "sts:AssumeRole"
+      Path: "/"
+      Policies:
+        - PolicyName: "StreamAutoscalingPolicy"
+          PolicyDocument: 
+            Version: "2012-10-17"
+            Statement: 
+              - Sid: VisualEditor0
+                Effect: Allow
+                Action: application-autoscaling:*
+                Resource: "*"
+              - Sid: VisualEditor1
+                Effect: Allow
+                Action:
+                - ecs:UpdateService
+                - cloudwatch:PutMetricAlarm
+                - cloudwatch:DescribeAlarms
+                - cloudformation:SignalResource
+                - ecs:DescribeServices
+                Resource:
+                - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/*/*
+                - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/StreamsSiteCoordinator-Service-${Environment}
+                - !Sub arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:*
+
+  StreamECSTaskRole: 
+    Type: "AWS::IAM::Role"
+    Properties: 
+      AssumeRolePolicyDocument: 
+        Version: "2012-10-17"
+        Statement: 
+          - 
+            Effect: "Allow"
+            Principal: 
+              Service: 
+                - "ec2.amazonaws.com"
+                - "ecs-tasks.amazonaws.com"
+            Action: 
+              - "sts:AssumeRole"
+      Path: "/"
+      Policies:
+        - PolicyName: "StreamECSTaskPolicy"
+          PolicyDocument: 
+            Version: "2012-10-17"
+            Statement: 
+              - Sid: VisualEditor0
+                Effect: Allow
+                Action:
+                - ecs:Poll
+                - ecs:StartTelemetrySession
+                - ecr:GetDownloadUrlForLayer
+                - ecr:BatchGetImage
+                - ecs:RegisterContainerInstance
+                - ecs:Submit*
+                - ecs:DeregisterContainerInstance
+                - ecr:BatchCheckLayerAvailability
+                - secretsmanager:GetSecretValue
+                Resource:
+                - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/*
+                - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:container-instance/*
+                - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/StreamsSiteCoordinator-Cluster-${SiteId}
+              - Sid: VisualEditor1
+                Effect: Allow
+                Action:
+                - ecs:DiscoverPollEndpoint
+                - ecr:GetAuthorizationToken
+                Resource: "*"
+
+  BasicSLR:
+    Type: 'AWS::IAM::ServiceLinkedRole'
+    Properties:
+      AWSServiceName: ecs.amazonaws.com
+      Description: Service linked role for ECS
