@@ -120,6 +120,8 @@ Resources:
               Value: 'AWS'
             - Name: SPRING_PROFILES_ACTIVE
               Value: !Ref 'Environment'
+            - Name: AWS.SECRETSMANAGER.ENABLED
+              Value: 'true'
           PortMappings:
             - ContainerPort: !Ref 'SiteCoordinatorContainerPort'
               HostPort: !Ref 'SiteCoordinatorHostPort'

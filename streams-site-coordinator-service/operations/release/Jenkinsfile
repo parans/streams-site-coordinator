@@ -43,8 +43,8 @@ pipeline {
                         sdartifact.td.teradata.com:7002
            
                     # Downloading ACM Private Certificate and preparing the keystore in pkcs12 format
-                    aws secretsmanager get-secret-value --secret-id /vantage-streams/private-certificate | jq '.SecretString' \
-                        | tr -d '"' | tr -s ' ' | sed 's/\\\\n/\\n/g' | sed -e :a -e '/./,$!d;/^\\n*$/{$d;N;};/\\n$/ba'\
+                    aws secretsmanager get-secret-value --secret-id /vantage-streams/private-certificate | jq -r '.SecretString' \
+                        | sed 's/\\\\n/\\n/g' | sed -e :a -e '/./,$!d;/^\\n*$/{$d;N;};/\\n$/ba'\
                         >> acm_cert.pem
                     
                     # tr -d '"' is trimming the " character encapsulating the secret string
@@ -54,8 +54,7 @@ pipeline {
                     # the 2nd sed command is removing any n number of extra emtpy lines at the beginning or end of file
                     
                     aws secretsmanager get-secret-value --secret-id /vantage-streams/private-certificate-key \
-                        | jq '.SecretString' | tr -d '"' | tr -s ' ' \
-                        | sed 's/\\\\n/\\n/g' | sed -e :a -e '/./,$!d;/^\\n*$/{$d;N;};/\\n$/ba'>> acm_cert_pvt_key.pem
+                        | jq -r '.SecretString' | sed 's/\\\\n/\\n/g' | sed -e :a -e '/./,$!d;/^\\n*$/{$d;N;};/\\n$/ba'>> acm_cert_pvt_key.pem
                     
                     set +x
                     

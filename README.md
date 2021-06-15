@@ -87,29 +87,57 @@ To disable TLS while running the server in localhost set the below property to f
 ```
 server.ssl.enabled=false
 ```
-One can also pass it as an environment variable while running the jar:
+## How to enable TLS in localhost:
+
+**Step 1**: If you want to run it with TLS enabled, then you need to generate the keystore certificate.
+You can generate the keystore certificate by running the shell script:
+
 ```
-mvn -Dserver.ssl.enabled=true -Dserver.ssl.key-store-password=samplepassword spring-boot:run 
+streams-site-coordinator-service/operations/pkcs12-cert-generator.sh
 ```
-Or while building the project:
+###### NOTE:
+Export your AWS credentials before running the script as it fetches the pem encoded certificates
+stored in secrets manager.
+
+**Step 2**: Copy the generated __cert.p12__ to **_streams-site-coordinator-service/src/main/resources_**.
+
+**Step 3**: Update the below properties in the **application.properties**:
+
 ```
-mvn -Dserver.ssl.enabled=true -Dserver.ssl.key-store-password=samplepassword clean install
+server.ssl.enabled=true
+server.ssl.key-store-password=copy_password_printed_by_bash_script
 ```
-If server.ssl.enabled is to true, then we also need to generate the keystore file.
+
+The keystore password will be printed on executing the script **_streams-site-coordinator-service/operations/keystore-generator.sh_**
 
 As TLS is enabled, site-coordinator has been configured to start on the port number 8443
 
-##How to build changes from streams-site-coordinator-common module
+## How to build changes from streams-site-coordinator-common module
+
 ```
 cd to streams-site-coordinator-common folder
-```
 run mvn clean install , installs the new changes to local maven repository(This should be done to pick up the changes)
 ```
 Change the version in the pom.xml file of streams-site-coordinator-service folder
-```
+
 To build on jenking push the common jar to https://sdartifact.td.teradata.com/artifactory/list/dependencies-snapshot-sd/com/teradata/streams/streams-site-coordinator-common/ location
 
-Swagger Test UI - [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+Swagger Test UI - [https://localhost:8443/swagger-ui.html](http://localhost:8443/swagger-ui.html)
+
+## How to setup a particular profile in localhost
+
+While running in local we can set the appropriate values in the **application.properties** and build the project using **_mvn clean install_**
+
+While deployment, in the task definition we can specify the profile by setting the SPRING_PROFILES_ACTIVE to the appropriate stage as a container environment variable.
+
+(in our case: **dev** will map to _application-dev.properties_, **stable** will map it to _application-stable.properties_, so on.)
+
+While running in local, you can choose a particular profile by passing **_-Dspring.profiles.active_** while running the project, like this:
+```
+mvn  -Dspring.profiles.active=dev spring-boot:run
+```
+Or you can also set the property **spring.profiles.active=some_profile** in the **application.properties** to use a specific profile instead of the default
+and then run mvn clean install, to reflect that in the docker image that is built as a part of maven build.
 
 ## How to authenticate APIs in the Local environment
 

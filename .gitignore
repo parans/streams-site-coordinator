@@ -54,5 +54,6 @@ Thumbs.db
 # Generated licenses
 licenses/
 
-# Keystore certificate
+# Certificates
 *.p12
+*.pem
