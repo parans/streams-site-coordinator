@@ -10,7 +10,6 @@ import com.teradata.streams.sitecoordinator.services.impl.AwsWorkerOrchestratorS
 import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServiceImpl;
 import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorService;
-
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -21,14 +20,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.event.EventListener;
 import org.springframework.context.support.ReloadableResourceBundleMessageSource;
-import org.springframework.core.env.Environment;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import javax.annotation.PreDestroy;
@@ -174,6 +171,11 @@ public class AppConfig {
             return properties;
         }
         ClassLoader loader = Thread.currentThread().getContextClassLoader();
+
+        if (loader == null) {
+            throw new IllegalStateException("Couldn't get classloader instance");
+        }
+
         Properties properties = new Properties();
         try (InputStream resourceStream = loader.getResourceAsStream("application.properties")) {
             properties.load(resourceStream);
