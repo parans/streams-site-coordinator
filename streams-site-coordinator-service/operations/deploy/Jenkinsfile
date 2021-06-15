@@ -1,0 +1,125 @@
+#!/usr/bin/env groovy
+pipeline {
+    parameters {
+        choice(
+                name: 'STAGE',
+                choices: ['dev', 'stable', 'preprod'],
+                description: 'The environment name (will not allow deploy on prod)'
+        )
+        string(
+                defaultValue: '1.7.0',
+                name: 'RELEASE_VERSION',
+                trim: true
+        )
+        choice(
+                name: 'REGION',
+                choices: ['us-west-2', 'us-west-1', 'us-east-1', 'us-east-2', 'ap-south-1', 'ap-east-1', 'ap-south-1',
+                          'ap-northeast-3', 'ap-northeast-2', 'ap-southeast-1', 'ap-southeast-2', 'ap-northeast-1',
+                          'ca-central-1', 'cn-north-1', 'cn-northwest-1', 'eu-central-1', 'eu-west-1', 'eu-west-2',
+                          'eu-south-1', 'eu-west-3', 'eu-north-1', 'me-south-1', 'sa-east-1'],
+                description: 'Specify the stack creation region.'
+        )
+    }
+    agent {
+        docker {
+            image 'sdartifact.td.teradata.com:7001/streams-service/streams-build-image'
+            args '-v /var/run/docker.sock:/var/run/docker.sock'
+        }
+    }
+    environment {
+        AWS_ACCESS_KEY_ID=credentials("streams-svc-usr-aws-access-key-${params.STAGE}")
+        AWS_SECRET_ACCESS_KEY=credentials("streams-svc-usr-aws-secret-key-${params.STAGE}")
+        AWS_DEFAULT_REGION="${params.REGION}"
+    }
+    stages {
+        stage("Initialization") {
+            steps {
+                script {
+                    switch("${params.STAGE}") {
+                        case "dev":
+                            ACCOUNT_ID = "839396675571"
+                            break
+                        case "stable":
+                            ACCOUNT_ID = "839396675571"
+                            break
+                        case "preprod":
+                            ACCOUNT_ID = "323454339580"
+                            break
+                        default:
+                            ACCOUNT_ID = "839396675571"
+                            break
+                    }
+                }
+            }
+        }
+        stage('Pull Image from SDArtifact') {
+            steps {
+                sh """
+                    docker pull \
+                    sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${params.RELEASE_VERSION}
+                """
+            }
+        }
+        stage('Push Image to service account ECR') {
+            steps {
+                pushImageToECR()
+            }
+        }
+        stage('Deploy to dev or stable') {
+            when {
+                expression { params.STAGE ==~ /(dev|stable)/ }
+            }
+            steps {
+                sh "aws ecs update-service --cluster StreamsSiteCoordinator-Cluster-${params.STAGE} \
+                    --service StreamsSiteCoordinator-Service-${params.STAGE} --force-new-deployment"
+            }
+        }
+        stage('Deploy to preprod') {
+            when {
+                expression { params.STAGE ==~ /(preprod)/ }
+            }
+            environment {
+                // Need to have preprod site user stored on jenkins
+                AWS_ACCESS_KEY_ID = credentials("streams-svc-usr-aws-access-key-${params.STAGE}-site")
+                AWS_SECRET_ACCESS_KEY = credentials("streams-svc-usr-aws-secret-key-${params.STAGE}-site")
+            }
+            steps {
+                sh "aws ecs update-service --cluster StreamsSiteCoordinator-Cluster-${params.STAGE} \
+                    --service StreamsSiteCoordinator-Service-${params.STAGE} --force-new-deployment"
+            }
+        }
+    }
+    post {
+        always {
+            sh 'rm -rf *'
+        }
+        success{
+            slackSend channel: '#vantage-streams-jenkins',
+                    color: "good",
+                    message: "Job ${currentBuild.fullDisplayName} has finished successfully!" +
+                            "\nBuild URL: ${env.BUILD_URL} \n"
+        }
+        failure {
+            slackSend channel: '#vantage-streams-jenkins',
+                 color: "bad",
+                 message: "@here Job ${currentBuild.fullDisplayName} failed. Build URL ${env.BUILD_URL}"
+        }
+    }
+}
+
+def pushImageToECR() {
+    script {
+        ECR_URI = "${ACCOUNT_ID}.dkr.ecr.${params.REGION}.amazonaws.com"
+        
+        sh """
+            docker tag \
+            sdartifact.td.teradata.com:7001/streams-service/streams-api-service:${params.RELEASE_VERSION} \
+            ${ECR_URI}/${params.STAGE}/vantage-streams/api-service:latest
+                
+            aws ecr get-login-password --region ${params.REGION} | docker login --username AWS \
+                   --password-stdin ${ECR_URI}
+                   
+            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/api-service:latest
+        """
+    }
+}
