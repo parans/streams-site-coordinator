@@ -111,7 +111,7 @@ public class StreamValidationService {
                 return;
             }
             // Check SQL Type Name
-            if(!tableColumnInfo.getSqlType().equalsIgnoreCase(recordFieldTranslationRuleDTO.getDataType())){
+            if(!validateMatchingColumnType(recordFieldTranslationRuleDTO.getDataType(), tableColumnInfo.getSqlType())){
                 recordFieldTranslationRuleDTO.setRuleValid(false);
                 recordFieldTranslationRuleDTO.setValidationError(String.format(
                         "DB Table column data type does not match targetColumn, %s != %s ",
@@ -223,6 +223,55 @@ public class StreamValidationService {
                     +validationFailureReport);
         }
 
+    }
+
+    public static boolean validateMatchingColumnType(String dtoDataType, String tableDataType) {
+        // checking for valid pseudonyms.
+        if (isCharacterType(dtoDataType)) {
+            return isCharacterType(tableDataType);
+        } else if (isIntegerType(dtoDataType)) {
+            return isIntegerType(tableDataType);
+        } else if (isDecimalType(dtoDataType)) {
+            return isDecimalType(tableDataType);
+        } else if (isFloatType(dtoDataType)) {
+            return isFloatType(tableDataType);
+        } else {
+            return tableDataType.equalsIgnoreCase(dtoDataType);
+        }
+    }
+
+    // CHAR, CHARACTER
+    private static boolean isCharacterType(String type) {
+        return (
+            type.equalsIgnoreCase("CHAR") ||
+            type.equalsIgnoreCase("CHARACTER")
+        );
+    }
+
+        // INT, INTEGER
+        private static boolean isIntegerType(String type) {
+            return (
+                type.equalsIgnoreCase("INT") ||
+                type.equalsIgnoreCase("INTEGER")
+            );
+        }
+
+    // NUMERIC, DECIMAL, DEC
+    private static boolean isDecimalType(String type) {
+        return (
+            type.equalsIgnoreCase("DECIMAL") ||
+            type.equalsIgnoreCase("DEC") ||
+            type.equalsIgnoreCase("NUMERIC")
+        );
+    }
+
+        // FLOAT, REAL, DOUBLE PRECISION
+    private static boolean isFloatType(String type) {
+        return (
+            type.equalsIgnoreCase("FLOAT") ||
+            type.equalsIgnoreCase("REAL") ||
+            type.equalsIgnoreCase("DOUBLE PRECISION")
+        );
     }
 
     /**

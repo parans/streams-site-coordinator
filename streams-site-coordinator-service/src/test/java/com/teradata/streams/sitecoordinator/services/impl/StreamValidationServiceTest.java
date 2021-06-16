@@ -301,4 +301,178 @@ class StreamValidationServiceTest {
 		assertNotNull(properties.get("key.deserializer"));
 	}
 
+	@Test
+	void testValidateMatchingColumnTypeCHAR() {
+		String val = "CHAR";
+		String columnVal = "CHAR";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "CHARACTER";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeCHARACTER() {
+		String val = "CHARACTER";
+		String columnVal = "CHARACTER";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "CHAR";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeINTEGER() {
+		String val = "INTEGER";
+		String columnVal = "INTEGER";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "INT";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeINT() {
+		String val = "INT";
+		String columnVal = "INT";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "INTEGER";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeDECIMAL() {
+		String val = "DECIMAL";
+		String columnVal = "DECIMAL";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "DEC";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "NUMERIC";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeDEC() {
+		String val = "DEC";
+		String columnVal = "DEC";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "DECIMAL";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "NUMERIC";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeNUMERIC() {
+		String val = "NUMERIC";
+		String columnVal = "NUMERIC";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "DECIMAL";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "DEC";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeFLOAT() {
+		String val = "FLOAT";
+		String columnVal = "FLOAT";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "REAL";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "DOUBLE PRECISION";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeREAL() {
+		String val = "REAL";
+		String columnVal = "REAL";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "FLOAT";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "DOUBLE PRECISION";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
+
+	@Test
+	void testValidateMatchingColumnTypeDOUBLE_PRECISION() {
+		String val = "DOUBLE PRECISION";
+		String columnVal = "DOUBLE PRECISION";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "FLOAT";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "REAL";
+
+		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
+
+		columnVal = "invalid";
+		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
+	}
 }
