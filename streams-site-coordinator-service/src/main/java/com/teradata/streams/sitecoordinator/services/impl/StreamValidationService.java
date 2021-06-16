@@ -119,12 +119,14 @@ public class StreamValidationService {
                 return;
             }
             // Check Column length for SQL_TYPES_WITH_VAR_LENGTH types
-            if(SQL_TYPES_WITH_VAR_LENGTH.contains(tableColumnInfo.getSqlType()) &&
-                    tableColumnInfo.getLength() * 2 < recordFieldTranslationRuleDTO.getMaxLength()){
+            if(recordFieldTranslationRuleDTO.getMaxLength() != null &&
+                    SQL_TYPES_WITH_VAR_LENGTH.contains(tableColumnInfo.getSqlType()) &&
+                    tableColumnInfo.getLength() * 2 < recordFieldTranslationRuleDTO.getMaxLength()) {
+
                 recordFieldTranslationRuleDTO.setRuleValid(false);
                 recordFieldTranslationRuleDTO.setValidationError(String.format(
-                        "DB Table column length less than mapping value maxLength, %s < %s ",
-                        tableColumnInfo.getLength(),recordFieldTranslationRuleDTO.getMaxLength()));
+                    "DB Table column length less than mapping value maxLength, %s < %s ",
+                    tableColumnInfo.getLength(),recordFieldTranslationRuleDTO.getMaxLength()));
                 return;
             }
 
