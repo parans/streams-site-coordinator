@@ -8,6 +8,9 @@ pipeline {
     environment {
         ARTIFACTORY_API_USER = "va230079"
         ARTIFACTORY_API_KEY = credentials("artifactory-api-key")
+        AWS_ACCESS_KEY_ID=credentials("streams-svc-usr-aws-access-key-dev")
+        AWS_SECRET_ACCESS_KEY=credentials("streams-svc-usr-aws-secret-key-dev")
+        AWS_DEFAULT_REGION="${params.REGION}"
     }
     stages {
         stage('Checkout') {

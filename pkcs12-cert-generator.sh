@@ -11,3 +11,7 @@ export CERT_PASSWORD=$(aws secretsmanager get-secret-value --secret-id /vantage-
 openssl pkcs12 -export -out cert.p12 -in acm_cert.pem -inkey  acm_cert_pvt_key.pem -passout pass:$CERT_PASSWORD -passin pass:$CERT_PASSWORD
 
 echo $CERT_PASSWORD
+
+mv cert.p12 streams-site-coordinator-service
+
+rm -f acm_cert.pem acm_cert_pvt_key.pem
