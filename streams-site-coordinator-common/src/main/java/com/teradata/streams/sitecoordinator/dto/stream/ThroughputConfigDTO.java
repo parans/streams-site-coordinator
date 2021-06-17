@@ -3,7 +3,6 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotNull;
-import java.util.List;
 
 @Schema(
         name = "ThroughputConfig",
@@ -26,9 +25,9 @@ public class ThroughputConfigDTO {
         private Integer maxWorkers;
 
         @NotNull(message = "manualThroughputSchemeConfig -> maxPartitionsPerWorker should not be null")
-        @Schema(name="maxPartitonsPerWorker",
-                example = "3",
-                description = "this param indicates how many partitions to allocate per worker")
+        @Schema(name="maxPartitionsPerWorker",
+                description = "this param indicates how many partitions to allocate per worker",
+                example = "3")
         private Integer maxPartitionsPerWorker;
 
         public Integer getMaxWorkers() {
@@ -46,6 +45,14 @@ public class ThroughputConfigDTO {
         public void setMaxPartitionsPerWorker(Integer maxPartitionsPerWorker) {
             this.maxPartitionsPerWorker = maxPartitionsPerWorker;
         }
+
+        @Override
+        public String toString() {
+            return "ManualThroughputSchemeConfig{" +
+                    "maxWorkers=" + maxWorkers +
+                    ", maxPartitionsPerWorker=" + maxPartitionsPerWorker +
+                    '}';
+        }
     }
 
     public static class AutoThroughputSchemeConfig {
@@ -61,6 +68,13 @@ public class ThroughputConfigDTO {
 
         public void setProvisioningModel(ProvisioningModel provisioningModel) {
             this.provisioningModel = provisioningModel;
+        }
+
+        @Override
+        public String toString() {
+            return "AutoThroughputSchemeConfig{" +
+                    "provisioningModel=" + provisioningModel +
+                    '}';
         }
     }
 
@@ -100,5 +114,14 @@ public class ThroughputConfigDTO {
 
     public void setAutoConfig(AutoThroughputSchemeConfig autoConfig) {
         this.autoConfig = autoConfig;
+    }
+
+    @Override
+    public String toString() {
+        return "ThroughputConfigDTO{" +
+                "scheme=" + scheme +
+                ", manualConfig=" + manualConfig +
+                ", autoConfig=" + autoConfig +
+                '}';
     }
 }
