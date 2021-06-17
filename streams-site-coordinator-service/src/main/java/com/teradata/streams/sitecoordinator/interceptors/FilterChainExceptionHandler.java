@@ -32,6 +32,9 @@ public class FilterChainExceptionHandler extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         try {
+            String authHeader = request.getHeader("Authorization");
+            log.debug("Authorization header: {}",authHeader);
+
             filterChain.doFilter(request, response);
         } catch (Exception e) {
             log.error("Spring Security Filter Chain Exception:", e);
