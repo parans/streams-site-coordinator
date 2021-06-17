@@ -124,7 +124,7 @@ Resources:
         - AllocationStrategy
       Tags:
         - Key: Name
-          Value: !Sub 'Streaming-EC2Host-${Environment}'
+          Value: !Sub 'Streaming-EC2Host-${SiteId}'
           PropagateAtLaunch: true
     CreationPolicy:
       ResourceSignal:
