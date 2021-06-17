@@ -188,7 +188,8 @@ Resources:
           - 'DockerImageAccountId'
         DockerRepoRegion: "us-west-2"
         DockerImage: 'vantage-streams/streams-site-coordinator'
-        SiteCoordinatorServiceRole: !Ref 'ECSTaskRole'
+        SiteCoordinatorTaskRole: !Ref 'ECSTaskRole'
+        SiteCoordinatorExecutionRole: !Ref 'EC2ExecutionRole'
         SiteId: !Ref 'SiteId'
         WorkerImage: 'vantage-streams/ingest-worker'
         LoadBalancerArn: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBOutput

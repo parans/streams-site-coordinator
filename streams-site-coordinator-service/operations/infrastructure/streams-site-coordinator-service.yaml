@@ -68,8 +68,12 @@ Parameters:
     Type: String
     Default: 'vantage-streams/streams-site-coordinator'
 
-  SiteCoordinatorServiceRole:
-    Description: IAM role for ECS service
+  SiteCoordinatorTaskRole:
+    Description: IAM role for ECS service task role
+    Type: String
+
+  SiteCoordinatorExecutionRole:
+    Description: IAM role for ECS service execution role
     Type: String
 
   SiteId:
@@ -108,6 +112,8 @@ Resources:
           Essential: true
           Image: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${DockerImage}'
           Memory: !Ref 'Memory'
+          TaskRoleArn: !Ref SiteCoordinatorTaskRole
+          ExecutionRoleArn: !Ref SiteCoordinatorExecutionRole
           Cpu: !Ref 'CPU'
           Environment:
             - Name: SITE-COORDINATOR.SITE.CLUSTER
