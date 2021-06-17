@@ -72,8 +72,11 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.worker.memory:256}")
     private String memory;
     
-    @Value("${site-coordinator.site.worker.role:ecsTaskExecutionRole}")
+    @Value("${site-coordinator.site.worker.execution.role:workerTaskExecutionRole}")
     private String executionRoleArn;
+
+    @Value("${site-coordinator.site.worker.task.role:workerTaskExecutionRole}")
+    private String taskRoleArn;
     
     @Value("${site-coordinator.site.worker.image:839396675571.dkr.ecr.us-west-1.amazonaws.com/streams-ingest-worker}")
     private String ingestWorkerImageName;
@@ -237,7 +240,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                 .withCpu(cpus)
                 .withMemory(memory)
                 .withExecutionRoleArn(executionRoleArn)
-                .withTaskRoleArn(executionRoleArn)
+                .withTaskRoleArn(taskRoleArn)
                 .withFamily(taskDefinitionName(stream.getId()))
                 .withVolumes(volumes);
 
