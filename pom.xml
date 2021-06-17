@@ -74,10 +74,16 @@
                 <version>0.8.6</version>
                 <configuration>
                     <excludes>
+                        <exclude>**/*DTO.class</exclude>
                         <exclude>**/*Dto.class</exclude>
                         <exclude>**/*Entity.class</exclude>
                         <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
                             advices/ExceptionAdvices.class</exclude>
+                        <exclude>**/*Exception.class</exclude>
+                        <exclude>streams-site-coordinator-common/src/main/java/com/teradata/streams/common/dto/*.class</exclude>
+                        <exclude>streams-site-coordinator-common/src/main/java/com/teradata/streams/worker/dto/*.class</exclude>
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/advices/ExceptionAdvices.class</exclude>
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/examples/*.class</exclude>
 
                         <!-- Excluding it as it does not have service logic -->
                         <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
