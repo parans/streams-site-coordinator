@@ -167,7 +167,7 @@ Resources:
   SiteCoordinatorECSCluster:
     Type: AWS::ECS::Cluster
     Properties:
-      ClusterName: !Sub ${ServiceName}-Cluster-${SiteId}
+      ClusterName: !Sub Streams-Cluster-${SiteId}
       CapacityProviders:
         - !Ref 'ECSCapacityProvider'
 
