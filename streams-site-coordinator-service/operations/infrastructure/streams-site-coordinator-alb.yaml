@@ -3,20 +3,10 @@ Description: >
   We create them in a seperate nested template,
   so it can be referenced by all of the other nested templates.
 Parameters:
-  Environment:
-    Description: Environment to deploy service
-    Type: String
-    Default: dev
-    AllowedValues:
-      - dev
-      - stable
-      - preprod
-      - prod
-
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: Streams-SC
+    Default: StreamsSiteCoordinator
 
   VPC:
     Type: AWS::EC2::VPC::Id
@@ -30,18 +20,22 @@ Parameters:
     Description: Select the Security Group to apply to the Application Load Balancer
     Type: AWS::EC2::SecurityGroup::Id
 
+  SiteId:
+    Type: String
+    Description: Site Id (In lower case) in which site-coordinator will be deployed
+
 Resources:
   SiteCoordinatorLoadBalancer:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
     Properties:
-      Name: !Sub '${ServiceName}-ALB-${Environment}'
+      Name: !Sub '${ServiceName}-ALB-${SiteId}'
       Scheme: internal
       Subnets: !Ref 'Subnets'
       SecurityGroups:
         - !Ref 'SiteCoordinatorALBSecurityGroup'
       Tags:
         - Key: Name
-          Value: !Sub '${ServiceName}-ALB-${Environment}'
+          Value: !Sub '${ServiceName}-ALB-${SiteId}'
 
 Outputs:
   SiteCoordinatorALBOutput:

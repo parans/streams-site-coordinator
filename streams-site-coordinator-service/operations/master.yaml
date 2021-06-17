@@ -96,8 +96,8 @@ Resources:
     Properties:
       TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-security-group.yaml
       Parameters:
-        Environment: !Ref 'Environment'
         VPC: !Ref 'VPC'
+        SiteId: !Ref 'SiteId'
         HostPort: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
@@ -112,8 +112,8 @@ Resources:
     Properties:
       TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-alb.yaml
       Parameters:
-        Environment: !Ref 'Environment'
         VPC: !Ref 'VPC'
+        SiteId: !Ref 'SiteId'
         Subnets: !Join
           - ","
           - !Ref 'Subnets'

@@ -90,11 +90,11 @@ Resources:
     DependsOn: SiteCoordinatorTaskDefinition
     Properties:
       Cluster: !Ref 'SiteCoordinatorCluster'
-      ServiceName: !Sub '${ServiceName}-Service-${Environment}'
+      ServiceName: !Sub '${ServiceName}-Service-${SiteId}'
       DesiredCount: !Ref 'DesiredCount'
       TaskDefinition: !Ref 'SiteCoordinatorTaskDefinition'
       LoadBalancers:
-        - ContainerName: !Sub '${ServiceName}-Container-${Environment}'
+        - ContainerName: !Sub '${ServiceName}-Container-${SiteId}'
           ContainerPort: !Ref 'SiteCoordinatorContainerPort'
           TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
 
@@ -102,9 +102,9 @@ Resources:
     Type: AWS::ECS::TaskDefinition
     DependsOn: SiteCoordinatorTargetGroup
     Properties:
-      Family: !Sub '${ServiceName}-TaskDefinition-${Environment}'
+      Family: !Sub '${ServiceName}-TaskDefinition-${SiteId}'
       ContainerDefinitions:
-        - Name: !Sub '${ServiceName}-Container-${Environment}'
+        - Name: !Sub '${ServiceName}-Container-${SiteId}'
           Essential: true
           Image: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${DockerImage}'
           Memory: !Ref 'Memory'
@@ -135,7 +135,7 @@ Resources:
   CloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub '${ServiceName}-LogGroup-${Environment}'
+      LogGroupName: !Sub '${ServiceName}-LogGroup-${SiteId}'
       RetentionInDays: !Ref 'LogRetentionPeriod'
 
   # Log group for Ingest worker
@@ -143,13 +143,13 @@ Resources:
   WorkerCloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub 'IngestWorker-LogGroup-${Environment}'
+      LogGroupName: !Sub 'IngestWorker-LogGroup-${SiteId}'
       RetentionInDays: !Ref 'LogRetentionPeriod'
 
   SiteCoordinatorTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      Name: 'SiteCoordinator-TG'
+      Name: !Sub 'SC-TG-${SiteId}'
       VpcId: !Ref 'VPC'
       Port: !Ref 'SiteCoordinatorHostPort'
       Protocol: HTTPS

@@ -3,16 +3,6 @@ Description: >
   We create them in a seperate nested template, so they can be referenced
   by all of the other nested templates.
 Parameters:
-  Environment:
-    Description: Environment to deploy service
-    Type: String
-    Default: dev
-    AllowedValues:
-      - dev
-      - stable
-      - preprod
-      - prod
-
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
@@ -32,6 +22,10 @@ Parameters:
     Type: Number
     Default: 8443
 
+  SiteId:
+    Type: String
+    Description: Site Id (In lower case) in which site-coordinator will be deployed
+
 Resources:
   # This security group defines who/where is allowed to access the EC2 hosts directly.
   # By default we're just allowing access from the load balancer.  If you want to SSH
@@ -41,7 +35,7 @@ Resources:
     Properties:
       VpcId: !Ref VPC
       GroupDescription: Access to the ECS hosts and the tasks/containers that run on them
-      GroupName: !Sub ${ServiceName}-ECSSecurityGroup-${Environment}
+      GroupName: !Sub ${ServiceName}-ECSSecurityGroup-${SiteId}
       SecurityGroupIngress:
         # Only allow inbound access to ECS from the ELB
         - SourceSecurityGroupId: !Ref SiteCoordinatorALBSecurityGroup
@@ -50,7 +44,7 @@ Resources:
           ToPort: !Ref 'ContainerPort'
       Tags:
         - Key: Name
-          Value: !Sub ${ServiceName}-ECS-Hosts-${Environment}
+          Value: !Sub ${ServiceName}-ECS-Hosts-${SiteId}
 
   # This security group defines who/where is allowed to access the Application Load Balancer.
   # By default, we've opened this up to the public internet (0.0.0.0/0) but can you restrict
@@ -59,7 +53,7 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Properties:
       VpcId: !Ref VPC
-      GroupName: !Sub ${ServiceName}-ALBSecurityGroup-${Environment}
+      GroupName: !Sub ${ServiceName}-ALBSecurityGroup-${SiteId}
       GroupDescription: Access to the load balancer that sits in front of ECS
       SecurityGroupIngress:
         # Allow access from anywhere to our ECS services
@@ -69,7 +63,7 @@ Resources:
           ToPort: !Ref 'HostPort'
       Tags:
         - Key: Name
-          Value: !Sub ${ServiceName}-LoadBalancers-${Environment}
+          Value: !Sub ${ServiceName}-LoadBalancers-${SiteId}
 
 Outputs:
   SiteCoordinatorECSHostSecurityGroupOutput:
