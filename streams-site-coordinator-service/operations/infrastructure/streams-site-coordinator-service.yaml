@@ -111,17 +111,17 @@ Resources:
     DependsOn: SiteCoordinatorTargetGroup
     Properties:
       Family: !Sub '${ServiceName}-TaskDefinition-${SiteId}'
+      TaskRoleArn: !Ref SiteCoordinatorTaskRole
+      ExecutionRoleArn: !Ref SiteCoordinatorExecutionRole
       ContainerDefinitions:
         - Name: !Sub '${ServiceName}-Container-${SiteId}'
           Essential: true
           Image: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${DockerImage}'
           Memory: !Ref 'Memory'
-          TaskRoleArn: !Ref SiteCoordinatorTaskRole
-          ExecutionRoleArn: !Ref SiteCoordinatorExecutionRole
           Cpu: !Ref 'CPU'
           Environment:
             - Name: SITE-COORDINATOR.SITE.CLUSTER
-              Value: !Sub '${ServiceName}-Cluster-${SiteId}'
+              Value: !Sub 'Streams-Cluster-${SiteId}'
             - Name: SITE-COORDINATOR.SITE.REGION
               Value: !Ref 'AWS::Region'
             - Name: SITE-COORDINATOR.SITE.WORKER.IMAGE
@@ -153,7 +153,7 @@ Resources:
   WorkerCloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub 'IngestWorker-LogGroup-${SiteId}'
+      LogGroupName: !Sub '/ecs/Streams-Cluster-${SiteId}/worker'
       RetentionInDays: !Ref 'LogRetentionPeriod'
 
   SiteCoordinatorTargetGroup:
