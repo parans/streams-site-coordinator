@@ -39,6 +39,10 @@ Parameters:
     Type: String
     Description: Site Id (In lower case) in which site-coordinator will be deployed
 
+  IAMCertificate:
+    Description: SSL public certificate for secure communication
+    Type: String
+
 Mappings:
   EnvProperties:
     "dev":
@@ -192,4 +196,5 @@ Resources:
         SiteCoordinatorExecutionRole: !Ref 'EC2ExecutionRole'
         SiteId: !Ref 'SiteId'
         WorkerImage: 'vantage-streams/ingest-worker'
+        IAMCertificate: !Ref 'IAMCertificate'
         LoadBalancerArn: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBOutput

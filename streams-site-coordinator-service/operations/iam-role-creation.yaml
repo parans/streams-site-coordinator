@@ -84,7 +84,7 @@ Resources:
                   - ecs:DescribeServices
                 Resource:
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/*/*
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/StreamsSiteCoordinator-Service-${Environment}
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/Streams*
                   - !Sub arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:*
 
   # Role which has the permission for code running on cluster
@@ -122,7 +122,7 @@ Resources:
                 Resource:
                   - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:container-instance/*
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/StreamsSiteCoordinator-Cluster-${SiteId}
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/Streams-Cluster-${SiteId}
               - Sid: VisualEditor1
                 Effect: Allow
                 Action:

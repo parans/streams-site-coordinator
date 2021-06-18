@@ -88,6 +88,10 @@ Parameters:
     Type: String
     Description: ALB ARN to attach with ECS cluster
 
+  IAMCertificate:
+    Description: SSL public certificate ARN for secure communication
+    Type: String
+
 Resources:
   SiteCoordinatorService:
     Type: AWS::ECS::Service
@@ -173,7 +177,10 @@ Resources:
       # Allowed to access API in ALB
       LoadBalancerArn: !Ref 'LoadBalancerArn'
       Port: !Ref 'SiteCoordinatorHostPort'
-      Protocol: HTTP
+      Protocol: HTTPS
+      SslPolicy: 'ELBSecurityPolicy-TLS-1-2-Ext-2018-06'
+      Certificates:
+        - CertificateArn: !Ref 'IAMCertificate'
       DefaultActions:
         - Type: forward
           TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
