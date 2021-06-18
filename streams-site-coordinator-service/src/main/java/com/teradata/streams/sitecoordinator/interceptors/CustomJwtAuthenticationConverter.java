@@ -1,7 +1,6 @@
 package com.teradata.streams.sitecoordinator.interceptors;
 
 import com.teradata.streams.api.common.external.constants.StreamAuthorities;
-import net.minidev.json.JSONArray;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
@@ -12,16 +11,19 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
-import java.util.stream.Collectors;
+import java.util.Collections;
 
 @Component
 public class CustomJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
-    @Value("${jwt.claim.service-user.roles}")
-    private String serviceUserRolePath;
+    @Value("${jwt.claim.service-user.standard-subject}")
+    private String serviceUserStandardSubjectClaim;
 
-    @Value("${valid.stream.service-user.roles}")
-    private String validServiceUserRoles;
+    @Value("${valid.stream.service-user.customer-id}")
+    private String validCustomerId;
+
+    @Value("${service.user.name}")
+    private String validServiceUserName;
 
     @Override
     public AbstractAuthenticationToken convert(final Jwt jwt) {
@@ -30,19 +32,16 @@ public class CustomJwtAuthenticationConverter implements Converter<Jwt, Abstract
 
     private Collection<? extends GrantedAuthority> extractAuthorities(final Jwt jwt) {
 
-        JSONArray jsonArray = jwt.getClaim(serviceUserRolePath);
+        String sub = jwt.getClaim(serviceUserStandardSubjectClaim);
 
-        return jsonArray.stream()
-                .map(this::mapAuthorities)
-                .collect(Collectors.toList());
+        return Collections.singletonList(this.mapAuthorities(sub));
     }
 
-    private SimpleGrantedAuthority mapAuthorities(Object role) {
+    private SimpleGrantedAuthority mapAuthorities(String sub) {
 
-        if (validServiceUserRoles.contains(role.toString())) {
+        if (sub.equals(validCustomerId+"|"+validServiceUserName)) {
             return new SimpleGrantedAuthority(StreamAuthorities.SERVICE);
         }
-
         return null;
     }
 }

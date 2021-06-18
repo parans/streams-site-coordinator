@@ -147,7 +147,15 @@ use dummy service user credentials from the application.properties file.
 service.user.name = dummy-username
 service.user.password = dummy-password
 ```
+If you want to test with actual service user credentials, update the above properties. Also,
+encode the service user password with [bcrpyt encoder](https://www.browserling.com/tools/bcrypt) and
+set the encoded value in 
+```
+service.user.password.encoded = <bcrypt-encoded-serviceuser-password>
+```
 
 - For APIs with `OAuth` enabled:
 Use service user Bearer token. Curl command to generate the JWT token can be found in
-the `Aws Dev secrets manager` with the secret name `StreamsCustomersForTesting`.
+the `Aws Dev secrets manager` with the secret name `StreamsCustomersForTesting`. Set the service username in
+  the `service.user.name` property in the application.properties.
+  
