@@ -42,6 +42,27 @@ Resources:
           IpProtocol: tcp
           FromPort: !Ref 'HostPort'
           ToPort: !Ref 'ContainerPort'
+        - SourceSecurityGroupId: !Ref Ec2IntraComSecurityGroup
+          IpProtocol: tcp
+          FromPort: 0
+          ToPort: 65535
+      Tags:
+        - Key: Name
+          Value: !Sub ${ServiceName}-ECS-Hosts-${SiteId}
+
+  # A security group to allow communication from worker to site coordinator
+  Ec2IntraComSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      VpcId: !Ref VPC
+      GroupDescription: Access to the ECS hosts and the tasks/containers that run on them
+      GroupName: !Sub Streams-IntraComm-ECSSecurityGroup-${SiteId}
+      SecurityGroupIngress:
+        # Only allow inbound access to ECS from the ELB
+        - SourceSecurityGroupId: !Ref SiteCoordinatorALBSecurityGroup
+          IpProtocol: tcp
+          FromPort: !Ref 'HostPort'
+          ToPort: !Ref 'ContainerPort'
         - SourceSecurityGroupId: !Ref SiteCoordinatorECSHostSecurityGroup
           IpProtocol: tcp
           FromPort: 0
