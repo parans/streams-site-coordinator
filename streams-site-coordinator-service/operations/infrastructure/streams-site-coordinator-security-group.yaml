@@ -42,6 +42,10 @@ Resources:
           IpProtocol: tcp
           FromPort: !Ref 'HostPort'
           ToPort: !Ref 'ContainerPort'
+        - SourceSecurityGroupId: !Ref SiteCoordinatorECSHostSecurityGroup
+          IpProtocol: tcp
+          FromPort: 0
+          ToPort: 65535
       Tags:
         - Key: Name
           Value: !Sub ${ServiceName}-ECS-Hosts-${SiteId}

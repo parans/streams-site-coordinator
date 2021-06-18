@@ -18,6 +18,10 @@ Parameters:
     Type: AWS::EC2::VPC::Id
     Description: Choose in which VPC, Application will be deployed
 
+  EcosystemSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Provide Ecosystem Security Group Id.
+
   Subnets:
     Type: List<AWS::EC2::Subnet::Id>
     Description: Choose public subnet ids
@@ -72,7 +76,7 @@ Mappings:
     "preprod":
       "DesiredCapacity": 1
       "MaxSize": 2
-      "InstanceType": "c5n.xlarge"
+      "InstanceType": "c5n.2xlarge"
       "DockerImageAccountId": "323454339580"
       "MaxCapacity": 100
       "MinCapacity": 1
@@ -84,7 +88,7 @@ Mappings:
     "prod":
       "DesiredCapacity": 1
       "MaxSize": 2
-      "InstanceType": "c5n.xlarge"
+      "InstanceType": "c5n.2xlarge"
       "DockerImageAccountId": "<ProdAccId>"
       "MaxCapacity": 100
       "MinCapacity": 1
@@ -151,6 +155,7 @@ Resources:
           - !Ref 'Subnets'
         SiteCoordinatorSecurityGroup: !GetAtt SiteCoordinatorSecurityGroups.Outputs.SiteCoordinatorECSHostSecurityGroupOutput
         SiteCoordinatorEC2Role: !Ref 'EC2ExecutionRole'
+        EcosystemSecurityGroupId: !Ref 'EcosystemSecurityGroup'
         SSHKey: !Ref 'SSHKey'
         SiteId: !Ref 'SiteId'
 
