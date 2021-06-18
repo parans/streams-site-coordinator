@@ -67,7 +67,6 @@ public class StartStreamRequestDTO {
             description = "Table name and mapping rules")
     private TargetTableConfDTO targetTableConf;
 
-    @NotNull(message = "StartStreamRequest->transformationRules should not be null")
     @Schema(name = "transformationRules",
             example = "[\n" +
                     "    {\n" +

@@ -27,6 +27,26 @@ public class MockModels {
 		return mapper.readValue(classLoader
 				.getResource("samples/ss-dto-01.json"),StartStreamRequestDTO.class);
 	}
+	
+	public StartStreamRequestDTO getValidRawBinaryStartStreamDTO() throws IOException {
+		ClassLoader classLoader = MockModels.class.getClassLoader();
+		if (classLoader == null) {
+			throw new InvalidObjectException("classLoader is null, object represents a primitive type or void.");
+		}
+
+		return mapper.readValue(classLoader
+				.getResource("samples/ss-dto-04.json"),StartStreamRequestDTO.class);
+	}
+	
+	public StartStreamRequestDTO getValidRawTextStartStreamDTO() throws IOException {
+		ClassLoader classLoader = MockModels.class.getClassLoader();
+		if (classLoader == null) {
+			throw new InvalidObjectException("classLoader is null, object represents a primitive type or void.");
+		}
+
+		return mapper.readValue(classLoader
+				.getResource("samples/ss-dto-05.json"),StartStreamRequestDTO.class);
+	}
 
 	public StartStreamRequestDTO getDecimalTestStartStreamDTO() throws IOException {
 		ClassLoader classLoader = MockModels.class.getClassLoader();
@@ -61,5 +81,19 @@ public class MockModels {
 				1, new DefaultStreamAllocationStrategy(1));
 		sap.setWorkerIds(Collections.singletonList("worker0"));
 		return sap;
+	}
+	
+	public StreamResource getRawBinaryStreamWithPlan() throws IOException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidRawBinaryStartStreamDTO();
+		StreamResource stream = new StreamResource(startStreamRequestDTO);
+		stream.setStreamAllocationPlan(getPlan(stream.getId()));
+		return stream;
+	}
+	
+	public StreamResource getRawTextStreamWithPlan() throws IOException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidRawTextStartStreamDTO();
+		StreamResource stream = new StreamResource(startStreamRequestDTO);
+		stream.setStreamAllocationPlan(getPlan(stream.getId()));
+		return stream;
 	}
 }

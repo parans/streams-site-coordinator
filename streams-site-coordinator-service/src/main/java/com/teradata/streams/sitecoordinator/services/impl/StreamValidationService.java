@@ -4,9 +4,12 @@ import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO.DataFormat;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DBTableColumnMetadata;
 import com.teradata.streams.sitecoordinator.models.KafkaStreamSourceConfig;
+import com.teradata.streams.sitecoordinator.models.ShreddingConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import org.slf4j.Logger;
@@ -96,114 +99,19 @@ public class StreamValidationService {
 
     // rewrite this 
     static void validateTranslationRulesAgainstTableColumnInfo(String streamId,
-            List<DBTableColumnMetadata> dbTableColumnMetadataList,
-            List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList) throws InvalidConfigException {
+                                                               List<DBTableColumnMetadata> dbTableColumnMetadataList,
+                                                               ShreddingConfig shreddingConfig) throws InvalidConfigException {
+        List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = shreddingConfig.getTransformationRules();
         final Map<String, DBTableColumnMetadata> dbTableColumnInfoMap =
                 dbTableColumnMetadataList.stream().collect(Collectors.toMap(item -> item.getName().toUpperCase(), item -> item));
-        // Run Validation on each column mapping rule
-        recordFieldTranslationRuleDTOList.forEach(recordFieldTranslationRuleDTO -> {
-            String columnNameUpper = recordFieldTranslationRuleDTO.getTargetColumn().toUpperCase();
-            DBTableColumnMetadata tableColumnInfo = dbTableColumnInfoMap.get(columnNameUpper);
-            // Check if Column exists in target db table
-            if (tableColumnInfo == null) {
-                recordFieldTranslationRuleDTO.setRuleValid(false);
-                recordFieldTranslationRuleDTO.setValidationError("DB Table does not have column with targetColumn name");
-                return;
-            }
-            // Check SQL Type Name
-            if(!validateMatchingColumnType(recordFieldTranslationRuleDTO.getDataType(), tableColumnInfo.getSqlType())){
-                recordFieldTranslationRuleDTO.setRuleValid(false);
-                recordFieldTranslationRuleDTO.setValidationError(String.format(
-                        "DB Table column data type does not match targetColumn, %s != %s ",
-                        tableColumnInfo.getSqlType(),recordFieldTranslationRuleDTO.getDataType()));
-                return;
-            }
-            // Check Column length for SQL_TYPES_WITH_VAR_LENGTH types
-            if(recordFieldTranslationRuleDTO.getMaxLength() != null &&
-                    SQL_TYPES_WITH_VAR_LENGTH.contains(tableColumnInfo.getSqlType()) &&
-                    tableColumnInfo.getLength() * 2 < recordFieldTranslationRuleDTO.getMaxLength()) {
 
-                recordFieldTranslationRuleDTO.setRuleValid(false);
-                recordFieldTranslationRuleDTO.setValidationError(String.format(
-                    "DB Table column length less than mapping value maxLength, %s < %s ",
-                    tableColumnInfo.getLength(),recordFieldTranslationRuleDTO.getMaxLength()));
-                return;
-            }
-
-            if(SQL_TYPES_WITH_PRECISION_SCALE.contains(recordFieldTranslationRuleDTO.getDataType())){
-                // precision validation 
-                if (tableColumnInfo.getPrecision() == null) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                            "DB Table column has no settable precision for this column, %s of type %s ",
-                            tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
-                    return;
-                }
-                
-                if (recordFieldTranslationRuleDTO.getPrecision() != null && recordFieldTranslationRuleDTO.getPrecision() > tableColumnInfo.getPrecision()) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                        "DB Table column precision less than mapping value precision, %s < %s ",
-                        tableColumnInfo.getPrecision(),recordFieldTranslationRuleDTO.getPrecision()));
-                    return;  
-                }
-                
-                if (recordFieldTranslationRuleDTO.getPrecision() == null) {
-                    recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
-                }
-            
-                // scale validation
-
-                if (tableColumnInfo.getScale() == null) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                            "DB Table column has no settable scale for this column, %s of type %s ",
-                            tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
-                    return;
-                }
-                
-                if (recordFieldTranslationRuleDTO.getScale() != null && recordFieldTranslationRuleDTO.getScale() > tableColumnInfo.getScale()) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                        "DB Table column scale less than mapping value scale, %s < %s ",
-                        tableColumnInfo.getScale(),recordFieldTranslationRuleDTO.getScale()));
-                    return;  
-                }
-                
-                if (recordFieldTranslationRuleDTO.getScale() == null) {
-                    recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
-                }
-
-                if (recordFieldTranslationRuleDTO.getPrecision() < recordFieldTranslationRuleDTO.getScale()) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                        "Data mapping column's precision less than mapping column's scale, %s < %s ",
-                        recordFieldTranslationRuleDTO.getPrecision(),recordFieldTranslationRuleDTO.getScale()));
-                    return; 
-                }
-            }
-            
-            // Nullable Check
-            if(!recordFieldTranslationRuleDTO.getRequired() && !tableColumnInfo.getNullable()){
-                recordFieldTranslationRuleDTO.setRuleValid(false);
-                recordFieldTranslationRuleDTO.setValidationError(
-                        "DB Table column is NOT NULLABLE but recordFieldTranslationRuleDTO->required is false");
-                return;
-            }
-
-            // At this point the rule is valid.
-            // Matching the translation rule precision and scale to the one coming from Database table
-            // metadata
-            if (recordFieldTranslationRuleDTO.getPrecision() == null) {
-                recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
-            }
-            if (recordFieldTranslationRuleDTO.getScale() == null) {
-                recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
-            }
-            recordFieldTranslationRuleDTO.setRuleValid(true);
-            // Save java.Sql.Type code for later use
-            recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
-        });
+        DataFormat dataFormat = shreddingConfig.getStreamRecordParsingConfigDTO().getDataFormat();
+        if (dataFormat == DataFormat.RAW_BINARY || dataFormat == DataFormat.RAW_TEXT) {
+            validateTranslationRulesForRawColumns(dbTableColumnInfoMap, shreddingConfig);
+        }
+        else {
+            validateTranslationRulesForStructuredColumns(dbTableColumnInfoMap, recordFieldTranslationRuleDTOList);
+        }
 
         boolean result = recordFieldTranslationRuleDTOList
                 .stream()
@@ -277,6 +185,25 @@ public class StreamValidationService {
     }
 
     /**
+     * Validates rules against the database table. Should only be used for structured formats
+     * @param streamId Stream id
+     * @param dbTableColumnMetadataList column metadata
+     * @param translationRules Translation rules for structured data
+     * @throws InvalidConfigException
+     */
+    static void validateTranslationRulesAgainstTableColumnInfo(String streamId,
+                                                               List<DBTableColumnMetadata> dbTableColumnMetadataList,
+                                                               List<RecordFieldTranslationRuleDTO> translationRules) throws InvalidConfigException {
+        ShreddingConfig shreddingConfig = new ShreddingConfig();
+        shreddingConfig.setTransformationRules(translationRules);
+        StreamRecordParsingConfigDTO streamRecordParsingConfigDTO = new StreamRecordParsingConfigDTO();
+        // The format just needs to be any structured one, so JSON works
+        streamRecordParsingConfigDTO.setDataFormat(DataFormat.JSON);
+        shreddingConfig.setStreamRecordParsingConfigDTO(streamRecordParsingConfigDTO);
+        validateTranslationRulesAgainstTableColumnInfo(streamId, dbTableColumnMetadataList, shreddingConfig);
+    }
+
+    /**
      * Validates the columns specified in the stream records translation rules
      * @param stream The stream
      * @throws InvalidConfigException when one or more translation rules mismatch the target table column definition
@@ -287,12 +214,8 @@ public class StreamValidationService {
         String tableName = stream.getTargetTableConf().getTableName();
         // Get column metadata
         List<DBTableColumnMetadata> dbTableColumnMetadataList = getTableColumnMetadata(stream,tableName);
-        // Get record field translation rules
-        List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = stream
-                .getShreddingConfig()
-                .getTransformationRules();
         // Validate translation rules against Table column metadata. If this fails it will throw an exception
-        validateTranslationRulesAgainstTableColumnInfo(streamId,dbTableColumnMetadataList,recordFieldTranslationRuleDTOList);
+        validateTranslationRulesAgainstTableColumnInfo(streamId, dbTableColumnMetadataList, stream.getShreddingConfig());
     }
 
     /**
@@ -347,5 +270,186 @@ public class StreamValidationService {
         }else{
             throw new UnsupportedOperationException("KINESIS Support not yet implemented");
         }
+    }
+    
+    private static void validateTranslationRulesForRawColumns(Map<String, DBTableColumnMetadata> dbTableColumnInfoMap, 
+                                                              ShreddingConfig shreddingConfig) {
+        DataFormat format = shreddingConfig.getStreamRecordParsingConfigDTO().getDataFormat();
+        StreamRecordParsingConfigDTO parsingConfigDTO = shreddingConfig.getStreamRecordParsingConfigDTO();
+        List<RecordFieldTranslationRuleDTO> rules = shreddingConfig.getTransformationRules();
+        rules.forEach(recordFieldTranslationRuleDTO -> {
+            String columnNameUpper = recordFieldTranslationRuleDTO.getTargetColumn().toUpperCase();
+            DBTableColumnMetadata tableColumnInfo = dbTableColumnInfoMap.get(columnNameUpper);
+            // Check if Column exists in target db table
+            if (tableColumnInfo == null) {
+                recordFieldTranslationRuleDTO.setRuleValid(false);
+                recordFieldTranslationRuleDTO.setValidationError("DB Table does not have column with targetColumn name");
+                return;
+            }
+            // Check SQL Type Name
+            if (format == DataFormat.RAW_BINARY) {
+                // Check timestamp column if necessary
+                String timestampName = parsingConfigDTO.getRawBinaryTimestampColumnName();
+                boolean isTimestampColumn = tableColumnInfo.getName().equalsIgnoreCase(timestampName);
+                if (isTimestampColumn && !tableColumnInfo.getSqlType().equalsIgnoreCase("TIMESTAMP")) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError("Raw Binary Timestamp column is not of type " +
+                            "TIMESTAMP: type= " + tableColumnInfo.getSqlType());
+                    return;
+                }
+                
+                boolean isBodyColumn = tableColumnInfo.getName()
+                        .equalsIgnoreCase(parsingConfigDTO.getRawBinaryBodyColumnName());
+                if (isBodyColumn && !(tableColumnInfo.getSqlType().equalsIgnoreCase("BLOB") 
+                        || tableColumnInfo.getSqlType().equalsIgnoreCase("VARBYTE"))) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError("Raw Binary Body column needs to be type BLOB or " +
+                            "VARBYTE, not " + tableColumnInfo.getSqlType());
+                    return;
+                }
+            } else {
+                // Check timestamp column if necessary
+                String timestampName = parsingConfigDTO.getRawTextTimestampColumnName();
+                boolean isTimestampColumn = tableColumnInfo.getName().equalsIgnoreCase(timestampName);
+                if (isTimestampColumn && !tableColumnInfo.getSqlType().equalsIgnoreCase("TIMESTAMP")) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError("Raw Text Timestamp column is not of type " +
+                            "TIMESTAMP: type= " + tableColumnInfo.getSqlType());
+                    return;
+                }
+                
+                boolean isBodyColumn = tableColumnInfo.getName()
+                        .equalsIgnoreCase(parsingConfigDTO.getRawTextBodyColumnName());
+                if (isBodyColumn && !(tableColumnInfo.getSqlType().equalsIgnoreCase("CLOB")
+                        || tableColumnInfo.getSqlType().equalsIgnoreCase("VARCHAR"))) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError("Raw Text Body column needs to be type CLOB or " +
+                            "VARCHAR, not " + tableColumnInfo.getSqlType());
+                    return;
+                }
+            }
+            
+            // At this point the rule is valid.
+            // Matching the translation rule precision and scale to the one coming from Database table
+            // metadata
+            if (recordFieldTranslationRuleDTO.getPrecision() == null) {
+                recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
+            }
+            if (recordFieldTranslationRuleDTO.getScale() == null) {
+                recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
+            }
+            // Precision gives the length of the column (for non numeric column types)
+            recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getPrecision());
+            recordFieldTranslationRuleDTO.setRuleValid(true);
+            // Save java.Sql.Type code for later use
+            recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
+        });
+    }
+    
+    private static void validateTranslationRulesForStructuredColumns(Map<String, DBTableColumnMetadata> dbTableColumnInfoMap, 
+                                                                     List<RecordFieldTranslationRuleDTO> rules) {
+        // Run Validation on each column mapping rule
+        rules.forEach(recordFieldTranslationRuleDTO -> {
+            String columnNameUpper = recordFieldTranslationRuleDTO.getTargetColumn().toUpperCase();
+            DBTableColumnMetadata tableColumnInfo = dbTableColumnInfoMap.get(columnNameUpper);
+            // Check if Column exists in target db table
+            if (tableColumnInfo == null) {
+                recordFieldTranslationRuleDTO.setRuleValid(false);
+                recordFieldTranslationRuleDTO.setValidationError("DB Table does not have column with targetColumn name");
+                return;
+            }
+            // Check SQL Type Name
+            if(!validateMatchingColumnType(recordFieldTranslationRuleDTO.getDataType(), tableColumnInfo.getSqlType())){
+                recordFieldTranslationRuleDTO.setRuleValid(false);
+                recordFieldTranslationRuleDTO.setValidationError(String.format(
+                        "DB Table column data type does not match targetColumn, %s != %s ",
+                        tableColumnInfo.getSqlType(),recordFieldTranslationRuleDTO.getDataType()));
+                return;
+            }
+            // Check Column length for SQL_TYPES_WITH_VAR_LENGTH types
+            if(recordFieldTranslationRuleDTO.getMaxLength() != null &&
+                    SQL_TYPES_WITH_VAR_LENGTH.contains(tableColumnInfo.getSqlType()) &&
+                    tableColumnInfo.getLength() * 2 < recordFieldTranslationRuleDTO.getMaxLength()){
+                recordFieldTranslationRuleDTO.setRuleValid(false);
+                recordFieldTranslationRuleDTO.setValidationError(String.format(
+                        "DB Table column length less than mapping value maxLength, %s < %s ",
+                        tableColumnInfo.getLength(),recordFieldTranslationRuleDTO.getMaxLength()));
+                return;
+            }
+
+            if(SQL_TYPES_WITH_PRECISION_SCALE.contains(recordFieldTranslationRuleDTO.getDataType())){
+                // precision validation 
+                if (tableColumnInfo.getPrecision() == null) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "DB Table column has no settable precision for this column, %s of type %s ",
+                            tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
+                    return;
+                }
+
+                if (recordFieldTranslationRuleDTO.getPrecision() != null && recordFieldTranslationRuleDTO.getPrecision() > tableColumnInfo.getPrecision()) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "DB Table column precision less than mapping value precision, %s < %s ",
+                            tableColumnInfo.getPrecision(),recordFieldTranslationRuleDTO.getPrecision()));
+                    return;
+                }
+
+                if (recordFieldTranslationRuleDTO.getPrecision() == null) {
+                    recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
+                }
+
+                // scale validation
+
+                if (tableColumnInfo.getScale() == null) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "DB Table column has no settable scale for this column, %s of type %s ",
+                            tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
+                    return;
+                }
+
+                if (recordFieldTranslationRuleDTO.getScale() != null && recordFieldTranslationRuleDTO.getScale() > tableColumnInfo.getScale()) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "DB Table column scale less than mapping value scale, %s < %s ",
+                            tableColumnInfo.getScale(),recordFieldTranslationRuleDTO.getScale()));
+                    return;
+                }
+
+                if (recordFieldTranslationRuleDTO.getScale() == null) {
+                    recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
+                }
+
+                if (recordFieldTranslationRuleDTO.getPrecision() < recordFieldTranslationRuleDTO.getScale()) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "Data mapping column's precision less than mapping column's scale, %s < %s ",
+                            recordFieldTranslationRuleDTO.getPrecision(),recordFieldTranslationRuleDTO.getScale()));
+                    return;
+                }
+            }
+
+            // Nullable Check
+            if(!recordFieldTranslationRuleDTO.getRequired() && !tableColumnInfo.getNullable()){
+                recordFieldTranslationRuleDTO.setRuleValid(false);
+                recordFieldTranslationRuleDTO.setValidationError(
+                        "DB Table column is NOT NULLABLE but recordFieldTranslationRuleDTO->required is false");
+                return;
+            }
+
+            // At this point the rule is valid.
+            // Matching the translation rule precision and scale to the one coming from Database table
+            // metadata
+            if (recordFieldTranslationRuleDTO.getPrecision() == null) {
+                recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
+            }
+            if (recordFieldTranslationRuleDTO.getScale() == null) {
+                recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
+            }
+            recordFieldTranslationRuleDTO.setRuleValid(true);
+            // Save java.Sql.Type code for later use
+            recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
+        });
     }
 }

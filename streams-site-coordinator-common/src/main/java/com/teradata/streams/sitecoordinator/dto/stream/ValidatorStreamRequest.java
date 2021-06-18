@@ -1,10 +1,11 @@
 package com.teradata.streams.sitecoordinator.dto.stream;
 
+import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO.DataFormat;
 import javax.validation.ConstraintValidator;
 import javax.validation.ConstraintValidatorContext;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.stream.Collectors;
 
 public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRequest, Object> {
     @Override
@@ -36,14 +37,7 @@ public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRe
                     "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig");
             return false;
         }
-
-        //Transformation rules present and not empty
-        if (startStreamRequestDTO.getTransformationRules() == null ||
-                startStreamRequestDTO.getTransformationRules().size() == 0) {
-            addValidationErrorMessage(constraintValidatorContext,
-                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.transformationRules");
-            validationResult.set(false);
-        }
+        
         // CSV
         if (startStreamRequestDTO.getStreamRecordParsingConfig().getDataFormat()
                 == StreamRecordParsingConfigDTO.DataFormat.CSV) {
@@ -69,7 +63,25 @@ public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRe
                 }
             });
         }
-
+        
+        // Check Transformation rules if JSON or CSV
+        StreamRecordParsingConfigDTO.DataFormat format = startStreamRequestDTO.getStreamRecordParsingConfig().getDataFormat();
+        boolean needsRules = (format == StreamRecordParsingConfigDTO.DataFormat.JSON 
+                || format == StreamRecordParsingConfigDTO.DataFormat.CSV);
+        boolean invalidRules = startStreamRequestDTO.getTransformationRules() == null 
+                || startStreamRequestDTO.getTransformationRules().isEmpty();
+        if (needsRules && invalidRules) {
+            addValidationErrorMessage(constraintValidatorContext,
+                    "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.transformationRules");
+            validationResult.set(false);
+        }
+        
+        // Create Transformation rules for RAW configurations
+        if (format == StreamRecordParsingConfigDTO.DataFormat.RAW_BINARY 
+                || format == StreamRecordParsingConfigDTO.DataFormat.RAW_TEXT) {
+            addRawRules(startStreamRequestDTO);
+        }
+        
         // RAW TEXT
         if (startStreamRequestDTO.getStreamRecordParsingConfig().getDataFormat()
                 == StreamRecordParsingConfigDTO.DataFormat.RAW_TEXT) {
@@ -79,38 +91,6 @@ public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRe
                 addValidationErrorMessage(constraintValidatorContext,
                         "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawTextBodyColumnName");
                 validationResult.set(false);
-            } else {
-                List<RecordFieldTranslationRuleDTO> columns = startStreamRequestDTO
-                        .getTransformationRules()
-                        .stream()
-                        .filter(recordFieldTranslationRuleDTO -> recordFieldTranslationRuleDTO
-                                .getTargetColumn()
-                                .equalsIgnoreCase(
-                                        startStreamRequestDTO
-                                                .getStreamRecordParsingConfig()
-                                                .getRawTextBodyColumnName())).collect(Collectors.toList());
-                if (columns == null || columns.size() != 1 || !columns.get(0).getDataType().equalsIgnoreCase("VARCHAR")) {
-                    addValidationErrorMessage(constraintValidatorContext,
-                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawTextBodyColumnName");
-                    validationResult.set(false);
-                }
-            }
-            // Check timestamp column
-            if (startStreamRequestDTO.getStreamRecordParsingConfig().getRawTextTimestampColumnName() != null) {
-                List<RecordFieldTranslationRuleDTO> columns = startStreamRequestDTO
-                        .getTransformationRules()
-                        .stream()
-                        .filter(recordFieldTranslationRuleDTO -> recordFieldTranslationRuleDTO
-                                .getTargetColumn()
-                                .equalsIgnoreCase(
-                                        startStreamRequestDTO
-                                                .getStreamRecordParsingConfig()
-                                                .getRawTextTimestampColumnName())).collect(Collectors.toList());
-                if (columns == null || columns.size() != 1 || !columns.get(0).getDataType().equalsIgnoreCase("TIMESTAMP")) {
-                    addValidationErrorMessage(constraintValidatorContext,
-                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawTextTimestampColumnName");
-                    validationResult.set(false);
-                }
             }
         }
 
@@ -123,38 +103,6 @@ public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRe
                 addValidationErrorMessage(constraintValidatorContext,
                         "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawBinaryBodyColumnName");
                 validationResult.set(false);
-            } else {
-                List<RecordFieldTranslationRuleDTO> columns = startStreamRequestDTO
-                        .getTransformationRules()
-                        .stream()
-                        .filter(recordFieldTranslationRuleDTO -> recordFieldTranslationRuleDTO
-                                .getTargetColumn()
-                                .equalsIgnoreCase(
-                                        startStreamRequestDTO
-                                                .getStreamRecordParsingConfig()
-                                                .getRawBinaryBodyColumnName())).collect(Collectors.toList());
-                if (columns == null || columns.size() != 1 || !columns.get(0).getDataType().equalsIgnoreCase("BLOB")) {
-                    addValidationErrorMessage(constraintValidatorContext,
-                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawBinaryBodyColumnName");
-                    validationResult.set(false);
-                }
-            }
-            // Check timestamp column
-            if (startStreamRequestDTO.getStreamRecordParsingConfig().getRawBinaryTimestampColumnName() != null) {
-                List<RecordFieldTranslationRuleDTO> columns = startStreamRequestDTO
-                        .getTransformationRules()
-                        .stream()
-                        .filter(recordFieldTranslationRuleDTO -> recordFieldTranslationRuleDTO
-                                .getTargetColumn()
-                                .equalsIgnoreCase(
-                                        startStreamRequestDTO
-                                                .getStreamRecordParsingConfig()
-                                                .getRawBinaryTimestampColumnName())).collect(Collectors.toList());
-                if (columns == null || columns.size() != 1 || !columns.get(0).getDataType().equalsIgnoreCase("TIMESTAMP")) {
-                    addValidationErrorMessage(constraintValidatorContext,
-                            "com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.streamRecordParsingConfig.rawBinaryTimestampColumnName");
-                    validationResult.set(false);
-                }
             }
         }
         if (!validationResult.get()) {
@@ -277,5 +225,46 @@ public class ValidatorStreamRequest implements ConstraintValidator<ValidStreamRe
         context
                 .buildConstraintViolationWithTemplate("{" + template + "}")
                 .addConstraintViolation();
+    }
+    
+    private void addRawRules(StartStreamRequestDTO startStreamRequestDTO) {
+        StreamRecordParsingConfigDTO parsingConfigDTO = startStreamRequestDTO.getStreamRecordParsingConfig();
+        DataFormat format = parsingConfigDTO.getDataFormat();
+        List<RecordFieldTranslationRuleDTO> rules = new ArrayList<>();
+        if (format == DataFormat.RAW_BINARY) {
+            RecordFieldTranslationRuleDTO rule = new RecordFieldTranslationRuleDTO();
+            rule.setTargetColumn(parsingConfigDTO.getRawBinaryBodyColumnName());
+            rule.setDataType("BLOB");
+            rule.setPropertyPath("");
+            rule.setRequired(true);
+            rules.add(rule);
+            
+            if (parsingConfigDTO.getRawBinaryTimestampColumnName() != null) {
+                RecordFieldTranslationRuleDTO timestampRule = new RecordFieldTranslationRuleDTO();
+                timestampRule.setDataType("TIMESTAMP");
+                timestampRule.setTargetColumn(parsingConfigDTO.getRawBinaryTimestampColumnName());
+                timestampRule.setPropertyPath("");
+                timestampRule.setRequired(true);
+                rules.add(timestampRule);
+            }
+        }
+        if (format == DataFormat.RAW_TEXT) {
+            RecordFieldTranslationRuleDTO rule = new RecordFieldTranslationRuleDTO();
+            rule.setDataType("VARCHAR");
+            rule.setTargetColumn(parsingConfigDTO.getRawTextBodyColumnName());
+            rule.setPropertyPath("");
+            rule.setRequired(true);
+            rules.add(rule);
+            
+            if (parsingConfigDTO.getRawTextTimestampColumnName() != null) {
+                RecordFieldTranslationRuleDTO timestampRule = new RecordFieldTranslationRuleDTO();
+                timestampRule.setDataType("TIMESTAMP");
+                timestampRule.setTargetColumn(parsingConfigDTO.getRawTextTimestampColumnName());
+                timestampRule.setPropertyPath("");
+                timestampRule.setRequired(true);
+                rules.add(timestampRule);
+            }
+        }
+        startStreamRequestDTO.setTransformationRules(rules);
     }
 }

@@ -10,13 +10,9 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
-import org.junit.After;
-import org.junit.Before;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Mockito;
-import org.mockito.MockitoAnnotations;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -475,4 +471,129 @@ class StreamValidationServiceTest {
 		columnVal = "invalid";
 		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
 	}
+	
+	@Test
+	void testValidateColumnConfigValidatesRawBinarySuccessfully() throws Exception {
+		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "BLOB", 0, 
+				false, 1024, 0, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", 0, 
+				false, 1024, 0, 1024);
+		dbColumns.add(column1);
+		dbColumns.add(column2);
+		
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertDoesNotThrow(() -> validationService.validateColumnConfig(stream));
+	}
+	
+	@Test
+	void testValidateColumnConfigThrowsExceptionWhenRawBinaryBodyColumnIsWrongType() throws Exception {
+		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "SMALLINT", 0,
+				false, 1024, 0, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", 0,
+				false, 1024, 0, 1024);
+		dbColumns.add(column1);
+		dbColumns.add(column2);
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
+	}
+	
+	@Test
+	void testValidateColumnConfigThrowsExceptionWhenRawBinaryTimestampColumnIsWrongType() throws Exception {
+		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "BLOB", 0,
+				false, 1024, 0, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "VARBYTE", 0,
+				false, 1024, 0, 1024);
+		dbColumns.add(column1);
+		dbColumns.add(column2);
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
+	}
+
+	@Test
+	void testValidateColumnConfigValidatesRawTextSuccessfully() throws Exception {
+		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "CLOB", 0,
+				false, 1024, 0, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", 0,
+				false, 1024, 0, 1024);
+		dbColumns.add(column1);
+		dbColumns.add(column2);
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertDoesNotThrow(() -> validationService.validateColumnConfig(stream));
+	}
+	
+	@Test
+	void testValidateColumnConfigThrowsExceptionWhenExpectedForRawText() throws Exception {
+		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", 0,
+				false, 1024, 0, 1024);
+		dbColumns.add(column);
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertThrows(InvalidConfigException.class, 
+				() -> validationService.validateColumnConfig(stream));
+	}
+
+	@Test
+	void testValidateColumnConfigThrowsExceptionWhenRawTextBodyColumnIsWrongType() throws Exception {
+		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "SMALLINT", 0,
+				false, 1024, 0, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", 0,
+				false, 1024, 0, 1024);
+		dbColumns.add(column1);
+		dbColumns.add(column2);
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
+	}
+
+	@Test
+	void testValidateColumnConfigThrowsExceptionWhenRawTextTimestampColumnIsWrongType() throws Exception {
+		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "BLOB", 0,
+				false, 1024, 0, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "VARBYTE", 0,
+				false, 1024, 0, 1024);
+		dbColumns.add(column1);
+		dbColumns.add(column2);
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
+	}
+
 }

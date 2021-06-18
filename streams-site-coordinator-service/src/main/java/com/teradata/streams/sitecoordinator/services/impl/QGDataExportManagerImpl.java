@@ -365,10 +365,9 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                     .getTransformationRules() : stream
                     .getShreddingConfig()
                     .getTransformationRules())
-            .stream()
-            .map(ColumnMetadataDTO::from)
-            .collect(Collectors.toList());
-             
+                    .stream()
+                    .map(ColumnMetadataDTO::from)
+                    .collect(Collectors.toList());
             logger.debug("OK   getColumnMetadata() streamState {},streamId {},metadata {}",
                     stream.getStreamStatus().getCurrentState().get(), streamId, metadata);
             return metadata;
@@ -378,6 +377,5 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
             return null;
         }
     }
-
 
 }
