@@ -88,3 +88,7 @@ Outputs:
   SiteCoordinatorALBSecurityGroupOutput:
     Description: A reference to the security group for load balancers
     Value: !Ref SiteCoordinatorALBSecurityGroup
+
+  IntraComECSHostSecurityGroupOutput:
+    Description: A reference to the security group for load balancers
+    Value: !Ref Ec2IntraComSecurityGroup

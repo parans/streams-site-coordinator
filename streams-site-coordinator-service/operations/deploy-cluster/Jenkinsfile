@@ -183,6 +183,7 @@ def createStack(String stackName, String templateName, String dbPassword = "defa
                         ParameterKey=ECSTaskRole,ParameterValue=${params.TASK_ROLE} \
                         ParameterKey=IAMCertificate,ParameterValue=${params.IAM_CERTIFICATE} \
                         ParameterKey=EcosystemSecurityGroup,ParameterValue=${params.ECOSYSTEM_SECURITY_GROUP} \
+                        ParameterKey=SCVersion,ParameterValue=${params.RELEASE_VERSION} \
                         --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
                 """
                 break;

@@ -47,6 +47,10 @@ Parameters:
     Description: SSL public certificate for secure communication
     Type: String
 
+  SCVersion:
+    Description: Site coordinator version
+    Type: String
+
 Mappings:
   EnvProperties:
     "dev":
@@ -156,6 +160,7 @@ Resources:
         SiteCoordinatorSecurityGroup: !GetAtt SiteCoordinatorSecurityGroups.Outputs.SiteCoordinatorECSHostSecurityGroupOutput
         SiteCoordinatorEC2Role: !Ref 'EC2ExecutionRole'
         EcosystemSecurityGroupId: !Ref 'EcosystemSecurityGroup'
+        IntraComSecurityGroupId: !GetAtt SiteCoordinatorSecurityGroups.Outputs.IntraComECSHostSecurityGroupOutput
         SSHKey: !Ref 'SSHKey'
         SiteId: !Ref 'SiteId'
 
@@ -202,4 +207,5 @@ Resources:
         SiteId: !Ref 'SiteId'
         WorkerImage: 'vantage-streams/ingest-worker'
         IAMCertificate: !Ref 'IAMCertificate'
+        SCVersion: !Ref 'SCVersion'
         LoadBalancerArn: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBOutput
