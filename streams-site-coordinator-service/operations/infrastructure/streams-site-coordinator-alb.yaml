@@ -28,7 +28,7 @@ Resources:
   SiteCoordinatorLoadBalancer:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
     Properties:
-      Name: !Sub 'Streams-ALB-${SiteId}'
+      Name: !Sub 'Streams-Internal-ALB-${SiteId}'
       Scheme: internal
       Subnets: !Ref 'Subnets'
       SecurityGroups:

@@ -110,15 +110,10 @@ Resources:
               - Sid: VisualEditor0
                 Effect: Allow
                 Action:
-                  - ecs:Poll
-                  - ecs:StartTelemetrySession
-                  - ecr:GetDownloadUrlForLayer
-                  - ecr:BatchGetImage
-                  - ecs:RegisterContainerInstance
-                  - ecs:Submit*
-                  - ecs:DeregisterContainerInstance
-                  - ecr:BatchCheckLayerAvailability
-                  - secretsmanager:GetSecretValue
+                  - "ecs:*"
+                  - "ecr:GetDownloadUrlForLayer"
+                  - "ecr:BatchGetImage"
+                  - "ecr:BatchCheckLayerAvailability"
                 Resource:
                   - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:container-instance/*
@@ -126,8 +121,10 @@ Resources:
               - Sid: VisualEditor1
                 Effect: Allow
                 Action:
-                  - ecs:DiscoverPollEndpoint
-                  - ecr:GetAuthorizationToken
+                  - "ecs:ListServices"
+                  - "ecs:DiscoverPollEndpoint"
+                  - "secretsmanager:GetSecretValue"
+                  - "ecr:GetAuthorizationToken"
                 Resource: "*"
 
   BasicSLR:
