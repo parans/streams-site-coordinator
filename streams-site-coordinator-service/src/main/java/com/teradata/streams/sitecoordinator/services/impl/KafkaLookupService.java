@@ -82,7 +82,10 @@ public class KafkaLookupService {
 			List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
 			logger.info("getTopicPartitionCount() found partitions -topicName: {}, partitions: {}", topicName,
                     partitions);
-			return partitions.size();
+			if (partitions == null) {
+				throw new InvalidConfigException("Topic lookup failed due to null partitions");
+			}
+			return partitions.size();	
 		} catch (AuthenticationException | AuthorizationException e) {
             logger.error("Kafka error " + e);
 			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
