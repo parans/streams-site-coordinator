@@ -43,12 +43,14 @@ public class StreamValidationService {
      * @throws InvalidConfigException if unable to connect or table does not exist
      */
     public List<DBTableColumnMetadata> getTableColumnMetadata(Stream stream, String tableName) throws InvalidConfigException {
-        String databaseName = stream.getTargetTableConf().getDatabaseName();
+        
+        String databaseName = AbstractIngestQueryManagerImpl.escapeObjectName(stream.getTargetTableConf().getDatabaseName());
+        String queryTableName = AbstractIngestQueryManagerImpl.escapeObjectName(tableName);
         ResultSetMetaData rsMetadata;
         List<DBTableColumnMetadata> tableColumnInfo = new ArrayList<>();
         // @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-248] Revisit the logic to lookup the Table Columns
-        String query = String.format("Select * from %s.%s", databaseName, tableName);
-        logger.info("Fetching result set for Query Select * from {}.{}", databaseName, tableName);
+        String query = String.format("Select * from %s.%s", databaseName, queryTableName);
+        logger.info("Fetching result set for Query Select * from {}.{}", databaseName, queryTableName);
         try (Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
                 stream.getDatabaseConnectionConf());
              PreparedStatement preparedStatement = connection.prepareStatement(query)
@@ -79,19 +81,19 @@ public class StreamValidationService {
                             ));
                 }
             } catch (SQLException sqlException) {
-                throw new InvalidConfigException(String.format("Failed to read column metadata for table from %s.%s", databaseName, tableName),
+                throw new InvalidConfigException(String.format("Failed to read column metadata for table from %s.%s", databaseName, queryTableName),
                         sqlException);
             }
         } catch (InvalidConfigException e) {
             throw e;
         } catch (SQLException sqlException){
-            throw new InvalidConfigException(String.format("Failed to query column metadata for table %s.%s", databaseName, tableName),
+            throw new InvalidConfigException(String.format("Failed to query column metadata for table %s.%s", databaseName, queryTableName),
                     sqlException);
         } catch (Exception e){
             throw new InvalidConfigException("DB Connection error", e);
         }
 
-        logger.info("Table Columns databaseName: {},tableName: {}, columnInfo: {}", databaseName, tableName,
+        logger.info("Table Columns databaseName: {},tableName: {}, columnInfo: {}", databaseName, queryTableName,
                 tableColumnInfo);
         return tableColumnInfo;
     }
