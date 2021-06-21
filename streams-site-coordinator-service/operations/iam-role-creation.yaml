@@ -122,7 +122,7 @@ Resources:
                 Resource:
                   - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:container-instance/*
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/Streams-Cluster-${SiteId}
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/Streams-${SiteId}
               - Sid: VisualEditor1
                 Effect: Allow
                 Action:

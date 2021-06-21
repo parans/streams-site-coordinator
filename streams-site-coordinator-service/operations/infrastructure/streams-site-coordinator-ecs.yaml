@@ -109,7 +109,7 @@ Resources:
           - - |
               #!/bin/bash -x
             - "echo ECS_CLUSTER="
-            - !Sub 'Streams-Cluster-${SiteId}'
+            - !Sub 'Streams-${SiteId}'
             - " >> /etc/ecs/ecs.config\n"
             - "yum install -y aws-cfn-bootstrap\n"
             - "/opt/aws/bin/cfn-signal -e $? "
@@ -177,7 +177,7 @@ Resources:
   SiteCoordinatorECSCluster:
     Type: AWS::ECS::Cluster
     Properties:
-      ClusterName: !Sub Streams-Cluster-${SiteId}
+      ClusterName: !Sub 'Streams-${SiteId}'
       CapacityProviders:
         - !Ref 'ECSCapacityProvider'
 

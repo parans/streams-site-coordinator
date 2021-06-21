@@ -125,7 +125,7 @@ Resources:
           Cpu: !Ref 'CPU'
           Environment:
             - Name: SITE-COORDINATOR.SITE.CLUSTER
-              Value: !Sub 'Streams-Cluster-${SiteId}'
+              Value: !Sub 'Streams-${SiteId}'
             - Name: SITE-COORDINATOR.SITE.REGION
               Value: !Ref 'AWS::Region'
             - Name: SITE-COORDINATOR.SITE.WORKER.IMAGE
@@ -149,7 +149,7 @@ Resources:
   CloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub '${ServiceName}-LogGroup-${SiteId}'
+      LogGroupName: !Sub '${ServiceName}-${SiteId}'
       RetentionInDays: !Ref 'LogRetentionPeriod'
 
   # Log group for Ingest worker
@@ -157,7 +157,7 @@ Resources:
   WorkerCloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub '/ecs/Streams-Cluster-${SiteId}/worker'
+      LogGroupName: !Sub '/ecs/Streams-${SiteId}/worker'
       RetentionInDays: !Ref 'LogRetentionPeriod'
 
   SiteCoordinatorTargetGroup:
