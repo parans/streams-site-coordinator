@@ -66,7 +66,7 @@ public class StreamValidationService {
                     String columnSQLType = rsMetadata.getColumnTypeName(i);
                     int columnSQLTypeCode = rsMetadata.getColumnType(i);
                     int columnPrecision = rsMetadata.getPrecision(i);
-                    int columnLength = SQL_TYPES_WITH_VAR_LENGTH.contains(columnSQLType) ? columnPrecision : 0;
+                    int columnLength = getLength(rsMetadata, i);
                     int columnScale = rsMetadata.getScale(i);
                     boolean isNullable = rsMetadata.isNullable(i) == ResultSetMetaData.columnNullable;
                     tableColumnInfo.add(
@@ -340,8 +340,7 @@ public class StreamValidationService {
             if (recordFieldTranslationRuleDTO.getScale() == null) {
                 recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
             }
-            // Precision gives the length of the column (for non numeric column types)
-            recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getPrecision());
+            recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getLength());
             recordFieldTranslationRuleDTO.setRuleValid(true);
             // Save java.Sql.Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
@@ -449,9 +448,70 @@ public class StreamValidationService {
             if (recordFieldTranslationRuleDTO.getScale() == null) {
                 recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
             }
+            recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getLength());
             recordFieldTranslationRuleDTO.setRuleValid(true);
             // Save java.Sql.Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
         });
+    }
+
+    /**
+     * Returns the length in bytes of the column based on its type. Variable types (such as
+     * varchar) use the column precision, fixed types (like INTEGER) use the number of bytes
+     * to store the data based on the TD docs:
+     * https://docs.teradata.com/r/Ri8d7iL59tIPr1FZNKPLMw/6VjL1JrPzzG8ldVucmN2VA
+     * @param metaData Metadata of the table
+     * @param columnNum Index into the array
+     * @return
+     * @throws SQLException
+     */
+    private static int getLength(ResultSetMetaData metaData, int columnNum) throws SQLException {
+        String columnType = metaData.getColumnTypeName(columnNum);
+        if (SQL_TYPES_WITH_VAR_LENGTH.contains(columnType)) {
+            return metaData.getPrecision(columnNum);
+        }
+        
+        switch (columnType) {
+            case "CHARACTER":
+            case "BLOB":
+                return metaData.getPrecision(columnNum);
+
+            /* DateTime category */
+            case "DATE":
+                return 4;
+            case "TIME":
+                return 6;
+            case "TIMESTAMP":
+                return 10;
+            case "TIME WITH TIMEZONE":
+                return 8;
+            case "TIMESTAMP WITH TIMEZONE":
+                return 12;
+
+            /* Numeric category */
+            case "BYTEINT":
+                return 1;
+            case "SMALLINT":
+                return 2;
+            case "INTEGER":
+                return 4;
+            case "BIGINT":
+                return 8;
+            case "NUMERIC":
+            case "DEC":
+            case "DECIMAL":
+                return 16;
+
+            // 8 byte double
+            case "FLOAT":
+            case "REAL":
+            case "DOUBLE PRECISION":
+                return 8;
+
+            case "NUMBER":
+                return 18;
+            default:
+                return 0;
+        }
     }
 }
