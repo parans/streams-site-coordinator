@@ -51,6 +51,10 @@ Parameters:
     Description: Site coordinator version
     Type: String
 
+  WorkerImageVersion:
+    Description: Ingest worker version
+    Type: String
+
 Mappings:
   EnvProperties:
     "dev":
@@ -164,18 +168,12 @@ Resources:
         SSHKey: !Ref 'SSHKey'
         SiteId: !Ref 'SiteId'
 
-  SiteCoordinatorService:
+  SiteCoordinatorTaskDefinition:
     Type: AWS::CloudFormation::Stack
     Properties:
-      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-service.yaml
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-task-definition.yaml
       Parameters:
         Environment: !Ref 'Environment'
-        VPC: !Ref 'VPC'
-        SiteCoordinatorCluster: !GetAtt SiteCoordinatorECS.Outputs.SiteCoordinatorCluster
-        DesiredCount: !FindInMap
-          - 'EnvProperties'
-          - !Ref 'Environment'
-          - 'DesiredCapacity'
         SiteCoordinatorContainerPort: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
@@ -206,6 +204,35 @@ Resources:
         SiteCoordinatorExecutionRole: !Ref 'EC2ExecutionRole'
         SiteId: !Ref 'SiteId'
         WorkerImage: 'vantage-streams/ingest-worker'
-        IAMCertificate: !Ref 'IAMCertificate'
         SCVersion: !Ref 'SCVersion'
+        WorkerImageVersion: !Ref 'WorkerImageVersion'
+        LoadBalancerUrl: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBUrl
+
+  SiteCoordinatorService:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-service.yaml
+      Parameters:
+        Environment: !Ref 'Environment'
+        VPC: !Ref 'VPC'
+        SiteCoordinatorCluster: !GetAtt SiteCoordinatorECS.Outputs.SiteCoordinatorCluster
+        SiteCoordinatorTaskDefinition: !GetAtt SiteCoordinatorTaskDefinition.Outputs.SiteCoordinatorTaskDefinitionOutput
+        DesiredCount: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'DesiredCapacity'
+        SiteCoordinatorContainerPort: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'ContainerPort'
+        SiteCoordinatorHostPort: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'HostPort'
+        LogRetentionPeriod: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'LogRetentionInDays'
+        SiteId: !Ref 'SiteId'
+        IAMCertificate: !Ref 'IAMCertificate'
         LoadBalancerArn: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBOutput

@@ -1,0 +1,139 @@
+Description: >
+  This is CFT for streams site coordinator task definition,
+  which can be used to create core component of Teradata Vantage Streaming Service.
+Parameters:
+  Environment:
+    Description: Environment to deploy service
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - stable
+      - preprod
+      - prod
+
+  ServiceName:
+    Description: ServiceName to add as prefix to aws resource
+    Type: String
+    Default: StreamsSiteCoordinator
+
+  SiteCoordinatorContainerPort:
+    Description: The port on which service will be running inside the container
+    Type: Number
+    Default: 8443
+
+  SiteCoordinatorHostPort:
+    Description: The port on which API will be accessible
+    Type: Number
+    Default: 443
+
+  DockerImageAccountId:
+    Description: The Docker image accountId, where ECR repo is available
+    Type: String
+
+  DockerRepoRegion:
+    Description: The Docker image Region, where ECR repo is available
+    Type: String
+    Default: us-west-2
+
+  DockerImage:
+    Description: The Docker image path created in ECR
+    Type: String
+    Default: 'vantage-streams/streams-site-coordinator'
+
+  SiteCoordinatorTaskRole:
+    Description: IAM role for ECS service task role
+    Type: String
+
+  SiteCoordinatorExecutionRole:
+    Description: IAM role for ECS service execution role
+    Type: String
+
+  CPU:
+    Description: The CPU value needs to be defined for container definition
+    Type: Number
+    Default: 2048
+
+  Memory:
+    Description: The Memory value needs to be defined for container definition
+    Type: Number
+    Default: 4096
+
+  SiteId:
+    Type: String
+    Description: Site Id (In lower case) in which site-coordinator will be deployed
+
+  WorkerImage:
+    Type: String
+    Description: Docker image path for ingest worker
+    Default: 'vantage-streams/ingest-worker'
+
+  SCVersion:
+    Description: Site coordinator version
+    Type: String
+
+  WorkerImageVersion:
+    Description: Ingest worker version
+    Type: String
+
+  LoadBalancerUrl:
+    Description: Site coordinator alb Dns name
+    Type: String
+
+Resources:
+  SiteCoordinatorTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub '${ServiceName}-TaskDefinition-${SiteId}'
+      TaskRoleArn: !Ref 'SiteCoordinatorTaskRole'
+      ExecutionRoleArn: !Ref 'SiteCoordinatorExecutionRole'
+      ContainerDefinitions:
+        - Name: !Sub '${ServiceName}-Container-${SiteId}'
+          Essential: true
+          Image: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${DockerImage}:${SCVersion}'
+          Memory: !Ref 'Memory'
+          Cpu: !Ref 'CPU'
+          Environment:
+            - Name: SITE-COORDINATOR.SITE.CLUSTER
+              Value: !Sub 'Streams-${SiteId}'
+            - Name: SITE-COORDINATOR.SITE.REGION
+              Value: !Ref 'AWS::Region'
+            - Name: SITE-COORDINATOR.SITE.WORKER.IMAGE
+              Value: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${WorkerImage}'
+            - Name: SITE-COORDINATOR.STREAM.ORCHESTRATOR.PLATFORM
+              Value: 'AWS'
+            - Name: SPRING_PROFILES_ACTIVE
+              Value: !Ref 'Environment'
+            - Name: AWS.SECRETSMANAGER.ENABLED
+              Value: 'true'
+            - Name: SITE-COORDINATOR_SITE_WORKER_TAG
+              Value: !Ref 'WorkerImageVersion'
+            - Name: SITE-COORDINATOR_SITE_WORKER_MEMORY
+              Value: 1024
+            - Name: CONTROL-PLANE.URL
+              Value: !Sub 'https://api.${Environment}.streams.teradatacloud.io/'
+            - Name: SITE-COORDINATOR.MANAGEMENTPLANE.URL
+              Value: !Sub 'https://coordinator-manager.${Environment}.streams.teradatacloud.io/'
+            - Name: SITE-COORDINATOR.SITE.ECSTASKCREATIONWAITCOUNT
+              Value: 12
+            - Name: SITE-COORDINATOR.SITE.URL
+              Value: !Sub 'https://${LoadBalancerUrl}'
+            - Name: SITE-COORDINATOR.SITE.WORKER.EXECUTION.ROLE
+              Value: !Ref 'SiteCoordinatorExecutionRole'
+            - Name: SITE-COORDINATOR.SITE.WORKER.TASK.ROLE
+              Value: !Ref 'SiteCoordinatorTaskRole'
+            - Name: SITE-COORDINATOR.STREAM.WORKER.WORKERACTIVECHECKINTERVALSECONDS
+              Value: 300
+          PortMappings:
+            - ContainerPort: !Ref 'SiteCoordinatorContainerPort'
+              HostPort: !Ref 'SiteCoordinatorHostPort'
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Sub '${ServiceName}-${SiteId}'
+              awslogs-region: !Ref 'AWS::Region'
+
+Outputs:
+  SiteCoordinatorTaskDefinitionOutput:
+    Description: A reference to the ECS task definition
+    Value: !Ref SiteCoordinatorECSCluster

@@ -58,6 +58,11 @@ pipeline {
                 trim: true,
                 description: 'Specify the release version for stream site coordinator service.'
         )
+        string(
+                name: 'WORKER_RELEASE',
+                trim: true
+                description: 'Specify the release version for stream ingest worker.'
+        )
     }
 
 
@@ -172,7 +177,7 @@ def createStack(String stackName, String templateName, String dbPassword = "defa
                 completeStackName = "Streams-Coordinator-${params.SITE_ID}"
                 String subnets = "${params.PRIVATE_SUBNETS}".trim()
                 sh """
-                    aws cloudformation create-stack --stack-name  ${completeStackName}\
+                    aws cloudformation create-stack --stack-name  ${completeStackName} \
                         --template-body file://${templateName} --parameters \
                         ParameterKey=Environment,ParameterValue=${params.STAGE} \
                         ParameterKey=VPC,ParameterValue=${params.VPC_ID} \
@@ -184,6 +189,7 @@ def createStack(String stackName, String templateName, String dbPassword = "defa
                         ParameterKey=IAMCertificate,ParameterValue=${params.IAM_CERTIFICATE} \
                         ParameterKey=EcosystemSecurityGroup,ParameterValue=${params.ECOSYSTEM_SECURITY_GROUP} \
                         ParameterKey=SCVersion,ParameterValue=${params.RELEASE_VERSION} \
+                        ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE} \
                         --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
                 """
                 break;

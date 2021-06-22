@@ -25,6 +25,10 @@ Parameters:
     Description: Please provide the ECS Cluster ID that this service should run on
     Type: String
 
+  SiteCoordinatorTaskDefinition:
+    Description: Please provide the ECS task definition
+    Type: String
+
   DesiredCount:
     Description: How many instances of this task should we run across our cluster?
     Type: Number
@@ -40,49 +44,14 @@ Parameters:
     Type: Number
     Default: 443
 
-  CPU:
-    Description: The CPU value needs to be defined for container definition
-    Type: Number
-    Default: 2048
-
-  Memory:
-    Description: The Memory value needs to be defined for container definition
-    Type: Number
-    Default: 4096
-  
   LogRetentionPeriod:
     Description: The Retention period to save cloudwatch logs(in days)
     Type: Number
     Default: 365
 
-  DockerImageAccountId:
-    Description: The Docker image accountId, where ECR repo is available
-    Type: String
-
-  DockerRepoRegion:
-    Description: The Docker image Region, where ECR repo is available
-    Type: String
-
-  DockerImage:
-    Description: The Docker image path created in ECR
-    Type: String
-    Default: 'vantage-streams/streams-site-coordinator'
-
-  SiteCoordinatorTaskRole:
-    Description: IAM role for ECS service task role
-    Type: String
-
-  SiteCoordinatorExecutionRole:
-    Description: IAM role for ECS service execution role
-    Type: String
-
   SiteId:
     Type: String
     Description: Site Id (In lower case) in which site-coordinator will be deployed
-
-  WorkerImage:
-    Type: String
-    Description: Docker image path for ingest worker
 
   LoadBalancerArn:
     Type: String
@@ -92,9 +61,6 @@ Parameters:
     Description: SSL public certificate ARN for secure communication
     Type: String
 
-  SCVersion:
-    Description: Site coordinator version
-    Type: String
 
 Resources:
   SiteCoordinatorService:
@@ -109,48 +75,6 @@ Resources:
         - ContainerName: !Sub '${ServiceName}-Container-${SiteId}'
           ContainerPort: !Ref 'SiteCoordinatorContainerPort'
           TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
-
-  SiteCoordinatorTaskDefinition:
-    Type: AWS::ECS::TaskDefinition
-    DependsOn: SiteCoordinatorTargetGroup
-    Properties:
-      Family: !Sub '${ServiceName}-TaskDefinition-${SiteId}'
-      TaskRoleArn: !Ref SiteCoordinatorTaskRole
-      ExecutionRoleArn: !Ref SiteCoordinatorExecutionRole
-      ContainerDefinitions:
-        - Name: !Sub '${ServiceName}-Container-${SiteId}'
-          Essential: true
-          Image: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${DockerImage}:${SCVersion}'
-          Memory: !Ref 'Memory'
-          Cpu: !Ref 'CPU'
-          Environment:
-            - Name: SITE-COORDINATOR.SITE.CLUSTER
-              Value: !Sub 'Streams-${SiteId}'
-            - Name: SITE-COORDINATOR.SITE.REGION
-              Value: !Ref 'AWS::Region'
-            - Name: SITE-COORDINATOR.SITE.WORKER.IMAGE
-              Value: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${WorkerImage}'
-            - Name: SITE-COORDINATOR.STREAM.ORCHESTRATOR.PLATFORM
-              Value: 'AWS'
-            - Name: SPRING_PROFILES_ACTIVE
-              Value: !Ref 'Environment'
-            - Name: AWS.SECRETSMANAGER.ENABLED
-              Value: 'true'
-          PortMappings:
-            - ContainerPort: !Ref 'SiteCoordinatorContainerPort'
-              HostPort: !Ref 'SiteCoordinatorHostPort'
-          LogConfiguration:
-            LogDriver: awslogs
-            Options:
-              awslogs-group: !Ref 'CloudWatchLogsGroup'
-              awslogs-region: !Ref 'AWS::Region'
-
-  # Log group for site-coordinator
-  CloudWatchLogsGroup:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      LogGroupName: !Sub '${ServiceName}-${SiteId}'
-      RetentionInDays: !Ref 'LogRetentionPeriod'
 
   # Log group for Ingest worker
   # Can be attached to worker task definition

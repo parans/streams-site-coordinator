@@ -200,6 +200,13 @@ Resources:
       CapacityProviders:
         - !Ref 'ECSCapacityProvider'
 
+  # Log group for site-coordinator
+  CloudWatchLogsGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '${ServiceName}-${SiteId}'
+      RetentionInDays: 365
+
 Outputs:
   SiteCoordinatorCluster:
     Description: A reference to the ECS cluster
