@@ -190,10 +190,6 @@ Resources:
           - 'EnvProperties'
           - !Ref 'Environment'
           - 'Memory'
-        LogRetentionPeriod: !FindInMap
-          - 'EnvProperties'
-          - !Ref 'Environment'
-          - 'LogRetentionInDays'
         DockerImageAccountId: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'

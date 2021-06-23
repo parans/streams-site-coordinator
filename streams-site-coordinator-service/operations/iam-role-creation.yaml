@@ -25,7 +25,7 @@ Resources:
   StreamExecutionRole:
     Type: 'AWS::IAM::Role'
     Properties:
-      RoleName: 'streams-ecs-execution-role'
+      RoleName: !Sub 'streams-ecs-execution-role-${SiteId}'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -55,7 +55,7 @@ Resources:
   StreamAutoscalingRole:
     Type: "AWS::IAM::Role"
     Properties:
-      RoleName: 'streams-autoscaling-role'
+      RoleName: !Sub 'streams-autoscaling-role-${SiteId}'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -93,7 +93,7 @@ Resources:
   StreamECSTaskRole:
     Type: "AWS::IAM::Role"
     Properties:
-      RoleName: 'streams-ecs-task-role'
+      RoleName: !Sub 'streams-ecs-task-role-${SiteId}'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -137,6 +137,7 @@ Resources:
                   - ecs:DescribeTasks
                   - ecs:DescribeClusters
                   - ecs:RegisterTaskDefinition
+                  - ecs:DeregisterTaskDefinition
                   - ecs:DiscoverPollEndpoint
                   - secretsmanager:GetSecretValue
                   - ecr:GetAuthorizationToken

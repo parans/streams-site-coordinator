@@ -65,7 +65,7 @@ Parameters:
 Resources:
   SiteCoordinatorService:
     Type: AWS::ECS::Service
-    DependsOn: SiteCoordinatorTaskDefinition
+    DependsOn: SiteCoordinatorALBListener
     Properties:
       Cluster: !Ref 'SiteCoordinatorCluster'
       ServiceName: !Sub '${ServiceName}-Service-${SiteId}'

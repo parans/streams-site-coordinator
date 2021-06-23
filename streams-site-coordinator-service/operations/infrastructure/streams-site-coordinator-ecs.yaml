@@ -205,7 +205,7 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub '${ServiceName}-${SiteId}'
-      RetentionInDays: 365
+      RetentionInDays: 30
 
 Outputs:
   SiteCoordinatorCluster:

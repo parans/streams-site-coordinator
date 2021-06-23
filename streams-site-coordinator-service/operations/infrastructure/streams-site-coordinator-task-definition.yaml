@@ -111,7 +111,7 @@ Resources:
             - Name: SITE-COORDINATOR_SITE_WORKER_MEMORY
               Value: 1024
             - Name: CONTROL-PLANE.URL
-              Value: !Sub 'https://api.${Environment}.streams.teradatacloud.io/'
+              Value: !Sub 'https://coordinator-manager.${Environment}.streams.teradatacloud.io/'
             - Name: SITE-COORDINATOR.MANAGEMENTPLANE.URL
               Value: !Sub 'https://coordinator-manager.${Environment}.streams.teradatacloud.io/'
             - Name: SITE-COORDINATOR.SITE.ECSTASKCREATIONWAITCOUNT
@@ -136,4 +136,4 @@ Resources:
 Outputs:
   SiteCoordinatorTaskDefinitionOutput:
     Description: A reference to the ECS task definition
-    Value: !Ref SiteCoordinatorECSCluster
+    Value: !Ref SiteCoordinatorTaskDefinition
