@@ -101,6 +101,15 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     @Value("${site-coordinator.site.worker.javaflags:}")
     private String ingestWorkerJavaFlags;
+
+    @Value("${site-coordinator.site.worker.capacity-provider:default_capacity_provider}")
+    private String capacityProviderName;
+
+    @Value("${site-coordinator.site.worker.capacity-provider.base:0}")
+    private Integer capacityProviderBase;
+
+    @Value("${site-coordinator.site.worker.capacity-provider.weight:0}")
+    private Integer capacityProviderWeight;
     
     public static final String IW_TASK = "ingest-worker";
     
@@ -262,12 +271,18 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private Service spawnIngestWorkerTasks(Stream stream,
             TaskDefinition taskDefinition) throws WorkerOrchestratorException {
 
+        CapacityProviderStrategyItem capacityProviderStrategyItem =
+                new CapacityProviderStrategyItem()
+                .withCapacityProvider(capacityProviderName)
+                .withBase(capacityProviderBase)
+                .withWeight(capacityProviderWeight);
+
         CreateServiceRequest csr = new CreateServiceRequest()
                 .withServiceName(stream.getId())
                 .withCluster(ecsCluster)
                 .withDesiredCount(stream.getStreamAllocationPlan().numberOfWorkers())
                 .withTaskDefinition(taskDefinition.getFamily())
-                .withLaunchType(ecsLaunchType);
+                .withCapacityProviderStrategy(capacityProviderStrategyItem);
 
         csr.setTags(createWorkerTags(stream.getId()));
 
