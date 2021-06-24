@@ -175,6 +175,7 @@ Resources:
     Type: AWS::ECS::CapacityProvider
     DependsOn: StreamingAutoScalingGroup
     Properties:
+      Name: !Sub "Streams-CapacityProvider-${SiteId}"
       AutoScalingGroupProvider:
         AutoScalingGroupArn: !Ref "StreamingAutoScalingGroup"
         ManagedScaling:
