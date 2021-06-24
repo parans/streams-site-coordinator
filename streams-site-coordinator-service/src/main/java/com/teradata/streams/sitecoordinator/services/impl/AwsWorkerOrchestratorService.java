@@ -110,6 +110,21 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     @Value("${site-coordinator.site.worker.capacity-provider.weight:0}")
     private Integer capacityProviderWeight;
+
+    @Value("${site-coordinator.site.worker.fetch.config.retries:30}")
+    private int workerFetchConfigRetries;
+
+    @Value("${site-coordinator.site.worker.fetch.config.sync.interval:10000}")
+    private long workerFetchConfigSyncInterval;
+
+    @Value("${site-coordinator.site.worker.byte.buffer.queue.size:100}")
+    private int workerByteBufferQueueSize;
+
+    @Value("${site-coordinator.site.worker.byte.buffer.queue.size:3000}")
+    private long workerSyncPeriod;
+
+    @Value("${site-coordinator.site.worker.buffer.sizing.factor:4}")
+    private int workerBufferSizingFactor;
     
     public static final String IW_TASK = "ingest-worker";
     
@@ -118,7 +133,17 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     public static final String STREAM_ID_ENV = "STREAM_ID";
     
     public static final String WORKER_ID_ENV = "WORKER_ID";
-    
+
+    public static final String WORKER_SYNC_PERIOD_ENV="SYNC_PERIOD";
+
+    public static final String WORKER_BYTE_BUFFER_QUEUE_SIZE_ENV="BYTE_BUFFER_QUEUE_SIZE";
+
+    public static final String WORKER_FETCH_CONFIG_RETRIES_ENV="FETCH_CONFIG_RETRIES";
+
+    public static final String WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV="FETCH_CONFIG_SYNC_INTERVAL";
+
+    public static final String WORKER_BUFFER_SIZING_FACTOR_ENV="BUFFER_SIZING_FACTOR";
+
     public static final String TYPE = "type";
 
     public static final String WORKER_JAVA_OPTIONS = "JDK_JAVA_OPTIONS";
@@ -163,6 +188,31 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         kvPair = new KeyValuePair()
                     .withName(STREAM_ID_ENV)
                     .withValue(stream.getId());
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                .withName(WORKER_SYNC_PERIOD_ENV)
+                .withValue(Long.toString(workerSyncPeriod));
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                .withName(WORKER_BYTE_BUFFER_QUEUE_SIZE_ENV)
+                .withValue(Integer.toString(workerByteBufferQueueSize));
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                .withName(WORKER_FETCH_CONFIG_RETRIES_ENV)
+                .withValue(Integer.toString(workerFetchConfigRetries));
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                .withName(WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV)
+                .withValue(Long.toString(workerFetchConfigSyncInterval));
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                .withName(WORKER_BUFFER_SIZING_FACTOR_ENV)
+                .withValue(Integer.toString(workerBufferSizingFactor));
         kValuePairs.add(kvPair);
 
         kvPair = new KeyValuePair()
