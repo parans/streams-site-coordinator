@@ -22,12 +22,9 @@ import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManager
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.runner.RunWith;
-import org.mockito.Mockito;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
@@ -36,8 +33,7 @@ import com.teradata.streams.sitecoordinator.services.DataIngestQueryManager;
 import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask.IngestTaskStatus;
 
 @ActiveProfiles("test")
-@RunWith(SpringJUnit4ClassRunner.class)
-@SpringBootTest(classes = ApplicationLauncher.class, properties = { "site-coordinator.stream.orchestrator.platform=vra" })
+@SpringBootTest(classes = ApplicationLauncher.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public class DefaultIngestTaskTest {
 

@@ -9,25 +9,20 @@ import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
-import org.junit.runner.RunWith;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
 import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @ActiveProfiles("test")
-@RunWith(SpringJUnit4ClassRunner.class)
 @SpringBootTest(classes = ApplicationLauncher.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-@TestPropertySource(locations="classpath:test.properties")
 class StreamManagerImplTest {
 	private final static Logger logger = LoggerFactory.getLogger(StreamManagerImplTest.class);
 	
@@ -112,7 +107,7 @@ class StreamManagerImplTest {
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test test.properties
+		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test application-test.properties
 		Thread.sleep(6_000);
 		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), -1, -1, StreamRuntimeError.CONSUME_ERROR);
 		// Now the stream should close
@@ -131,7 +126,7 @@ class StreamManagerImplTest {
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test test.properties
+		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test application-test.properties
 		Thread.sleep(6_000);
 		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0
                 , StreamRuntimeError.CONSUME_ERROR);
@@ -152,7 +147,7 @@ class StreamManagerImplTest {
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		// Add another connection error - site-coordinator.stream.connectionFailureThresholdCount=1 in test test.properties
+		// Add another connection error - site-coordinator.stream.connectionFailureThresholdCount=1 in test application-test.properties
 		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0,
                  StreamRuntimeError.CONNECTION_ERROR);
 		// Now the stream should close
