@@ -79,11 +79,11 @@ Resources:
               - Sid: VisualEditor1
                 Effect: Allow
                 Action:
-                  - ecs:UpdateService
-                  - cloudwatch:PutMetricAlarm
-                  - cloudwatch:DescribeAlarms
                   - cloudformation:SignalResource
+                  - cloudwatch:DescribeAlarms
+                  - cloudwatch:PutMetricAlarm
                   - ecs:DescribeServices
+                  - ecs:UpdateService
                 Resource:
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/*/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/Streams*
@@ -113,34 +113,40 @@ Resources:
               - Sid: VisualEditor0
                 Effect: Allow
                 Action:
-                  - ecr:GetDownloadUrlForLayer
-                  - ecr:BatchGetImage
                   - ecr:BatchCheckLayerAvailability
-                Resource: !Sub arn:aws:ecr:us-west-2:${StreamsServiceAccountID}:repository/*
+                  - ecr:BatchGetImage
+                  - ecr:GetDownloadUrlForLayer
+                  - iam:PassRole
+                Resource:
+                  - !Sub arn:aws:ecr:us-west-2:${StreamsServiceAccountID}:repository/*
+                  - !Sub arn:aws:iam::${StreamsServiceAccountID}:role/streams*
               - Sid: VisualEditor1
                 Effect: Allow
                 Action:
-                  - ecs:ListServices
+                  - ecr:GetAuthorizationToken
+                  - ecs:CreateService
+                  - ecs:DeleteService
+                  - ecs:DeregisterTaskDefinition
+                  - ecs:DescribeCapacityProviders
+                  - ecs:DescribeClusters
+                  - ecs:DescribeContainerInstances
+                  - ecs:DescribeServices
+                  - ecs:DescribeTaskDefinition
+                  - ecs:DescribeTasks
+                  - ecs:DescribeTaskSets
+                  - ecs:DiscoverPollEndpoint
                   - ecs:ListAccountSettings
+                  - ecs:ListAttributes
+                  - ecs:ListClusters
+                  - ecs:ListContainerInstances
+                  - ecs:ListServices
+                  - ecs:ListTagsForResource
                   - ecs:ListTaskDefinitionFamilies
                   - ecs:ListTaskDefinitions
-                  - ecs:DescribeTaskDefinition
-                  - ecs:ListClusters
-                  - ecs:DescribeCapacityProviders
-                  - ecs:ListTagsForResource
-                  - ecs:ListAttributes
                   - ecs:ListTasks
-                  - ecs:DescribeServices
-                  - ecs:DescribeTaskSets
-                  - ecs:ListContainerInstances
-                  - ecs:DescribeContainerInstances
-                  - ecs:DescribeTasks
-                  - ecs:DescribeClusters
                   - ecs:RegisterTaskDefinition
-                  - ecs:DeregisterTaskDefinition
-                  - ecs:DiscoverPollEndpoint
+                  - ecs:UpdateService
                   - secretsmanager:GetSecretValue
-                  - ecr:GetAuthorizationToken
                 Resource: '*'
               - Sid: VisualEditor2
                 Effect: Allow

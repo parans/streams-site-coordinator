@@ -108,7 +108,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.worker.capacity-provider.base:0}")
     private Integer capacityProviderBase;
 
-    @Value("${site-coordinator.site.worker.capacity-provider.weight:0}")
+    @Value("${site-coordinator.site.worker.capacity-provider.weight:1}")
     private Integer capacityProviderWeight;
 
     @Value("${site-coordinator.site.worker.fetch.config.retries:30}")
