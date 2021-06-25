@@ -114,7 +114,7 @@ pipeline {
             steps {
                 dir("streams-site-coordinator-service/operations/infrastructure") {
                     script {
-                        String completeStackName = "Streams-Task-New-Revision"
+                        String completeStackName = "Streams-SC-Task-New-Revision"
                         String templateName = "streams-site-coordinator-task-definition.yaml"
                         try {
                             sh """
@@ -130,6 +130,8 @@ pipeline {
                                     ParameterKey=LoadBalancerUrl,ParameterValue=${params.LOAD_BALANCER_URL} \
                                     ParameterKey=SCVersion,ParameterValue=${params.RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
+
+                                aws cloudformation wait stack-create-complete --stack-name ${completeStackName}
                             """
                         } catch (err) {
                             sh """
@@ -145,9 +147,10 @@ pipeline {
                                     ParameterKey=LoadBalancerUrl,ParameterValue=${params.LOAD_BALANCER_URL} \
                                     ParameterKey=SCVersion,ParameterValue=${params.RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
+
+                                aws cloudformation wait stack-update-complete --stack-name ${completeStackName}
                             """
                         }
-                        sh "aws cloudformation wait stack-create-complete --stack-name ${completeStackName}"
                     }
                 }
             }
@@ -164,7 +167,8 @@ pipeline {
             steps {
                 dir("streams-site-coordinator-service/operations/infrastructure") {
                     script {
-                        String completeStackName = "Streams-Task-New-Revision"
+                        String completeStackName = "Streams-SC-Task-New-Revision"
+                        String templateName = "streams-site-coordinator-task-definition.yaml"
                         try {
                             sh """
                                 aws cloudformation create-stack --stack-name  ${completeStackName}\
@@ -210,7 +214,7 @@ pipeline {
             }
             steps {
                 sh """
-                    export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-Task-New-Revision | \
+                    export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision | \
                         jq '.Stacks[] | .Outputs[] | .OutputValue' | tr -d '"')
 
                     echo "\$TASK_DEFINITION"
@@ -237,7 +241,7 @@ pipeline {
             }
             steps {
                 sh """
-                    export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-Task-New-Revision | \
+                    export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision | \
                         jq '.Stacks[] | .Outputs[] | .OutputValue' | tr -d '"')
 
                     echo "\$TASK_DEFINITION"
