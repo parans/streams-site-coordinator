@@ -1,6 +1,6 @@
 Description: >
   This template deploys an Application Load Balancer that exposes our Site Coordinator Service.
-  We create them in a seperate nested template,
+  We create them in a separate nested template,
   so it can be referenced by all of the other nested templates.
 Parameters:
   ServiceName:
@@ -28,7 +28,7 @@ Resources:
   SiteCoordinatorLoadBalancer:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
     Properties:
-      Name: !Sub 'Streams-Internal-ALB-${SiteId}'
+      Name: !Sub 'streams-internal-${SiteId}'
       Scheme: internal
       Subnets: !Ref 'Subnets'
       SecurityGroups:
