@@ -3,13 +3,7 @@ package com.teradata.streams.sitecoordinator.util;
 import com.teradata.streams.api.client.JwtClient;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import org.apache.http.HttpStatus;
-import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.ServiceUnavailableRetryStrategy;
-import org.apache.http.client.methods.CloseableHttpResponse;
-import org.apache.http.client.methods.HttpPost;
-import org.apache.http.entity.StringEntity;
-import org.apache.http.impl.client.CloseableHttpClient;
-import org.apache.http.impl.client.HttpClientBuilder;
 import org.apache.http.protocol.HttpContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,16 +18,23 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 @Component("httpUtil")
 public class HttpUtil {
 
-    private static Logger logger = LoggerFactory.getLogger(HttpUtil.class);
+    private static final Logger logger = LoggerFactory.getLogger(HttpUtil.class);
     public static final String SC_TIMEOUT_MS_ENV = "SC_TIMEOUT_MS";
     public static final String SC_DEFAULT_TIMEOUT = "5000";
 
@@ -51,8 +52,15 @@ public class HttpUtil {
 
     @Value("${service.user.password}")
     private String serviceUserPassword;
+    
+    @Value("${site-coordinator.managementplane.maxbackoffseconds:10}")
+    private int maxBackoffSeconds;
 
-    private Supplier<String[]> headers = () -> {
+    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
+
+    private final Random random = new Random();
+
+    private final Supplier<String[]> headers = () -> {
         List<String> headersList = new ArrayList<>();
         headersList.add("Content-Type");
         headersList.add(ServiceConstants.APPLICATION_JSON);
@@ -62,66 +70,90 @@ public class HttpUtil {
         }
         return headersList.toArray(new String[0]);
     };
+    
 
-    private HttpClient internal;
+    private final HttpClient internal;
 
-    private long scTimeOutMs;
-
-    public HttpUtil() {
-        String to = System.getenv(SC_TIMEOUT_MS_ENV);
-        scTimeOutMs = Long.parseLong(to == null || to.isBlank() ? SC_DEFAULT_TIMEOUT : to);
-        internal = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(scTimeOutMs)).build();
+    @Autowired
+    public HttpUtil(HttpClient httpClient) {
+        internal = httpClient;
     }
-
-    public HttpUtil(String timeoutMs) {
-        scTimeOutMs = Long.parseLong(timeoutMs);
-        internal = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(scTimeOutMs)).build();
-
-        HttpClientBuilder.create().build();
-    }
-
-    // TODO: Add retry executors
+    
     public void updateState(String message, String inputPath)
             throws URISyntaxException, IOException, InterruptedException {
-        if (message == null)
-            throw new IllegalArgumentException("Trying to send null message");
-        logger.info("sendMessage() - inputArg : {}", inputPath);
-
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(new URI(inputPath)).headers(headers.get())
-                .method("PATCH", BodyPublishers.ofString(message)).build();
-
-        HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        if (response.statusCode() != HttpStatus.SC_NO_CONTENT) {
-            logger.error("Request failed with code: {} - {}", response.statusCode(), new String(response.body()));
-            throw new IOException("Server response:" + new String(response.body()));
+        sendMessage(message, inputPath, "PATCH", Set.of(HttpStatus.SC_NO_CONTENT));
+    }
+    
+    public void updateState(String message, String inputPath, int retries)
+            throws URISyntaxException, IOException, InterruptedException {
+        for (int attempts = 0; attempts < retries; attempts++) {
+            int delay = Math.min(attempts*attempts + random.nextInt(maxBackoffSeconds), maxBackoffSeconds);
+            logger.debug("Delaying PATCH to {} by {} seconds", inputPath, delay);
+            RetryScheduler retry = new RetryScheduler(message, inputPath, "PATCH", 
+                    Set.of(HttpStatus.SC_NO_CONTENT));
+            ScheduledFuture<Boolean> result = executor.schedule(retry, delay, TimeUnit.SECONDS);
+            try {
+                if (result.get() != null && result.get()) {
+                    return;
+                }
+            } catch (InterruptedException | ExecutionException ex) {
+                Thread.currentThread().interrupt();
+                throw new IOException(ex.getCause());
+            }
         }
+        throw new IOException("Failed to complete request in " + retries + " retries");
     }
 
     /**
      * Send a POST request with "message" to URI specified
      * @param message  the message to send 
-     * @param URI The URI to send the post message
+     * @param uri The URI to send the post message
      * @throws URISyntaxException Exception on URI invalid 
      * @throws IOException Sending failure 
      * @throws InterruptedException  Interruption during sending request
      */
-    public void postMessage(String message, String URI)
+    public void postMessage(String message, String uri)
+            throws URISyntaxException, IOException, InterruptedException {
+        sendMessage(message, uri, "POST", Set.of(HttpStatus.SC_NO_CONTENT, HttpStatus.SC_OK));
+    }
+    
+    public void postMessage(String message, String uri, int retries) 
+            throws URISyntaxException, IOException, InterruptedException {
+        for (int attempts = 0; attempts < retries; attempts++) {
+            int delay = Math.min(attempts*attempts + random.nextInt(maxBackoffSeconds), maxBackoffSeconds);
+            logger.debug("Delaying POST to {} by {} seconds", uri, delay);
+            RetryScheduler retry = new RetryScheduler(message, uri, "POST",
+                    Set.of(HttpStatus.SC_NO_CONTENT, HttpStatus.SC_OK));
+            ScheduledFuture<Boolean> result = executor.schedule(retry, delay, TimeUnit.SECONDS);
+            try {
+                if (result.get() != null && result.get()) {
+                    return;
+                }
+            } catch (InterruptedException | ExecutionException ex) {
+                Thread.currentThread().interrupt();
+                throw new IOException(ex.getCause());
+            }
+        }
+        throw new IOException("Failed to complete request in " + retries + " retries");
+    }
+    
+    private void sendMessage(String message, String uri, String httpMethod, Set<Integer> validStatuses) 
             throws URISyntaxException, IOException, InterruptedException {
         if (message == null)
             throw new IllegalArgumentException("Trying to send null message");
-        logger.info("sendMessage() - inputArg : {}", URI);
+        logger.info("sendMessage() - inputArg : {}", uri);
         
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(new URI(URI)).headers(headers.get())
-                .POST( BodyPublishers.ofString(message)).build();
+                .uri(new URI(uri)).headers(headers.get())
+                .method(httpMethod, BodyPublishers.ofString(message)).build();
 
         HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        if (response.statusCode() != HttpStatus.SC_NO_CONTENT && response.statusCode() != HttpStatus.SC_OK) {
+        if (!validStatuses.contains(response.statusCode())) {
             logger.error("Request failed with code: {} - {}", response.statusCode(), new String(response.body()));
             throw new IOException("Server response:" + new String(response.body()));
         }
     }
+    
     
     private ServiceUnavailableRetryStrategy serviceUnavailableRetryStrategy = new ServiceUnavailableRetryStrategy() {
         @Override
@@ -137,4 +169,29 @@ public class HttpUtil {
             return DEFAULT_BACKOFF;
         }
     };
+
+    private class RetryScheduler implements Callable<Boolean> {
+
+        private final String message;
+        private final String inputPath;
+        private final String httpMethod;
+        private final Set<Integer> validStatuses;
+
+        private RetryScheduler(String message, String inputPath, String httpMethod, Set<Integer> validStatuses) {
+            this.message = message;
+            this.inputPath = inputPath;
+            this.httpMethod = httpMethod;
+            this.validStatuses = validStatuses;
+        }
+
+        @Override
+        public Boolean call() throws Exception {
+            try {
+                sendMessage(message, inputPath, httpMethod, validStatuses);
+                return true;
+            } catch (IOException | URISyntaxException ex) {
+                return false;
+            }
+        }
+    }
 }

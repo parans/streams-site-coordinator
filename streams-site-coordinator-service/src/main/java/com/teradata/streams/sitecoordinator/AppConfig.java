@@ -10,6 +10,7 @@ import com.teradata.streams.sitecoordinator.services.impl.AwsWorkerOrchestratorS
 import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServiceImpl;
 import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorService;
+import com.teradata.streams.sitecoordinator.util.HttpUtil;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -31,6 +32,8 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import javax.annotation.PreDestroy;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Properties;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -141,6 +144,13 @@ public class AppConfig {
     @Bean
     public StartUpHandlerService startUpHandlerService() {
         return new StartUpHandlerService();
+    }
+    
+    @Bean
+    public HttpClient httpClient() {
+        String to = System.getenv(HttpUtil.SC_TIMEOUT_MS_ENV);
+        long scTimeOutMs = Long.parseLong(to == null || to.isBlank() ? HttpUtil.SC_DEFAULT_TIMEOUT : to);
+        return HttpClient.newBuilder().connectTimeout(Duration.ofMillis(scTimeOutMs)).build();
     }
 
     @Autowired

@@ -30,7 +30,7 @@ public class NoopCoordinatorManagerService implements CoordinatorManagerService 
     };
     
     @Override
-    public void reportStreamStatus(Stream stream) throws CoordinatorManagerException {
+    public void reportStreamStatus(Stream stream) {
         updateStreamStateBody.get().put("status", stream.getStreamStatus().getCurrentState().toString());
         String message;
         try {

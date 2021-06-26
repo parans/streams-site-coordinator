@@ -6,9 +6,14 @@ import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
+import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,10 +31,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class StreamManagerImplTest {
 	private final static Logger logger = LoggerFactory.getLogger(StreamManagerImplTest.class);
 	
+	@Mock
+	private CoordinatorManagerService managerService;
+
 	@Autowired
+	@InjectMocks
 	StreamManagerImpl streamManager;
 	@Autowired
 	SiteManager siteManager;
+	
+	@BeforeEach
+	public void before() {
+		MockitoAnnotations.openMocks(this);
+	}
 
 	@Test
 	void testStartStream() throws InvalidConfigException, IOException, IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
@@ -157,7 +171,7 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	public void testDestroyIngestWorkerInstance() {
+	void testDestroyIngestWorkerInstance() {
 		assertDoesNotThrow(()->{
 			streamManager.destroyIngestWorkerInstance("dummyStream","dummySystemId");
 		});

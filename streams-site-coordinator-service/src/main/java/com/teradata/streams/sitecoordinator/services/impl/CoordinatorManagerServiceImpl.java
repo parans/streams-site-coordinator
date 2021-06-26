@@ -10,6 +10,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
 import com.teradata.streams.sitecoordinator.util.JsonUtil;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,11 +41,17 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     @Value("${site-coordinator.managementplane.url.bootstrap:internal/api/v1/%s/init}")
     private String bootstrapUrl;
 
+    @Value("${site-coordinator.managementplane.request.retries:3}")
+    private int retries;
+
     @Value("${site-coordinator.site.id:UnknownSiteId}")
     private String siteId;
 
     @Autowired
     HttpUtil httpUtil;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @Override
     public void reportStreamStatus(Stream stream) throws CoordinatorManagerException {
@@ -66,11 +73,9 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
         try {
             String requestBody = JsonUtil.serializeAsString(postStreamStatusDto);
             String url = managementPlaneBaseUrl.concat(stateUrl).concat(stream.getId());
-
-            httpUtil.updateState(requestBody, url);
-
+            httpUtil.updateState(requestBody, url, retries);
             logger.debug("Status updated for stream - {}", stream.getId());
-        } catch (URISyntaxException | IOException | InterruptedException e) {
+        } catch (URISyntaxException | InterruptedException | IOException e) {
             logger.error("Status not reported: {}", e);
             //This is to satisfy sonar, doing as recommended
             Thread.currentThread().interrupt();
@@ -107,7 +112,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             message = JsonUtil.serializeAsString(metricEventDto);
             logger.debug("Stats reported:{}", message);
             String url = managementPlaneBaseUrl.concat(metricsUrl);
-            httpUtil.postMessage(message, url);
+            httpUtil.postMessage(message, url, retries);
         } catch (URISyntaxException | IOException | InterruptedException e) {
             logger.error("Status not reported:{}", e);
             //This is to satisfy sonar, doing as recommended

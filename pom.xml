@@ -98,6 +98,9 @@
                             interceptors/FilterChainExceptionHandler.class</exclude>
                         <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
                             interceptors/CustomJwtAuthenticationConverter.class</exclude>
+                        
+                        <!-- Excluding Configuration class -->
+                        <exclude>**/*AppConfig.class</exclude>
 
                     </excludes>
                 </configuration>

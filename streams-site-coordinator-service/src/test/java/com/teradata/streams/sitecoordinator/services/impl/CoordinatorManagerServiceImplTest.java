@@ -1,17 +1,11 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
-import com.teradata.streams.api.common.internal.metrics.MetricEventType;
-import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
-import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
-import com.teradata.streams.sitecoordinator.util.JsonUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,13 +16,10 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.*;
 
+import java.io.IOException;
 import java.net.URISyntaxException;
-import java.util.List;
-import java.util.stream.Collectors;
 
 @ExtendWith(MockitoExtension.class)
 class CoordinatorManagerServiceImplTest {
@@ -46,6 +37,7 @@ class CoordinatorManagerServiceImplTest {
         ReflectionTestUtils.setField(coordinatorManagerService, "metricsUrl", "/metrics/");
         ReflectionTestUtils.setField(coordinatorManagerService, "bootstrapUrl", "internal/api/v1/%s/init");
         ReflectionTestUtils.setField(coordinatorManagerService, "siteId", "testSite");
+        ReflectionTestUtils.setField(coordinatorManagerService, "retries", 3);
     }
 
     @Test
@@ -57,7 +49,18 @@ class CoordinatorManagerServiceImplTest {
         coordinatorManagerService.reportStreamStatus(stream);
 
         // Verify
-        verify(httpUtil, times(1)).updateState(anyString(), anyString());
+        verify(httpUtil).updateState(anyString(), anyString(), anyInt());
+    }
+    
+    @Test
+    void testReportStreamStatus_failedDueToInterruptedException_shouldThrowCoordinatorManagerException() 
+            throws URISyntaxException, IOException, InterruptedException {
+        // SetUp
+        Stream stream = getDummyStream();
+        doThrow(InterruptedException.class).when(httpUtil).updateState(anyString(), anyString(), anyInt());
+
+        // Execute
+        assertThrows(CoordinatorManagerException.class, () -> coordinatorManagerService.reportStreamStatus(stream));
     }
 
     @Test
@@ -68,23 +71,9 @@ class CoordinatorManagerServiceImplTest {
 
         // Execute
         coordinatorManagerService.reportStreamStatus(stream);
-
+        
         // Verify
-        verify(httpUtil, times(1)).updateState(anyString(), anyString());
-    }
-
-    @Test
-    void testReportStreamStatus_failedDueToInterruptedException_shouldThrowCoordinatorManagerException()
-            throws Exception {
-        // SetUp
-        Stream stream = getDummyStream();
-        doThrow(InterruptedException.class).when(httpUtil).updateState(anyString(), anyString());
-
-        // Execute
-        assertThrows(CoordinatorManagerException.class, () -> coordinatorManagerService.reportStreamStatus(stream));
-
-        // Verify
-        verify(httpUtil, times(1)).updateState(anyString(), anyString());
+        verify(httpUtil).updateState(anyString(), anyString(), anyInt());
     }
 
     @Test
@@ -97,7 +86,18 @@ class CoordinatorManagerServiceImplTest {
         // report status
         coordinatorManagerService.reportStreamOffsets(stream);
         // Verify
-        verify(httpUtil, times(1)).postMessage(anyString(), anyString());
+        verify(httpUtil, times(1)).postMessage(anyString(), anyString(), anyInt());
+    }
+
+    @Test
+    void testUpdateOffset_failedDueToInterruptedException_shouldThrowCoordinatorManagerException()
+            throws URISyntaxException, IOException, InterruptedException {
+        // SetUp
+        Stream stream = getDummyStream();
+        doThrow(InterruptedException.class).when(httpUtil).postMessage(anyString(), anyString(), anyInt());
+
+        // Execute
+        assertThrows(CoordinatorManagerException.class, () -> coordinatorManagerService.reportStreamOffsets(stream));
     }
 
     private Stream getDummyStream() {

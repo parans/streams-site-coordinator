@@ -2,8 +2,12 @@ package com.teradata.streams.sitecoordinator.utils;
 
 import com.teradata.streams.api.client.JwtClient;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
+import org.apache.http.HttpStatus;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -11,38 +15,49 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.ConnectException;
+import java.net.URISyntaxException;
+import java.net.http.HttpClient;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.function.Supplier;
 
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class HttpUtilTest {
+class HttpUtilTest {
 
     @Mock
     private JwtClient mockJwtClient;
+    
+    @Mock
+    private HttpClient httpClient;
+    
+    @InjectMocks
+    private HttpUtil httpUtil;
+    
+    @BeforeEach
+    void before() {
+        ReflectionTestUtils.setField(httpUtil, "maxBackoffSeconds", 10);
+    }
 
     @Test
-    public void testPostMessageWithInvalidPath() throws Exception {
+    void testPostMessageWithInvalidPath() throws Exception {
 
         String URI = "http://testURL";
         String message = "testMessage";
 
-        var httpUtil = new HttpUtil();
+        when(httpClient.send(any(), any()))
+                .thenThrow(ConnectException.class);
 
-        assertThrows(ConnectException.class, () -> {
-            httpUtil.postMessage(message, URI);
-        });
+        assertThrows(ConnectException.class, () -> httpUtil.postMessage(message, URI));
     }
 
     @Test
-    public void testPostMessageWithBodyAsNull() throws Exception {
+    void testPostMessageWithBodyAsNull() throws Exception {
 
         String URI = "http://testURL";
         String message = null;
-
-        var httpUtil = new HttpUtil();
 
         assertThrows(IllegalArgumentException.class, () -> {
             httpUtil.postMessage(message, URI);
@@ -50,23 +65,29 @@ public class HttpUtilTest {
     }
 
     @Test
-    public void testPostMessageWithPathNotReachable() throws Exception {
+    void testPostMessageWithPathNotReachable() throws Exception {
 
         String URI = "http://testURL.com/";
         String message = "testMessage";
 
-        var httpUtil = new HttpUtil();
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_BAD_REQUEST);
+        doReturn("body".getBytes(StandardCharsets.UTF_8))
+                .when(response)
+                .body();
+        
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
 
-        assertThrows(IOException.class, () -> {
-            httpUtil.postMessage(message, URI);
-        });
+        assertThrows(IOException.class, () -> httpUtil.postMessage(message, URI));
     }
 
 
     @Test
-    public void testGetHeaders_ifManagementPlaneDisabled_shouldNotReturnToken() throws Exception {
+    void testGetHeaders_ifManagementPlaneDisabled_shouldNotReturnToken() throws Exception {
         // Setup
-        HttpUtil httpUtil = new HttpUtil();
         ReflectionTestUtils.setField(httpUtil, "jwtClient", mockJwtClient);
         ReflectionTestUtils.setField(httpUtil, "isManagementPlaneEnabled", false);
 
@@ -76,14 +97,12 @@ public class HttpUtilTest {
         String[] headers = ((Supplier<String[]>) headerField.get(httpUtil)).get();
 
         // Verify
-        assertEquals(2, headers.length);
+        Assertions.assertEquals(2, headers.length);
     }
 
 
     @Test
-    public void testGetHeaders_ifManagementPlaneEnabled_shouldReturnToken() throws Exception {
-        HttpUtil httpUtil = new HttpUtil("10000");
-
+    void testGetHeaders_ifManagementPlaneEnabled_shouldReturnToken() throws Exception {
         ReflectionTestUtils.setField(httpUtil, "jwtClient", mockJwtClient);
         ReflectionTestUtils.setField(httpUtil, "isManagementPlaneEnabled", true);
         ReflectionTestUtils.setField(httpUtil, "serviceUserName", "user");
@@ -95,9 +114,86 @@ public class HttpUtilTest {
         headerField.setAccessible(true);
         String[] headers = ((Supplier<String[]>) headerField.get(httpUtil)).get();
 
-        assertEquals("Bearer JWT_TOKEN", headers[3]);
-        assertEquals(4, headers.length);
+        Assertions.assertEquals("Bearer JWT_TOKEN", headers[3]);
+        Assertions.assertEquals(4, headers.length);
     }
 
+    @Test
+    void testUpdateStateWithRetriesWhenClientFails() throws IOException, InterruptedException, URISyntaxException {
+        String message = "message";
+        String inputPath = "http://example.com";
+
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        doReturn("body".getBytes(StandardCharsets.UTF_8))
+                .when(response)
+                .body();
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_BAD_REQUEST);
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
+        
+        assertThrows(IOException.class, () -> httpUtil.updateState(message, inputPath, 3));
+
+        verify(httpClient, times(3))
+                .send(any(), any());
+    }
+
+    @Test
+    void testUpdateStateWithRetriesWhenClientSucceeds() throws IOException, InterruptedException, URISyntaxException {
+        String message = "message";
+        String inputPath = "http://example.com";
+
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_NO_CONTENT);
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
+
+        httpUtil.updateState(message, inputPath, 3);
+
+        verify(httpClient, times(1))
+                .send(any(), any());
+    }
+
+    @Test
+    void testPostMessageWithRetriesWhenClientFails() throws IOException, InterruptedException, URISyntaxException {
+        String message = "message";
+        String inputPath = "http://example.com";
+
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        doReturn("body".getBytes(StandardCharsets.UTF_8))
+                .when(response)
+                .body();
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_BAD_REQUEST);
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
+
+        assertThrows(IOException.class, () -> httpUtil.postMessage(message, inputPath, 3));
+
+        verify(httpClient, times(3))
+                .send(any(), any());
+    }
+
+    @Test
+    void testPostMessageWithRetriesWhenClientSucceeds() throws IOException, InterruptedException, URISyntaxException {
+        String message = "message";
+        String inputPath = "http://example.com";
+
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_NO_CONTENT);
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
+
+        httpUtil.postMessage(message, inputPath, 3);
+
+        verify(httpClient, times(1))
+                .send(any(), any());
+    }
 
 }

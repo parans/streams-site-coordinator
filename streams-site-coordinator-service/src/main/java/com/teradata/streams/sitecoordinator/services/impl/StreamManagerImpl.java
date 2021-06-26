@@ -118,7 +118,7 @@ public class StreamManagerImpl implements StreamManager {
 
     }
     void startStreamSequence(Stream stream) throws InvalidConfigException,
-            IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+            IngestSchedulerException, WorkerOrchestratorException, WorkerTimedWaitException, CoordinatorManagerException {
         String streamId = stream.getId();
         logger.info("startStreamSequence() begin - streamId: {}",streamId);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
@@ -134,7 +134,7 @@ public class StreamManagerImpl implements StreamManager {
         // 5. Mark Stream as STARTED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
         //report status of the stream to the control plane
-        this.managementPlane.reportStreamStatus(stream);
+        managementPlane.reportStreamStatus(stream);
         logger.info("startStreamSequence() completed - streamId: {}",streamId);
     }
 
