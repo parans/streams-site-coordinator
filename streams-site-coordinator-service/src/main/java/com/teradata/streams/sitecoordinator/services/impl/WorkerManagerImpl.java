@@ -219,47 +219,7 @@ public class WorkerManagerImpl implements WorkerManager {
                     "streamId: {}", streamId);
             throw new InvalidStreamStateException("stream does not have workers assigned to it");
         }
-
-        List<String> allWorkerIdList = new ArrayList<>(workersByWorkerIdMapByStreamIdMap
-                .get(streamId).keySet());
-        // Send a stop action to all the workers
-        allWorkerIdList.forEach(workerId ->{
-            try {
-                submitAction(new IngestWorkerStopAction(streamId,workerId));
-            } catch (InvalidStreamStateException|InvalidConfigException e) {
-                logger.warn("inValidateIngestWorkers() - Could not submit stop action " +
-                        "streamId: {}, workerId: {}", streamId,workerId,e);
-            }
-        });
-        // Wait for a maximum of 1 minute to let the workers pick the stop task
-        // Workers will be force terminated by container runtime anyways
-        long timeNow = System.currentTimeMillis();
-        while(System.currentTimeMillis() -timeNow < Duration.ofMinutes(1).toMillis()){
-            Iterator<Map.Entry<String, Worker>> iterator = workersByWorkerIdMapByStreamIdMap
-                    .get(streamId)
-                    .entrySet()
-                    .iterator();
-            // Remove workers in NON active state and those that are ACTIVE but picked up the stop action
-            iterator.forEachRemaining(workerIdAndIngestWorker->{
-                if(workerIdAndIngestWorker.getValue().getWorkerStatus().getState()!= WorkerStatus.STATE.ONLINE
-                        || workerIdAndIngestWorker.getValue().getTodoQueue().isEmpty()){
-                    iterator.remove();
-                    logger.info("inValidateIngestWorkers() - Worker Invalidated " +
-                            "streamId: {}, workerId: {}", streamId,workerIdAndIngestWorker.getKey());                }
-            });
-            if (workersByWorkerIdMapByStreamIdMap
-                    .get(streamId).size() ==0){
-                workersByWorkerIdMapByStreamIdMap.remove(streamId);
-                logger.info("inValidateIngestWorkers() - All workers invalidated");
-                break;
-            }
-            // Wait a few seconds
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
+        workersByWorkerIdMapByStreamIdMap.remove(streamId);
         logger.debug("inValidateIngestWorkers() completed - streamId: {}",streamId);
     }
 

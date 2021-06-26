@@ -96,7 +96,7 @@ public class StreamManagerImpl implements StreamManager {
         Runnable startStreamTask = () -> {
             try {
                 startStreamSequence(stream);
-            } catch (WorkerTimedWaitException e) {
+            } catch (IngestSchedulerException| CoordinatorManagerException| WorkerTimedWaitException e) {
                 // When there is worker timed wait exception destroy worker
                 logger.warn("startStream() - FAILED to start stream streamId: {}",streamId,e);
                 handleWorkerTimedWaitException(stream);
@@ -153,6 +153,7 @@ public class StreamManagerImpl implements StreamManager {
                 // We are not checking the status of stopStreamTask as of now.
                 // There is no use of rethrowing this error
                 logger.warn("stopStream() - FAILED to stop stream streamId: {}",streamId,e);
+                setAndReportError(stream, e.getMessage());
             }
         };
 
@@ -172,10 +173,10 @@ public class StreamManagerImpl implements StreamManager {
         logger.info("stopStreamAction() begin - streamId: {}",streamId);
         // 1. Remove scheduled tasks for the worker
         this.dataIngestScheduler.signalTerminate(streamId);
-        // 2. Deallocate Provisioned Containers for the Stream
-        this.workerOrchestratorService.destroyWorkers(stream);
-        // 3. Invalidate Stream with Site Manager - this invalidates workers too
+        // 2. Invalidate Stream with Site Manager - this invalidates workers too
         this.siteManager.unregisterStream(streamId);
+        // 3. Deallocate Provisioned Containers for the Stream
+        this.workerOrchestratorService.destroyWorkers(stream);
         // 4. Set Stream state to STOPPED
         stream.getStreamStatus().getCurrentState().set(state);
         //report status to control plane

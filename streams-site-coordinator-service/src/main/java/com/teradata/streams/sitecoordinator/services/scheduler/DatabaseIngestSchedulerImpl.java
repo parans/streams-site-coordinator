@@ -243,6 +243,9 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
             throw new IllegalArgumentException("Streamid is null");
         }
         IngestTask ingestTask = taskMap.get(streamId);
+        if (ingestTask==null) {
+           throw new IllegalStateException("Task not available for streamId:" + streamId);
+        }
         boolean updated = false;
         try {
             updated = ingestTask.setTaskStatus(IngestTaskStatus.READY);
