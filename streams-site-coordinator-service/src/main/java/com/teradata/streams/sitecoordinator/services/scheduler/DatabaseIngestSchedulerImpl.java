@@ -264,7 +264,9 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
             throw new IllegalArgumentException("Streamid is null");
         }
         IngestTask ingestTask = taskMap.remove(streamId);
-        ingestTask.setTaskStatus(IngestTaskStatus.TERMINATE);
+        if (ingestTask != null) {
+            ingestTask.setTaskStatus(IngestTaskStatus.TERMINATE);
+        }
     }
 
     @Override
