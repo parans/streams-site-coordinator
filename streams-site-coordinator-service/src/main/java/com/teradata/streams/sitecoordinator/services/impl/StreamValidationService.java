@@ -370,7 +370,7 @@ public class StreamValidationService {
             // Check Column length for SQL_TYPES_WITH_VAR_LENGTH types
             if(recordFieldTranslationRuleDTO.getMaxLength() != null &&
                     SQL_TYPES_WITH_VAR_LENGTH.contains(tableColumnInfo.getSqlType()) &&
-                    tableColumnInfo.getLength() * 2 < recordFieldTranslationRuleDTO.getMaxLength()){
+                    tableColumnInfo.getLength() < recordFieldTranslationRuleDTO.getMaxLength()){
                 recordFieldTranslationRuleDTO.setRuleValid(false);
                 recordFieldTranslationRuleDTO.setValidationError(String.format(
                         "DB Table column length less than mapping value maxLength, %s < %s ",

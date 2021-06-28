@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 
+
 @Schema(
         name = "TableColumn",
         description = "Column metadata")
@@ -80,8 +81,29 @@ public class ColumnMetadataDTO {
         this.scale = scale;
     }
 
+
+    //  checks if its one of the textual types
+    private static boolean isTextualType(String type) {
+        if(type.equalsIgnoreCase("CHAR") 
+            || type.equalsIgnoreCase("CHARACTER") 
+            || type.equalsIgnoreCase("VARCHAR")) {
+                return true;
+        }
+        return false;
+    }
+
+
     public ColumnMetadataDTO(RecordFieldTranslationRuleDTO recordFieldTranslationRuleDTO){
-        this.setLength(recordFieldTranslationRuleDTO.getMaxLength());
+
+        // if textual type then we need to multiply by 2
+        // because QueryGrid treats all Strings as 16-bit Unicode characters
+        // refer https://teraworks.teradata.com/display/QueryGrid/QueryGrid+2.0+Connector+SDK+Guide#QueryGrid2.0ConnectorSDKGuide-Datatypemapping
+       if(isTextualType(recordFieldTranslationRuleDTO.getDataType())) {
+            this.setLength(2*recordFieldTranslationRuleDTO.getMaxLength());
+        } else {
+            this.setLength(recordFieldTranslationRuleDTO.getMaxLength());
+        }
+
         this.setName(recordFieldTranslationRuleDTO.getTargetColumn());
         this.setSqlType(recordFieldTranslationRuleDTO.getDataType());
         this.setPrecision(recordFieldTranslationRuleDTO.getPrecision());
