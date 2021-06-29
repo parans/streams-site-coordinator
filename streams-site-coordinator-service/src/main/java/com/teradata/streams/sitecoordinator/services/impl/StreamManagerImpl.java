@@ -26,6 +26,9 @@ public class StreamManagerImpl implements StreamManager {
     @Value("${site-coordinator.stream.failedStateWaitThresholdSeconds:60}")
     private long failedStateWaitThresholdSeconds;
 
+    @Value("${site-coordinator.stream.ingest.interval.ms:10000}")
+    private long ingestInterval;
+    
     @Autowired
     private StreamValidationService streamValidationService;
 
@@ -130,7 +133,7 @@ public class StreamManagerImpl implements StreamManager {
         // 3. Register Stream with Site Manager - this registers workers too
         this.siteManager.registerStream(stream);
         // 4. Register ingest tasks
-        dataIngestScheduler.submit(new DefaultIngestTask(stream, this, managementPlane));
+        dataIngestScheduler.submit(new DefaultIngestTask(stream, ingestInterval, this, managementPlane));
         // 5. Mark Stream as STARTED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
         //report status of the stream to the control plane

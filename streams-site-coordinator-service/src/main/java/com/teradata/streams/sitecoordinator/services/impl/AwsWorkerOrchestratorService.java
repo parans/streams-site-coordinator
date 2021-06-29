@@ -120,7 +120,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.worker.byte.buffer.queue.size:100}")
     private int workerByteBufferQueueSize;
 
-    @Value("${site-coordinator.site.worker.byte.buffer.queue.size:3000}")
+    @Value("${site-coordinator.site.worker.sync.period:3000}")
     private long workerSyncPeriod;
 
     @Value("${site-coordinator.site.worker.buffer.sizing.factor:4}")
