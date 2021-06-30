@@ -66,7 +66,7 @@ public class StreamController {
     public ResponseEntity<StreamStatusDTO> startStream(
             @Valid @RequestBody StartStreamRequestDTO startStreamRequestDTO
     ) throws InvalidConfigException {
-        logger.info("Request received to start StreamDTO {}" , startStreamRequestDTO);
+        logger.info("startStream() startStreamRequestDTO: {}" , startStreamRequestDTO);
 
         streamManager.startStream(startStreamRequestDTO);
         return new ResponseEntity<>(new StreamStatusDTO() {{
@@ -89,7 +89,7 @@ public class StreamController {
     public ResponseEntity<Void> stopStream(
             @PathVariable String streamId
     ) throws InvalidConfigException {
-        logger.info("Request received to stop streamId {}", streamId);
+        logger.info("stopStream() streamId: {}", streamId);
         streamManager.stopStream(streamId, StreamStatus.STATE.STOPPED);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }

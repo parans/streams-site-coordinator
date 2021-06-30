@@ -27,22 +27,25 @@ public class DefaultProvisionerService implements ProvisionerService {
 	
 	@Override
 	public StreamAllocationPlan provision(Stream stream) throws InvalidConfigException {
-		logger.info("provison() - {}", stream.getId());
+		String streamId = stream.getId();
+		logger.trace("provison() - streamId: {}", streamId);
 		ThroughputScheme throughputScheme = stream.getThroughputConfig().getScheme();
 		KafkaStreamSourceConfig kafka = (KafkaStreamSourceConfig) stream.getSourceConfig();
 		int partitionCount = kafkaLookupService.getTopicPartitionCount(kafka.getConnectionConfig(),
 				kafka.getConsumerConfig().getTopicName());
-		logger.info("provision() - Total number of partitions: {}", partitionCount);
 		
 		List<String> workers = new LinkedList<>();
 		int workerCount = throughputScheme.numberOfWorkers(partitionCount);
 		if(workerCount <= 0) {
-			throw new InvalidConfigException("Worker count is 0 for configuration");
+			logger.error("Worker count is less then or equal to 0 for configuration - streamId: {}, Total num partitions: {}",
+				streamId, partitionCount);
+			throw new InvalidConfigException("Worker count is less then or equal to 0 for configuration");
 		}
-		logger.info("provision() - Worker count: {}", workerCount);
+
+		logger.info("provision() - streamId: {}, Total num partitions: {}, Worker count: {}", streamId, partitionCount, workerCount);
 		IntStream.range(0, workerCount).forEach(idx -> workers.add("worker" + idx));
 		
-		StreamAllocationPlan sap =  new StreamAllocationPlan(stream.getId(), partitionCount, workerCount,
+		StreamAllocationPlan sap =  new StreamAllocationPlan(streamId, partitionCount, workerCount,
 				new DefaultStreamAllocationStrategy(partitionCount));
 		sap.setWorkerIds(workers);
 		return sap;

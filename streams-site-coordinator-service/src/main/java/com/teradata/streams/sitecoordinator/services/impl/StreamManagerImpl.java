@@ -57,7 +57,7 @@ public class StreamManagerImpl implements StreamManager {
         try {
             workerOrchestratorService.destroyWorkers(stream);
         } catch (WorkerOrchestratorException | WorkerTimedWaitException e) {
-            logger.error("Could not destroyWorkers" + e);
+            logger.error("Could not destroyWorkers, streamId: {}, error: {}", stream.getId(), e);
         }
     }
     
@@ -67,7 +67,7 @@ public class StreamManagerImpl implements StreamManager {
         try {
             managementPlane.reportStreamStatus(stream);
         } catch (CoordinatorManagerException e) {
-            logger.error("Error reporting to management plane", e);
+            logger.error("Error reporting to management plane, streamId: {}, error: {}", stream.getId(), e);
         }
     }
     /**
@@ -87,7 +87,7 @@ public class StreamManagerImpl implements StreamManager {
     @Override
     public void startStream(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException {
         final String streamId = startStreamRequestDTO.getStreamId();
-        logger.info("startStream()  Begin streamId: {}", streamId);
+        logger.info("startStream() Begin streamId: {}", streamId);
 
         Stream stream = new StreamResource(startStreamRequestDTO);
         // Validate Stream
@@ -101,14 +101,14 @@ public class StreamManagerImpl implements StreamManager {
                 startStreamSequence(stream);
             } catch (IngestSchedulerException| CoordinatorManagerException| WorkerTimedWaitException e) {
                 // When there is worker timed wait exception destroy worker
-                logger.warn("startStream() - FAILED to start stream streamId: {}",streamId,e);
+                logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}",streamId, e);
                 handleWorkerTimedWaitException(stream);
                 setAndReportError(stream, e.getMessage());
             } catch (Exception e) {
                 // Start Stream Task is async.Just log the error here.
                 // We are not checking the status of startStreamTask as of now.
                 // There is no use of rethrowing this error
-                logger.error("startStream() - FAILED to start stream streamId: {} {}",streamId, e);
+                logger.error("startStream() - FAILED to start stream streamId: {}, error: {}",streamId, e);
                 setAndReportError(stream, e.getMessage());
             }
         };
@@ -123,7 +123,7 @@ public class StreamManagerImpl implements StreamManager {
     void startStreamSequence(Stream stream) throws InvalidConfigException,
             IngestSchedulerException, WorkerOrchestratorException, WorkerTimedWaitException, CoordinatorManagerException {
         String streamId = stream.getId();
-        logger.info("startStreamSequence() begin - streamId: {}",streamId);
+        logger.info("startStreamSequence() begin - streamId: {}", streamId);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
         // 1. Get stream allocation plan
         StreamAllocationPlan streamAllocationPlan = provisionerService.provision(stream);
@@ -138,12 +138,12 @@ public class StreamManagerImpl implements StreamManager {
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
         //report status of the stream to the control plane
         managementPlane.reportStreamStatus(stream);
-        logger.info("startStreamSequence() completed - streamId: {}",streamId);
+        logger.info("startStreamSequence() completed - streamId: {}", streamId);
     }
 
     @Override
     public void stopStream(String streamId, StreamStatus.STATE state) throws InvalidConfigException {
-        logger.info("stopStream() begin - streamId: {}",streamId);
+        logger.info("stopStream() begin - streamId: {}", streamId);
         // Get validated stream
         final Stream stream = siteManager.getStream(streamId);
         
@@ -155,7 +155,7 @@ public class StreamManagerImpl implements StreamManager {
                 // Stop Stream Task is async.Just log the error here.
                 // We are not checking the status of stopStreamTask as of now.
                 // There is no use of rethrowing this error
-                logger.warn("stopStream() - FAILED to stop stream streamId: {}",streamId,e);
+                logger.warn("stopStream() - FAILED to stop stream streamId: {}, error: {}", streamId, e);
                 setAndReportError(stream, e.getMessage());
             }
         };
@@ -168,12 +168,13 @@ public class StreamManagerImpl implements StreamManager {
     }
 
     void stopStreamSequence(Stream stream, StreamStatus.STATE state) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+        String streamId = stream.getId();
         if (state != StreamStatus.STATE.ERROR && state != StreamStatus.STATE.STOPPED) {
-            throw new InvalidStreamStateException("Cannot stop a stream using status " + state.name());
+            logger.error("Cannot stop a stream using status: {} for streamId: {}", state.name(), streamId);
+            throw new InvalidStreamStateException("Cannot stop a stream using status: " + state.name() + ", streamId: " + streamId);
         }
         
-        String streamId = stream.getId();
-        logger.info("stopStreamAction() begin - streamId: {}",streamId);
+        logger.info("stopStreamAction() begin - streamId: {}", streamId);
         // 1. Remove scheduled tasks for the worker
         this.dataIngestScheduler.signalTerminate(streamId);
         // 2. Invalidate Stream with Site Manager - this invalidates workers too
@@ -184,15 +185,14 @@ public class StreamManagerImpl implements StreamManager {
         stream.getStreamStatus().getCurrentState().set(state);
         //report status to control plane
         this.managementPlane.reportStreamStatus(stream);
-        logger.info("stopStreamAction() completed - streamId: {}",streamId);
+        logger.info("stopStreamAction() completed - streamId: {}", streamId);
     }
 
 
     @Override
     public void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount,
             StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
-        logger.info("updateConsumeStatus()  Begin - streamId: {} ,readyForIngestCount :{}, streamRuntimeError: {}",
-                streamId, readyForIngestCount, streamRuntimeError);
+        logger.debug("updateConsumeStatus() Begin - readyForIngestCount :{}, streamRuntimeError: {}", readyForIngestCount, streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
         if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
             StreamStatus streamStatus = stream.getStreamStatus();
@@ -207,8 +207,7 @@ public class StreamManagerImpl implements StreamManager {
 
     @Override
     public void updateIngestStatus(String streamId, int ingestedCount, int ingestedErrorsCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
-        logger.info("updateIngestStatus()  Begin - streamId: {} ,ingestCount :{}, streamRuntimeError: {}",streamId,
-                ingestedCount,streamRuntimeError);
+        logger.debug("updateIngestStatus() Begin - streamId: {}, ingestCount: {}, streamRuntimeError: {}", streamId, ingestedCount, streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
         StreamStatus streamStatus = stream.getStreamStatus();
         // Set the stream state to ACTIVE if it was DATA_TRANSFER_ACTIVE .Noting for other states
@@ -218,7 +217,7 @@ public class StreamManagerImpl implements StreamManager {
             streamStatus.getIngestRetryFailureCount().set(0);
             streamStatus.getReadyForIngestRecordCount().addAndGet(-ingestedCount);
             streamStatus.getReadyForIngestErrorRecordCount().addAndGet(-ingestedErrorsCount);
-            logger.info("updateIngestStatus()  - streamId:{}, NEW readyForIngestRecordCount :{}",
+            logger.debug("updateIngestStatus() - streamId: {}, NEW readyForIngestRecordCount: {}",
                     streamId, streamStatus.getReadyForIngestRecordCount().get());
             // @TODO Update Management Plane
             // @TODO Tell workers associated with stream to clean up their buffers
@@ -232,7 +231,7 @@ public class StreamManagerImpl implements StreamManager {
 
     @Override
     public void destroyIngestWorkerInstance(String streamId, String workerSystemId) {
-        logger.info("destroyIngestWorkerInstance()  Begin - streamId: {} ,workerSystemId :{}",streamId,workerSystemId);
+        logger.debug("destroyIngestWorkerInstance()  Begin - streamId: {} ,workerSystemId :{}", streamId, workerSystemId);
         workerOrchestratorService.destroyWorkerInstance(streamId,workerSystemId);
     }
 
@@ -245,20 +244,22 @@ public class StreamManagerImpl implements StreamManager {
         stream.getStreamStatus().incrementErrorCount(runtimeError);
         Map<StreamRuntimeError, StreamErrorCount> errorCounts = stream.getStreamStatus().getErrorCounts();
         boolean shouldStopStream = false;
+        String streamId = stream.getId();
         if(errorCounts.containsKey(StreamRuntimeError.UNCHECKED_ERROR)){
             // Stop stream on an unchecked runtime error
-            logger.info("Stopping stream due to an unchecked runtime exception");
+            logger.warn("Stopping stream due to an unchecked runtime exception, streamId: {}", streamId);
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.OFFSET_COMMIT_ERROR)){
             // Stop stream on an unchecked runtime error
-            logger.info("Stopping stream due to error in committing offsets");
+            logger.warn("Stopping stream due to error in committing offsets, streamId: {}", streamId);
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.CONNECTION_ERROR)
                 && errorCounts.get(StreamRuntimeError.CONNECTION_ERROR).getCount()>connectionFailureThresholdCount){
             // Stop stream if the connection error count is more than a threshold
-            logger.info("Stopping stream due more than {} Connection errors",connectionFailureThresholdCount);
+            logger.warn("Stopping stream due more than {} Connection errors, streamId: {}",
+                connectionFailureThresholdCount, streamId);
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.CONSUME_ERROR)
@@ -266,7 +267,8 @@ public class StreamManagerImpl implements StreamManager {
                 errorCounts.get(StreamRuntimeError.CONSUME_ERROR).getErrorStateBeginTimeMs()) > failedStateWaitThresholdSeconds*1000){
             // Stop stream if the consume error has not be cleared within a threshold period
             // A consume failure can be cleared by a subsequent successful consume
-            logger.info("Stopping stream due to consume error that has not been cleared since {} seconds",failedStateWaitThresholdSeconds);
+            logger.warn("Stopping stream due to consume error that has not been cleared since {} seconds, streamId: {}",
+                failedStateWaitThresholdSeconds, streamId);
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.INGEST_ERROR)
@@ -274,7 +276,8 @@ public class StreamManagerImpl implements StreamManager {
                 errorCounts.get(StreamRuntimeError.INGEST_ERROR).getErrorStateBeginTimeMs()) > failedStateWaitThresholdSeconds*1000){
             // Stop stream if the ingest error has not be cleared within a threshold period
             // A ingest failure can be cleared by a subsequent successful ingest
-            logger.info("Stopping stream due to ingest error that has not been cleared since {} seconds",failedStateWaitThresholdSeconds);
+            logger.warn("Stopping stream due to ingest error that has not been cleared since {} seconds, streamId: {}",
+                failedStateWaitThresholdSeconds, streamId);
             shouldStopStream = true;
         }
 
@@ -282,7 +285,7 @@ public class StreamManagerImpl implements StreamManager {
             try {
                 this.stopStream(stream.getId(), StreamStatus.STATE.ERROR);
             } catch (InvalidConfigException invalidConfigException) {
-                logger.warn("handleStreamError() - failed to stop stream",invalidConfigException);
+                logger.warn("handleStreamError() - failed to stop stream, streamId: {}, error: {}", streamId, invalidConfigException);
             }
         }
     }

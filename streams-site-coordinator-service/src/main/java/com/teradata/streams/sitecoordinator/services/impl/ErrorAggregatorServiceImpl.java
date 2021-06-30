@@ -69,8 +69,7 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
                  * workQueue has the streamId whose errors have to be aggregated
                  */
                 final String streamId = workQueue.take();
-                log.debug("Aggregating for stream : {}", streamId);
-                log.debug("Aggregating window : {}", aggregateWindowInMs);
+                log.debug("Aggregating for stream, streamId: {}, Aggregation window(ms): {}", streamId, aggregateWindowInMs);
                 LinkedList<ErrorDefinitionDTO> errorQueue = aggregateMap.get(streamId);
 
                 /**
@@ -85,7 +84,7 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
                 long currentTime = System.currentTimeMillis();
                 while (!errorQueue.isEmpty()) {
                     ErrorDefinitionDTO edto = errorQueue.peek();
-                    log.debug("window : {}", System.currentTimeMillis() - edto.getTimestamp());
+                    log.debug("streamId: {}, window: {}", streamId, System.currentTimeMillis() - edto.getTimestamp());
                     if (currentTime - edto.getTimestamp() > aggregateWindowInMs) {
                         errorQueue.removeFirst();
                     } else {
@@ -148,7 +147,7 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
                  */
                 reportErrorAggreagtes(eag);
             } catch (InterruptedException ie) {
-                log.warn("Thread interrupted");
+                log.warn("Thread interrupted, error: {}", ie);
             }
         }
     };
@@ -231,11 +230,11 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
         }
 
         if (errorsList == null || errorsList.isEmpty() || streamId == null || streamId.isBlank()) {
-            log.error("Illegal argument");
+            log.error("Illegal argument, streamId: {}", streamId);
             throw new IllegalArgumentException("Null parameter ErrorDefinitionDTO");
         }
 
-        log.info("Reporting error for stream:{}", streamId);
+        log.info("Reporting error for stream, streamId: {}", streamId);
         LinkedList<ErrorDefinitionDTO> internal = aggregateMap.getOrDefault(streamId, new LinkedList<>());
         eqLock.lock();
         if (internal.isEmpty()) {
@@ -251,7 +250,7 @@ public class ErrorAggregatorServiceImpl implements ErrorAggregatorService {
         try {
             workQueue.put(streamId);
         } catch (InterruptedException e) {
-            log.error("Could not add item to queue");
+            log.error("Could not add item to queue, streamId: {}", streamId);
         }
     }
 

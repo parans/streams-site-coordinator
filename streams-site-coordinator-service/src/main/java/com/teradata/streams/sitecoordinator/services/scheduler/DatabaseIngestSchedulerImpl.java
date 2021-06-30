@@ -201,12 +201,11 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         try {
             ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
         } catch (InvalidStateException e) {
-            logger.error("Invalid state, while running:" + e);
+            logger.error("Invalid state, streamId: {}, error: {}", ingestTask.getStream().getId(), e);
             return;
         }
 
         if (ingestTask.isTerminated()) {
-            
              //There was a stop while task was running, so do not put back into the queue or
              //map, simply return
             logger.info("Ingest Task terminated for streamId:{}", ingestTask.getStream().getId());
@@ -229,16 +228,16 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         try {
             ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
         } catch (InvalidStateException e) {
-            logger.error("Cannot submit task, Task status invalid" + e);
+            logger.error("Cannot submit task, Task status invalid, streamId: {}, error: {}", ingestTask.getStream().getId(), e);
             throw new IngestSchedulerException("Cannot submit task", e);
         }
-        logger.debug("submit() - stream streamId:{}, {}", ingestTask.getStream().getId(), ingestTask.getIngestTaskStatus());
+        logger.debug("submit() - stream streamId:{}, ingestTaskStatus: {}", ingestTask.getStream().getId(), ingestTask.getIngestTaskStatus());
         taskMap.put(ingestTask.getStream().getId(), ingestTask);
     }
 
     @Override
     public void signalReady(String streamId) {
-        logger.debug("Updating status to ready for streamId:{}", streamId);
+        logger.debug("signalReady - updating status to ready for streamId: {}", streamId);
         if (streamId == null) {
             throw new IllegalArgumentException("Streamid is null");
         }
@@ -250,7 +249,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         try {
             updated = ingestTask.setTaskStatus(IngestTaskStatus.READY);
         } catch (InvalidStateException e) {
-            logger.warn("Task status invalid" + e);
+            logger.warn("Task status invalid, streamId: {}, error: {}", streamId, e);
         }
         if (updated) {
             ingestTaskQueue.offer(ingestTask);
@@ -259,7 +258,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
 
     @Override
     public void signalTerminate(String streamId) {
-        logger.debug("Updating status to terminate for streamId:{}", streamId);
+        logger.debug("Updating status to terminate for streamId: {}", streamId);
         if (streamId == null) {
             throw new IllegalArgumentException("Streamid is null");
         }

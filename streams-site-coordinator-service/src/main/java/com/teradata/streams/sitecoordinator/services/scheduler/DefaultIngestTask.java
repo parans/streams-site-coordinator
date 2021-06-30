@@ -134,38 +134,39 @@ public class DefaultIngestTask extends AbstractIngestTask {
     @Override
     public void execute(Connection connection) {
         long startTime = System.currentTimeMillis();
-        logger.info("execute() - INSERT SELECT *");
         List<Map<String, String>> partitionOffsets = new LinkedList<>();
+        Stream stream = this.getStream();
+        String streamId = stream.getId();
         try {
-            for (DataIngestQueryManager queryManager : queryManagers(this.getStream())) {
-                queryManager.executeIngestQuery(this.getStream(), connection);
-                logger.info("execute() - Offsets received:{}", getStream().getStreamStatus().getCurrentIngestedOffsets());
-                partitionOffsets.add(new HashMap<>(getStream().getStreamStatus().getCurrentIngestedOffsets()));
+            for (DataIngestQueryManager queryManager : queryManagers(stream)) {
+                queryManager.executeIngestQuery(stream, connection);
+                logger.info("execute() - streamId: {}, Offsets received: {}", streamId, stream.getStreamStatus().getCurrentIngestedOffsets());
+                partitionOffsets.add(new HashMap<>(stream.getStreamStatus().getCurrentIngestedOffsets()));
             }
             //reconcile list here
             Map<String, String> finalOffsets = reconcileOffsets(partitionOffsets);
             //update in the stream status
-            getStream()
-                    .getStreamStatus()
-                    .getCurrentIngestedOffsets()
-                    .entrySet()
-                    .forEach(entry -> {
-                        String value = finalOffsets.get(entry.getKey());
-                        if (value != null ) {
-                            getStream().getStreamStatus().updateOffset(entry.getKey(), value);
-                        }
-                    });
+            stream
+                .getStreamStatus()
+                .getCurrentIngestedOffsets()
+                .entrySet()
+                .forEach(entry -> {
+                    String value = finalOffsets.get(entry.getKey());
+                    if (value != null ) {
+                        stream.getStreamStatus().updateOffset(entry.getKey(), value);
+                    }
+                });
             //finally send to management plane
-            coordinatorManagerService.reportStreamOffsets(getStream());
+            coordinatorManagerService.reportStreamOffsets(stream);
         } catch(CoordinatorManagerException e) {
-            logger.error("Error committing offsets, {}", e);
-            streamManager.handleStreamError(getStream(), StreamRuntimeError.OFFSET_COMMIT_ERROR);
+            logger.error("Error committing offsets for stream, streamId: {}, {}", streamId, e);
+            streamManager.handleStreamError(stream, StreamRuntimeError.OFFSET_COMMIT_ERROR);
         } catch (Throwable e) {
-            logger.error("Failed to execute ingest for stream , streamId: {}, {}", this.getStream().getId(), e);
+            logger.error("Failed to execute ingest for stream, streamId: {}, {}", streamId, e);
             // @TODO Report Metrics
-            streamManager.handleStreamError(getStream(), StreamRuntimeError.UNCHECKED_ERROR);
+            streamManager.handleStreamError(stream, StreamRuntimeError.UNCHECKED_ERROR);
         }
         long endTime = System.currentTimeMillis();
-        logger.info("execute() - time(ms):{}", endTime - startTime);
+        logger.info("execute() - streamId: {}, time(ms):{}", streamId, endTime - startTime);
     }
 }

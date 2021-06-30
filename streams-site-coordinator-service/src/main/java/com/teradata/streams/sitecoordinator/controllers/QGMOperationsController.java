@@ -54,7 +54,7 @@ public class QGMOperationsController {
             @PathVariable String streamId,
             @Valid @RequestBody QGTransferRequestDTO qgTransferRequestDTO
     ) throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {
-        logger.debug("commenceDataTransfer() - streamId: {}",streamId);
+        logger.debug("commenceDataTransfer() - streamId: {}, qgTransferRequestDTO: {}", streamId, qgTransferRequestDTO);
         if (streamId.startsWith(StreamResource.ERROR_STREAM_PREFIX)) {
             streamId = streamId.substring(StreamResource.ERROR_STREAM_PREFIX.length());
             qgTransferRequestDTO.setErrorRecords(true);
@@ -75,7 +75,7 @@ public class QGMOperationsController {
     })
     public ResponseEntity<List<ColumnMetadataDTO>> getColumnMetadata(
             @PathVariable String streamId) throws InvalidStreamStateException, InvalidConfigException {
-        logger.debug("getColumnMetadata() - streamId: {}",streamId);
+        logger.debug("getColumnMetadata() - streamId: {}", streamId);
         boolean isErrorStream = false;
         if (streamId.startsWith(StreamResource.ERROR_STREAM_PREFIX)) {
             streamId = streamId.substring(StreamResource.ERROR_STREAM_PREFIX.length());

@@ -53,19 +53,21 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
             ingestCount = this.executeIngest(stream, connection);
             success = true;
         } catch (InvalidConnectionStateException invalidConnectionStateException) {
-            logger.warn("Ingest task failed - streamId: {}", streamId,invalidConnectionStateException);
+            logger.warn("Ingest task failed - streamId: {}, error: {}", streamId, invalidConnectionStateException);
             streamRuntimeError = StreamRuntimeError.CONNECTION_ERROR;
         } catch (IngestExecutionException ingestExecutionException) {
-            logger.warn("Ingest task failed - streamId: {}", streamId,ingestExecutionException);
+            logger.warn("Ingest task failed - streamId: {}, error: {}", streamId, ingestExecutionException);
             streamRuntimeError = StreamRuntimeError.INGEST_ERROR;
         } catch (Throwable throwable) {
-            logger.warn("Ingest task failed with unchecked exception- streamId: {}", streamId,throwable);
+            logger.warn("Ingest task failed with unchecked exception - streamId: {}, error: {}", streamId, throwable);
             streamRuntimeError = StreamRuntimeError.UNCHECKED_ERROR;
         } finally {
-            logger.info(String.format("Completed method: %32s, status: %8s, durationMs: %8d",
-                    "executeIngestQuery",
+            logger.info("executeIngest completed. streamId: {}, status: {}, ingestCount: {}, durationMs: {}, streamRuntimeError: {}",
+                    streamId,
                     success ? "SUCCESS" : "FAILURE",
-                    System.currentTimeMillis() - startTime));
+                    ingestCount,
+                    System.currentTimeMillis() - startTime,
+                    streamRuntimeError);
         }
         // Update ingest status in stream
         updateSteamIngestStatus(streamId, ingestCount, streamRuntimeError);

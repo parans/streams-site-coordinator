@@ -275,7 +275,8 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     
     private TaskDefinition createIngestWorkerTaskDefinition(Stream stream,
             ContainerDefinition ingestWorkerContainerDefinition) throws WorkerOrchestratorException {
-
+        
+        String streamId = stream.getId();
         List<Volume> volumes = new LinkedList<>();
 
         Volume v = new Volume().withName(ETC_TDQG)
@@ -300,19 +301,20 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                 .withMemory(memory)
                 .withExecutionRoleArn(executionRoleArn)
                 .withTaskRoleArn(taskRoleArn)
-                .withFamily(taskDefinitionName(stream.getId()))
+                .withFamily(taskDefinitionName(streamId))
                 .withVolumes(volumes);
 
         RegisterTaskDefinitionResult result = null;
         try {
             result = ecs.registerTaskDefinition(taskDefinitionRequest);
-            if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                logger.error("Task definition register failed:{}", result.getSdkResponseMetadata());
-                throw new WorkerOrchestratorException("Task definition register failed, status code :"
-                        + result.getSdkHttpMetadata().getHttpStatusCode());
+            int statusCode = result.getSdkHttpMetadata().getHttpStatusCode();
+            if (statusCode != HttpStatus.SC_OK) {
+                logger.error("Task definition register failed, streamId: {}, statusCode: {}, response: {}", streamId, statusCode, result.getSdkResponseMetadata());
+                throw new WorkerOrchestratorException("Task definition register failed, status code: "
+                        + statusCode);
             }
         } catch (ServerException | ClientException | InvalidParameterException e) {
-            logger.error("Task definition register failed:", e);
+            logger.error("Task definition register failed, streamId: {}, error: {}", streamId, e);
             throw new WorkerOrchestratorException(e.getErrorMessage(), e);
         }
         return result.getTaskDefinition();
@@ -321,6 +323,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private Service spawnIngestWorkerTasks(Stream stream,
             TaskDefinition taskDefinition) throws WorkerOrchestratorException {
 
+        String streamId = stream.getId();
         CapacityProviderStrategyItem capacityProviderStrategyItem =
                 new CapacityProviderStrategyItem()
                 .withCapacityProvider(capacityProviderName)
@@ -328,29 +331,31 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                 .withWeight(capacityProviderWeight);
 
         CreateServiceRequest csr = new CreateServiceRequest()
-                .withServiceName(stream.getId())
+                .withServiceName(streamId)
                 .withCluster(ecsCluster)
                 .withDesiredCount(stream.getStreamAllocationPlan().numberOfWorkers())
                 .withTaskDefinition(taskDefinition.getFamily())
                 .withCapacityProviderStrategy(capacityProviderStrategyItem);
 
-        csr.setTags(createWorkerTags(stream.getId()));
+        csr.setTags(createWorkerTags(streamId));
 
-        CreateServiceResult result = null;
+        Service ecsService = null;
         try {
-            result = ecs.createService(csr);
-            logger.info("Created ECS service:{}, status code:{}", stream.getId(),
-                    result.getSdkHttpMetadata().getHttpStatusCode());
-            if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                logger.error("Service could not be created, {}", result.getSdkResponseMetadata());
+            CreateServiceResult result = ecs.createService(csr);
+            int statusCode = result.getSdkHttpMetadata().getHttpStatusCode();
+            if (statusCode != HttpStatus.SC_OK) {
+                logger.error("Service could not be createdj, streamId: {}, statusCode: {}, response: {}", streamId, statusCode, result.getSdkResponseMetadata());
                 throw new WorkerOrchestratorException(
-                        "Service could not be created, code:" + result.getSdkHttpMetadata().getHttpStatusCode());
+                        "Service could not be created, statusCode: " + statusCode);
             }
+            logger.debug("Created ECS service, service/streamId: {}", streamId);
+            ecsService = result.getService();
         } catch (ServerException | ClientException | InvalidParameterException e) {
-            logger.error("Service creation failed: ", e);
+            logger.error("Service creation failed, streamId: {}, error: {}", streamId, e);
             throw new WorkerOrchestratorException(e.getErrorMessage(), e);
         }
-        return result.getService();
+
+        return ecsService;
     }
     
     private ListTasksResult waitForDesiredState(Stream stream, DesiredStatus desiredStatus, int desiredCount) throws WorkerTimedWaitException {
@@ -369,21 +374,22 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         ListTasksResult result = null;
         while (true) {
             result = ecs.listTasks(listTasksRequest);
-            if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                logger.error("Could not list tasks, {}", result.getSdkResponseMetadata());
+            int statusCode = result.getSdkHttpMetadata().getHttpStatusCode();
+            if (statusCode != HttpStatus.SC_OK) {
+                logger.error("Could not list tasks, streamId: {}, statusCode: {}, response: {}", streamId, statusCode, result.getSdkResponseMetadata());
                 throw new WorkerTimedWaitException(
-                        "Could not list tasks, status {}" + result.getSdkHttpMetadata().getHttpStatusCode());
+                        "Could not list tasks, statusCode: " + statusCode);
             }
             if (result.getTaskArns().size() == desiredCount)
                 break;
             if (retries == 0) {
-                logger.error("Workers did not reach desired state within timeout for stream:{}", streamId);
-                throw new WorkerTimedWaitException("Workers did not reach desired state within timeout for stream :" + streamId);
+                logger.error("Workers did not reach desired state within timeout, streamId: {}", streamId);
+                throw new WorkerTimedWaitException("Workers did not reach desired state within timeout for stream:" + streamId);
             }
             try {
                 Thread.sleep(taskCreationWaitIntervalMs);
             } catch (InterruptedException e) {
-                logger.error("Error while waiting for workers to die:", e);
+                logger.error("Error while waiting for workers to die, streamId: {}, error: {}", e);
                 //this is to satisfy sonar, this is the suggested solution
                 Thread.currentThread().interrupt();
                 throw new WorkerTimedWaitException(e.getMessage(), e);
@@ -408,10 +414,10 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         //create an ECS service which spawns off ingest worker ECS tasks 
         Service service = spawnIngestWorkerTasks(stream, taskDefinition);
         
-        logger.info("Running count: {}", service.getRunningCount());
+        logger.info("Running count: {}, streamId: {}", service.getRunningCount(), stream.getId());
         
         //wait till the desired state is reached
-        ListTasksResult result = waitForDesiredState(stream, DesiredStatus.RUNNING, service.getDesiredCount());
+        waitForDesiredState(stream, DesiredStatus.RUNNING, service.getDesiredCount());
 
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.CREATED);
     }
@@ -428,17 +434,18 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         UpdateServiceRequest req = new UpdateServiceRequest().withCluster(ecsCluster)
                 .withDesiredCount(0).withService(streamId);
 
-        UpdateServiceResult result = null;
+        UpdateServiceResult updateResult = null;
         try {
-            result = ecs.updateService(req);
-            logger.info("Service updated, code: {}", result.getSdkHttpMetadata().getHttpStatusCode());
-            if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                logger.error("Service could not be updated, {}", result.getSdkResponseMetadata());
+            updateResult = ecs.updateService(req);
+            int statusCode = updateResult.getSdkHttpMetadata().getHttpStatusCode();
+            if (statusCode != HttpStatus.SC_OK) {
+                logger.error("Service could not be updated, streamId: {}, statusCode: {}, result: {}", streamId, statusCode, updateResult.getSdkResponseMetadata());
                 throw new WorkerOrchestratorException(
-                        "Service could not be deleted, code:" + result.getSdkHttpMetadata().getHttpStatusCode());
+                        "Service could not be deleted, code:" + statusCode);
             }
+            logger.debug("Service updated, streamId: {}", streamId);
         } catch (ServerException | ClientException e) {
-            logger.error("Service could not be updated", e);
+            logger.error("Service could not be updated, streamId: {}, error: {}", streamId, e);
             throw new WorkerOrchestratorException(e.getMessage(), e);
         }
         
@@ -449,32 +456,34 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest()
                 .withService(streamId).withCluster(ecsCluster);
 
-        DeleteServiceResult res;
+        DeleteServiceResult deleteResult = null;
         try {
-            res = ecs.deleteService(deleteServiceRequest);
-            logger.info("Service deleted, code: {}", result.getSdkHttpMetadata().getHttpStatusCode());
-            if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                logger.error("Service could not be deleted, {}", res.getSdkResponseMetadata());
+            deleteResult = ecs.deleteService(deleteServiceRequest);
+            int statusCode = deleteResult.getSdkHttpMetadata().getHttpStatusCode();
+            if (statusCode != HttpStatus.SC_OK) {
+                logger.error("Service could not be deleted, streamId: {}, statusCode: {}, result: {}", streamId, statusCode, deleteResult.getSdkResponseMetadata());
                 throw new WorkerOrchestratorException(
-                        "Service could not be deleted, code:" + res.getSdkHttpMetadata().getHttpStatusCode());
+                        "Service could not be deleted, code:" + statusCode);
             }
+            logger.debug("Service deleted, streamId: {}", streamId);
         } catch (ServerException | ClientException e) {
             logger.error("Service could not be deleted ", e);
             throw new WorkerOrchestratorException(e.getMessage(), e);
         }
 
         DeregisterTaskDefinitionRequest request = new DeregisterTaskDefinitionRequest()
-                .withTaskDefinition(res.getService().getTaskDefinition());
-        DeregisterTaskDefinitionResult dtdr = null;
+                .withTaskDefinition(deleteResult.getService().getTaskDefinition());
+        DeregisterTaskDefinitionResult deregisterResult = null;
         try {
-            dtdr = ecs.deregisterTaskDefinition(request);
-            if (dtdr.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                logger.error("Could not delete task definition, {}", dtdr.getSdkResponseMetadata());
+            deregisterResult = ecs.deregisterTaskDefinition(request);
+            int statusCode = deleteResult.getSdkHttpMetadata().getHttpStatusCode();
+            if (statusCode != HttpStatus.SC_OK) {
+                logger.error("Could not deregister task definition, streamId: {}, statusCode: {}, result: {}", streamId, statusCode, deregisterResult.getSdkResponseMetadata());
             } else {
-                logger.info("Task is de-registered");
+                logger.debug("Task is de-registered, streamId: {}", streamId);
             }
         } catch (ServerException | ClientException | InvalidParameterException e) {
-            //TODO : Capture this metric, if deletion does not happen then report it
+            //TODO: Capture this metric, if deletion does not happen then report it
             logger.error("Could not delete task definition", e);
         }
 
@@ -495,13 +504,13 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             try {
                 var listServicesRequest = new ListServicesRequest().withCluster(ecsCluster).withMaxResults(100).withNextToken(lastToken); 
                 result = ecs.listServices(listServicesRequest);
-
-                if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                    logger.error("Not able to get the list of services. {}", result.getSdkResponseMetadata());
-                    throw new WorkerOrchestratorException("Unable to delete workers because list service failed: " + result.getSdkHttpMetadata().getHttpStatusCode());
+                int statusCode = result.getSdkHttpMetadata().getHttpStatusCode();
+                if (statusCode != HttpStatus.SC_OK) {
+                    logger.error("Not able to get the list of services, statusCode: {}, result: {}", statusCode, result.getSdkResponseMetadata());
+                    throw new WorkerOrchestratorException("Unable to delete workers because list service failed: " + statusCode);
                 }
             } catch (ServerException | ClientException | InvalidParameterException e) {
-                logger.error("Service could not be deleted ", e);
+                logger.error("Service could not be deleted, error: {}", e);
                 throw new WorkerOrchestratorException(e.getMessage(), e);
             } 
 
@@ -511,9 +520,10 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
                 try {
                     var tagsResultResponse = ecs.listTagsForResource(listTagsForResourceRequest);
-                    if (tagsResultResponse.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                        logger.error("Not able to get the list of services. {}", result.getSdkResponseMetadata());
-                        throw new WorkerOrchestratorException("Unable to delete workers because list service failed: " + tagsResultResponse.getSdkHttpMetadata().getHttpStatusCode());
+                    int statusCode = tagsResultResponse.getSdkHttpMetadata().getHttpStatusCode();
+                    if (statusCode != HttpStatus.SC_OK) {
+                        logger.error("Not able to get the list of services, statusCode: {}, result: {}", statusCode, tagsResultResponse.getSdkResponseMetadata());
+                        throw new WorkerOrchestratorException("Unable to delete workers because list service failed: " + statusCode);
                     }
                     
                     // check if this is a worker service
@@ -525,7 +535,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                         destroyWorkers(streamId, 20);
                     }
                 } catch (ServerException | ClientException | InvalidParameterException e) {
-                    logger.error("cannot get tags for deletion ", e);
+                    logger.error("cannot get tags for deletion, error: {}", e);
                     throw new WorkerOrchestratorException(e.getMessage(), e);
                 } 
             }
@@ -536,8 +546,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     @Override
     public void destroyWorkerInstance(String streamId, String workerSystemId) {
-        logger.debug("destroyWorkerInstance() begin - streamId: {}," +
-                " workerSystemId: {}", streamId, workerSystemId);
+        logger.debug("destroyWorkerInstance() begin - streamId: {}, workerSystemId: {}", streamId, workerSystemId);
         int tryCount = 0;
         boolean success = false;
         while(tryCount < 3) {
@@ -547,25 +556,23 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                                 .withCluster(ecsCluster)
                                 .withTask(workerSystemId);
                 StopTaskResult result = ecs.stopTask(stopTaskRequest);
-                if (result.getSdkHttpMetadata().getHttpStatusCode() != HttpStatus.SC_OK) {
-                    logger.error("destroyWorkerInstance() Unable to stop worker task.streamId: {}," +
-                            " workerSystemId: {}, response: {}", streamId, workerSystemId, result.getSdkResponseMetadata());
+                int statusCode = result.getSdkHttpMetadata().getHttpStatusCode();
+                if (statusCode != HttpStatus.SC_OK) {
+                    logger.error("destroyWorkerInstance() Unable to stop worker task - streamId: {}, workerSystemId: {}, response: {}",
+                        streamId, workerSystemId, result.getSdkResponseMetadata());
                     tryCount++;
                 } else {
-                    logger.info("destroyWorkerInstance() OK - streamId: {}," +
-                            " workerSystemId: {}", streamId, workerSystemId);
+                    logger.info("destroyWorkerInstance() OK - streamId: {}, workerSystemId: {}", streamId, workerSystemId);
                     success = true;
                     break;
                 }
             } catch (ServerException | ClientException | InvalidParameterException e) {
-                logger.error("destroyWorkerInstance() failed.streamId: {}," +
-                        " workerSystemId: {}", streamId, workerSystemId, e);
+                logger.error("destroyWorkerInstance() failed - streamId: {}, workerSystemId: {}, error: {}", streamId, workerSystemId, e);
                 tryCount++;
             }
         }
         if(!success){
-            logger.error("destroyWorkerInstance() Unable to stop worker task after 3 retries.streamId: {}" +
-                    " workerSystemId: {}", streamId, workerSystemId);
+            logger.error("destroyWorkerInstance() Unable to stop worker task after 3 retries.streamId: {} workerSystemId: {}", streamId, workerSystemId);
         }
     }
 }

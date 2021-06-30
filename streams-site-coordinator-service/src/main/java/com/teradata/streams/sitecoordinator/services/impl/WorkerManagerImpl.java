@@ -76,10 +76,10 @@ public class WorkerManagerImpl implements WorkerManager {
     @Override
     public void reportStatus(TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidConfigException {
         String workerId = taskRequestDTO.getIngestWorkerId();
-        logger.debug("reportStatus() Begin, workerId: {}",workerId);
+        logger.debug("reportStatus() Begin, workerId: {}", workerId);
 
         if(taskRequestDTO.getConsumeTaskStatus() != null){
-            this.reportConsumeStatus(workerId,taskRequestDTO.getConsumeTaskStatus());
+            this.reportConsumeStatus(workerId, taskRequestDTO.getConsumeTaskStatus());
         }
     }
 
@@ -99,7 +99,7 @@ public class WorkerManagerImpl implements WorkerManager {
         // Implicitly checks stream existence
         Stream stream = siteManager.getStream(streamId);
         if(stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED){
-            logger.warn("getStreamIfStreamIsValid() - Invalid Stream state, streamId: {},state: {}, reason: {}",
+            logger.warn("getStreamIfStreamIsValid() - Invalid Stream state, streamId: {}, state: {}, reason: {}",
                     streamId,
                     siteManager.getStream(streamId).getStreamStatus().getCurrentState().get(),
                     siteManager.getStream(streamId).getStreamStatus().getReason());
@@ -132,14 +132,13 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Override
     public void reportConsumeStatus(String workerId,ConsumeTaskStatusDTO consumeTaskStatusDTO) throws InvalidStreamStateException, InvalidConfigException {
-        logger.info("reportConsumeStatus() begin ,workerId: {}",workerId);
+        logger.trace("reportConsumeStatus() - begin, workerId: {}", workerId);
         String streamId = consumeTaskStatusDTO.getStreamId();
         // Get Validated Stream
         Stream stream = getStreamIfStreamIsValid(streamId);
         // Get Validated Worker
         getWorkerIfWorkerIsValid(stream,workerId);
-        logger.debug("reportConsumeStatus() new consumeStatus ,workerId: {},consumeTaskStatusDTO: {}", workerId,
-                consumeTaskStatusDTO);
+
         // signal ingest data ready to scheduler
         if ( consumeTaskStatusDTO.getConsumeStatus() != Status.ERROR && 
                 (consumeTaskStatusDTO.getIngestReadyCount() > 0 || 
@@ -151,7 +150,6 @@ public class WorkerManagerImpl implements WorkerManager {
         streamManager.updateConsumeStatus(streamId,consumeTaskStatusDTO.getIngestReadyCount(), consumeTaskStatusDTO.getErrorCount(),
                 Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()? StreamRuntimeError.CONSUME_ERROR :
                         StreamRuntimeError.NO_ERROR);
-        logger.debug("reportConsumeStatus() - signalReady(), streamId:{}", streamId);
 
         // Post Consume metric to coordinator manager
         MetricEventDto metricEventDto = metricService.generateErrorMetricEventDto(consumeTaskStatusDTO, workerId);
@@ -161,9 +159,9 @@ public class WorkerManagerImpl implements WorkerManager {
     @Override
     public boolean submitAction(IngestWorkerAction ingestWorkerAction)
             throws InvalidStreamStateException, InvalidConfigException {
-        logger.debug("Submit IngestWorkerAction action");
         String streamId = ingestWorkerAction.getStreamId();
         String workerId = ingestWorkerAction.getWorkerId();
+        logger.debug("Submit IngestWorkerAction action, streamId: {}, workerId: {}", streamId, workerId);
         // Get Validated Stream
         Stream stream = getStreamIfStreamIsValid(streamId);
         // Get Validated Worker
@@ -174,7 +172,7 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Override
     public IngestWorkerAction fetchActions(String streamId, String workerId) throws InvalidStreamStateException, InvalidConfigException {
-        logger.info("Fetching IngestWorkerActions streamId: {}, workerId: {}", streamId, workerId);
+        logger.debug("Fetching IngestWorkerActions, streamId: {}, workerId: {}", streamId, workerId);
         // Get Validated Stream
         Stream stream = getStreamIfStreamIsValid(streamId);
         // Get Validated Worker
@@ -184,7 +182,7 @@ public class WorkerManagerImpl implements WorkerManager {
         try {
             action = worker.getTodoQueue().poll(DEFAULT_POLL_INTERVAL, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
-            logger.info("Fetching IngestWorkerActions - no new actions available. streamId: {}, workerId: {}", streamId, workerId);
+            logger.info("Fetching IngestWorkerActions - no new actions available, streamId: {} workerId: {}", streamId, workerId);
             Thread.currentThread().interrupt();
         }
         return action;
@@ -209,7 +207,7 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Override
     public void unregisterIngestWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException {
-        logger.debug("inValidateIngestWorkers() begin - streamId: {}",streamId);
+        logger.debug("inValidateIngestWorkers() begin - streamId: {}", streamId);
         // Get Validated Stream
         getStreamIfStreamIsValid(streamId);
 
@@ -220,12 +218,12 @@ public class WorkerManagerImpl implements WorkerManager {
             throw new InvalidStreamStateException("stream does not have workers assigned to it");
         }
         workersByWorkerIdMapByStreamIdMap.remove(streamId);
-        logger.debug("inValidateIngestWorkers() completed - streamId: {}",streamId);
+        logger.debug("inValidateIngestWorkers() completed - streamId: {}", streamId);
     }
 
     @Override
     public void registerIngestWorkers(String streamId) throws InvalidStreamStateException ,InvalidConfigException{
-        logger.debug("registerIngestWorkers() begin - streamId: {}",streamId);
+        logger.debug("registerIngestWorkers() begin - streamId: {}", streamId);
         //Get stream - implicitly checks stream exists
         Stream stream = siteManager.getStream(streamId);
 
@@ -239,7 +237,7 @@ public class WorkerManagerImpl implements WorkerManager {
         StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
         streamAllocationPlan.workers.forEach(workerId -> ingestWorkerByWorkerIdMap.put(workerId, new WorkerResource(workerId)));
         workersByWorkerIdMapByStreamIdMap.put(streamId,ingestWorkerByWorkerIdMap);
-        logger.debug("registerIngestWorkers() added workers - streamId: {}, worker list: {}",streamId,streamAllocationPlan.workers);
+        logger.debug("registerIngestWorkers() added workers - streamId: {}, worker list: {}", streamId, streamAllocationPlan.workers);
     }
 
     public Worker getUnboundedWorker(String streamId) throws InvalidConfigException {
@@ -261,7 +259,7 @@ public class WorkerManagerImpl implements WorkerManager {
     public Worker bindToWorker(String streamId, String workerSystemId) throws InvalidConfigException {
         Worker worker = getUnboundedWorker(streamId);
         if(worker == null) {
-            logger.warn("bindToWorker() - No unbounded workers at this time, streamId: {}, workerSystemId : {} ", streamId, workerSystemId);
+            logger.warn("bindToWorker() - No unbounded workers at this time, streamId: {}, workerSystemId : {}", streamId, workerSystemId);
             throw new InvalidConfigException("No unbounded workers at this time, cannot bind to a worker");
         }
         try {
@@ -270,13 +268,13 @@ public class WorkerManagerImpl implements WorkerManager {
             logger.warn("bindToWorker - exception in worker bind, {}", exp.getLocalizedMessage());
             throw new InvalidConfigException("exception in worker bind", exp);
         }
-        logger.debug("bindToWorker(), worker bind sucess, streamId: {},workerId: {} -> {}",streamId, workerSystemId, worker.getId());
+        logger.debug("bindToWorker(), worker bind sucess, streamId: {},workerId: {} -> {}", streamId, workerSystemId, worker.getId());
         return worker;
     }
 
     @Override
     public IngestWorkerAction fetchConfig(String streamId, String workerSystemId) throws InvalidConfigException {
-        logger.debug("fetchConfig() Begin - streamId: {},workerSystemId: {}",streamId,workerSystemId);
+        logger.debug("fetchConfig() Begin - streamId: {},workerSystemId: {}", streamId, workerSystemId);
         Stream stream = siteManager.getStream(streamId);
         Worker worker = bindToWorker(streamId, workerSystemId);
         IngestWorkerConsumeAction ingestWorkerConsumeAction = IngestWorkerConsumeAction.from(stream, worker.getId());
@@ -295,7 +293,7 @@ public class WorkerManagerImpl implements WorkerManager {
                     logger.debug("Checking worker health for streamId: {}", streamId);
                     for (Map.Entry<String, Worker> workerEntry : value.entrySet()) {
                         String workerId = workerEntry.getKey();
-                        logger.debug("Checking worker health for streamId: {}, workerId: {}", streamId, workerId);
+                        logger.trace("Checking worker health for streamId: {}, workerId: {}", streamId, workerId);
                         // if worker did not ping Site coordinator with in workerActiveCheckIntervalMinutes
                         if (workerEntry.getValue().getWorkerStatus().getState().equals(WorkerStatus.STATE.ONLINE)
                         && workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inactiveIfNotUpdatedSince)) {

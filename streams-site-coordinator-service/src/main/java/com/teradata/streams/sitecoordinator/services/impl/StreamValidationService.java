@@ -231,7 +231,7 @@ public class StreamValidationService {
         String errorTableName = stream.getRecordErrorHandlingConfig() != null ?
                 stream.getRecordErrorHandlingConfig().getRecordErrorHandlingConfigDTO().getErrorTableName() : null;
         if(errorTableName == null){
-            logger.info("validateErrorTableColumnConfig() - error table not specified so no validation needed");
+            logger.info("validateErrorTableColumnConfig() - error table not specified so no validation needed, streamId: {}", stream.getId());
             return;
         }
         // Get column metadata
@@ -244,6 +244,7 @@ public class StreamValidationService {
                     dbTableColumnMetadataList,
                     recordFieldTranslationRuleDTOList);
         }catch (InvalidConfigException invalidConfigException){
+            logger.error("Failed to validate ERROR Table, streamId: {}, error: {}", stream.getId(), invalidConfigException);
             throw new InvalidConfigException("Failed to validate ERROR Table",invalidConfigException);
         }
     }
@@ -258,7 +259,7 @@ public class StreamValidationService {
             String topic = kafkaConsumerConfigDTO.getTopicName();
             // Validate that topic exits
             int partitionCount = kafkaLookupService.getTopicPartitionCount(kafkaConnectionConfigDTO, kafkaConsumerConfigDTO.getTopicName());
-            logger.info("Validated Kafka Config -streamId: {}, topic: {}, partitionCount: {}",streamId,topic,partitionCount);
+            logger.info("Validated Kafka Config - streamId: {}, topic: {}, partitionCount: {}", streamId, topic, partitionCount);
             // Update consume partition offsets
             kafkaLookupService.updateOffsets(kafkaConnectionConfigDTO,kafkaConsumerConfigDTO);
             //update the offsets in the StreamStatus for this stream

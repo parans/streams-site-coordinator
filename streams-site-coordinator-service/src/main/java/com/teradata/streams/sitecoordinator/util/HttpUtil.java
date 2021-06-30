@@ -117,7 +117,7 @@ public class HttpUtil {
         sendMessage(message, uri, "POST", Set.of(HttpStatus.SC_NO_CONTENT, HttpStatus.SC_OK));
     }
     
-    public void postMessage(String message, String uri, int retries) 
+    public void postMessage(String message, String uri, int retries)
             throws URISyntaxException, IOException, InterruptedException {
         for (int attempts = 0; attempts < retries; attempts++) {
             int delay = Math.min(attempts*attempts + random.nextInt(maxBackoffSeconds), maxBackoffSeconds);

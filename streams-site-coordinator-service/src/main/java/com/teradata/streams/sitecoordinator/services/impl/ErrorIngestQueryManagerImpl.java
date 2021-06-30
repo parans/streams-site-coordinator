@@ -3,13 +3,11 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
@@ -43,14 +41,16 @@ public class ErrorIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl 
                 columnNames);
 
         if (connection == null) {
+            logger.error("Connection parameter is null - streamId: {}", streamId);
             throw new InvalidConnectionStateException("Connection parameter is null");
         }
+
         // Execute Update
         try(PreparedStatement preparedStatement  = connection.prepareStatement(query)) {
             // Blocking update - waits for all the ingest sequence to complete via QG - site coordinator - workers
-            logger.info("executeIngest() -> preparedStatement.executeUpdate()..");
+            logger.info("executeIngest() -> preparedStatement.executeUpdate().. - streamId: {}", streamId);
             int rowsUpdated = preparedStatement.executeUpdate();
-            logger.info("executeIngest() -> preparedStatement.executeUpdate() Records imported into table: {}.{},  count: {}", databaseName, tableName, rowsUpdated);
+            logger.info("executeIngest() -> preparedStatement.executeUpdate() - streamId: {}, Records imported into error table: {}.{},  count: {}", streamId, databaseName, tableName, rowsUpdated);
             return rowsUpdated;
         } catch (SQLException sqlException) {
             throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s",

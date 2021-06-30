@@ -33,7 +33,6 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
             IngestExecutionException {
 
         String streamId = stream.getId();
-
         logger.info("executeIngest() Begin - streamId: {}", streamId);
         // Create Query
         String databaseName = stream.getTargetTableConf().getDatabaseName();
@@ -57,7 +56,7 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
         // Execute Update
         try(PreparedStatement preparedStatement  = connection.prepareStatement(query)) {
             // Blocking update - waits for all the ingest sequence to complete via QG - site coordinator - workers
-            logger.info("executeIngest() -> preparedStatement.executeUpdate()..");
+            logger.info("executeIngest() -> preparedStatement.executeUpdate().. - streamId: {}", streamId);
             
             // Setup some metrics
             String sourceSystemType = stream.getSourceConfig().getSystemType().name();
@@ -72,14 +71,16 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
             int rowsUpdated = timer.recordCallable(preparedStatement::executeUpdate);
             summary.record(rowsUpdated);
             
-            logger.info("executeIngest() -> preparedStatement.executeUpdate() Records imported into table: {}.{},  count: {}", databaseName, tableName, rowsUpdated);
+            logger.info("executeIngest() -> preparedStatement.executeUpdate() - streamId: {}, Records imported into table: {}.{},  count: {}", streamId, databaseName, tableName, rowsUpdated);
             return rowsUpdated;
         } catch (SQLException sqlException) {
+            logger.error("Failed to execute Ingest - INSERT SELECT, streamId: {}, errorCode: {} error: {}", streamId, sqlException.getErrorCode(),sqlException.getSQLState(), sqlException);
             throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s",
                     sqlException.getErrorCode(),sqlException.getSQLState()), sqlException);
         } catch (Exception ex) {
             // This is unlikely to be reached. In order to time the execution of the prepared statement with Micrometer,
             // Micrometer requires executeUpdate() to be wrapped in a Callable and Callable may throw an Exception.
+            logger.error("Failed to execute Ingest - streamId: {}, INSERT SELECT, Exception thrown by executeUpdate, error: {}", streamId, ex);
             throw new IngestExecutionException("Failed to execute Ingest - INSERT SELECT, Exception thrown by executeUpdate");
         }
     }

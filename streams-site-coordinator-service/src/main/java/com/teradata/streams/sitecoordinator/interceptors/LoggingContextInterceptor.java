@@ -18,9 +18,9 @@ public class LoggingContextInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws Exception {
-        log.debug("Setting correlationId in MDC");
+        log.trace("Setting correlationId in MDC");
         addCorrelationIdInMdc(request);
-        log.debug("Setting resourceId(s) in MDC");
+        log.trace("Setting resourceId(s) in MDC");
         addResourceIdsInMdc(request);
         return true;
     }
@@ -36,7 +36,7 @@ public class LoggingContextInterceptor implements HandlerInterceptor {
 
         String correlationId = request.getHeader(CORRELATION_ID_HEADER);
         if(correlationId == null) {
-            log.debug("Could not find correlationId in the request header. Generating random correlation id.");
+            log.trace("Could not find correlationId in the request header. Generating random correlation id.");
             correlationId = UUID.randomUUID().toString();
         }
 
@@ -54,19 +54,19 @@ public class LoggingContextInterceptor implements HandlerInterceptor {
         if (pathParams != null) { // Path params will be null for GET and some of the POST requests
             if (pathParams.containsKey(STREAM_ID_REQ_PARAM_KEY)) {
                 String streamId = pathParams.get(STREAM_ID_REQ_PARAM_KEY).toString();
-                log.debug("Found streamId:{} in the request path params", streamId);
+                log.trace("Found streamId: {} in the request path params", streamId);
                 MDC.put(STREAM_ID_REQ_PARAM_KEY, streamId);
             }
 
             if (pathParams.containsKey(WORKER_ID_REQ_PARAM_KEY)) {
                 String workerId = pathParams.get(WORKER_ID_REQ_PARAM_KEY).toString();
-                log.debug("Found workerId:{} in the request path params", workerId);
+                log.trace("Found workerId: {} in the request path params", workerId);
                 MDC.put(WORKER_ID_REQ_PARAM_KEY, workerId);
             }
 
             if (pathParams.containsKey(TASK_ID_REQ_PARAM_KEY)) {
                 String taskId = pathParams.get(TASK_ID_REQ_PARAM_KEY).toString();
-                log.debug("Found taskId:{} in the request path params", taskId);
+                log.trace("Found taskId: {} in the request path params", taskId);
                 MDC.put(TASK_ID_REQ_PARAM_KEY, taskId);
             }
         }

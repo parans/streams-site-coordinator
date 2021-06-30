@@ -127,14 +127,14 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         Map<String, String> properties = new HashMap<>(teradataConnectionConfDTO.getExtraConnectionProperties());
 
         if (!teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("td2")) {
-            logger.warn("Unsupported LOGMECH for Teradata Connection - logmech: {}", teradataConnectionConfDTO.getLogmech());
+            logger.warn("Unsupported LOGMECH for Teradata Connection - streamId: {}, logmech: {}", streamId, teradataConnectionConfDTO.getLogmech());
             throw new NotImplementedException("Unsupported LOGMECH for Teradata Connection " + teradataConnectionConfDTO.getLogmech());
         }
 
         try {
             Class.forName("com.teradata.jdbc.TeraDriver"); //Load Teradata JDBC driver
         } catch (ClassNotFoundException e) {
-            throw new RuntimeException("Teradata JDBC Driver not found",e);
+            throw new RuntimeException("Teradata JDBC Driver not found", e);
         }
         String url = "jdbc:teradata://" + teradataConnectionConfDTO.getHost();
         // @TODO - Figure where to insert Port
@@ -142,16 +142,16 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         if (teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("jwt")) {
             String jwt = properties.getOrDefault("jwt", null);
             assert jwt != null : "TDConnection - logmech = jwt but TD->connectionProperties->jwt value not specified";
-            logger.info("JWT logmech");
+            logger.trace("JWT logmech");
             url += "/LOGMECH=JWT,LOGDATA=token=" + jwt;
         } else if (teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("ldap")) {
-            logger.info("LDAP logmech");
+            logger.trace("LDAP logmech");
             url += "/LOGMECH=LDAP";
         } else {
-            logger.info("TD2 logmech");
+            logger.trace("TD2 logmech");
         }
 
-        logger.info("Attempting to connect to database.");
+        logger.debug("Attempting to connect to database - streamId: {}", streamId);
         Connection connection;
         if (teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("jwt")) {
             //TODO : set a connection timeout
@@ -172,9 +172,9 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         } else {
             try {
                 connection.close();
-                logger.warn("release() - connection already removed from cache, streamId:{}", stream.getId());
+                logger.warn("release() - connection already removed from cache, streamId: {}", stream.getId());
             } catch (SQLException e) {
-               logger.warn("release() - connection close error, streamId:{}", stream.getId(), e);
+               logger.warn("release() - connection close error, streamId: {}", stream.getId(), e);
             }
         }
     }

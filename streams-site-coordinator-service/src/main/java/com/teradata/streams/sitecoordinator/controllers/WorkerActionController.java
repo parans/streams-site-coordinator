@@ -59,6 +59,7 @@ public class WorkerActionController {
             @PathVariable String streamId,
             @PathVariable String workerId)
             throws InvalidConfigException {
+        logger.debug("getConfig() streamId: {}, workerId: {}", streamId, workerId);
         return new ResponseEntity<>(workerManager.fetchConfig(streamId,workerId), HttpStatus.OK);
     }
     @PostMapping(value = "/actions", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -75,6 +76,7 @@ public class WorkerActionController {
             @PathVariable String workerId,
             @Valid @RequestBody TaskRequestDTO taskRequestDTO)
             throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException, IngestExecutionException {
+        logger.debug("getWork() streamId: {}, workerId: {}, taskRequestDTO: {}", streamId, workerId, taskRequestDTO);
     	workerManager.reportStatus(taskRequestDTO);
     	IngestWorkerAction actionList = workerManager.fetchActions(streamId, workerId);
         return new ResponseEntity<>(actionList, HttpStatus.OK);
@@ -94,7 +96,7 @@ public class WorkerActionController {
             @PathVariable String taskId,
             @Valid @RequestBody ConsumeTaskStatusDTO consumeTaskStatusDTO)
             throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException {
-        logger.debug("reportConsumeStatus() - status for taskId: {}",taskId);
+        logger.debug("reportConsumeStatus() - taskId: {}, workerId: {}, consumeTaskStatusDTO: {}", taskId, workerId, consumeTaskStatusDTO);
         workerManager.reportConsumeStatus(workerId,consumeTaskStatusDTO);
         return new ResponseEntity<>(HttpStatus.OK);
     }
@@ -112,7 +114,7 @@ public class WorkerActionController {
             @PathVariable String workerId,
             @RequestBody IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO)
             throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {
-        logger.debug("reportIngestStatus() - status for workerId: {}",workerId);
+        logger.debug("reportIngestStatus() - status for workerId: {}, ingestTransferTaskStatusDTO: {}", workerId, ingestTransferTaskStatusDTO);
         qgDataExportManager.accumulateTransferResult(workerId,ingestTransferTaskStatusDTO);
         return new ResponseEntity<>(HttpStatus.OK);
     }

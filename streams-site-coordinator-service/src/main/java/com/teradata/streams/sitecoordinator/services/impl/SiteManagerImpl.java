@@ -45,7 +45,8 @@ public class SiteManagerImpl implements SiteManager {
             workerManager.registerIngestWorkers(stream.getId());
             logger.info("Registered Workers with Worker Manager - streamId: {}", streamId);
         } catch (InvalidStreamStateException e) {
-            throw new InvalidConfigException("Failed to register Stream",e);
+            logger.error("Failed to register Stream - streamId: {}, error: {}", streamId, e);
+            throw new InvalidConfigException("Failed to register Stream", e);
         }
 
         logger.info("registerStream() - Stream Registered streamId: {}",streamId);
@@ -74,7 +75,7 @@ public class SiteManagerImpl implements SiteManager {
     @Override
     public Stream getStream(String streamId) throws InvalidConfigException {
         if (!streamByStreamIdMap.containsKey(streamId)) {
-            throw new InvalidConfigException("Stream not found");
+            throw new InvalidConfigException("Stream not found, streamId: " + streamId);
         }
         return streamByStreamIdMap.get(streamId);
     }
