@@ -23,11 +23,14 @@ public class StreamManagerImpl implements StreamManager {
     @Value("${site-coordinator.stream.connectionFailureThresholdCount:3}")
     private long connectionFailureThresholdCount;
 
-    @Value("${site-coordinator.stream.failedStateWaitThresholdSeconds:60}")
+    @Value("${site-coordinator.stream.failedStateWaitThresholdSeconds:120}")
     private long failedStateWaitThresholdSeconds;
 
     @Value("${site-coordinator.stream.ingest.interval.ms:10000}")
     private long ingestInterval;
+
+    @Value("${site-coordinator.stream.ingestFailureThresholdCountThreshold:3}")
+    private long ingestFailureThresholdCountThreshold;
     
     @Autowired
     private StreamValidationService streamValidationService;
@@ -155,7 +158,7 @@ public class StreamManagerImpl implements StreamManager {
                 // Stop Stream Task is async.Just log the error here.
                 // We are not checking the status of stopStreamTask as of now.
                 // There is no use of rethrowing this error
-                logger.warn("stopStream() - FAILED to stop stream streamId: {}, error: {}", streamId, e);
+                logger.error("stopStream() - FAILED to stop stream streamId: {}, error: {}", streamId, e);
                 setAndReportError(stream, e.getMessage());
             }
         };
@@ -219,8 +222,7 @@ public class StreamManagerImpl implements StreamManager {
             streamStatus.getReadyForIngestErrorRecordCount().addAndGet(-ingestedErrorsCount);
             logger.debug("updateIngestStatus() - streamId: {}, NEW readyForIngestRecordCount: {}",
                     streamId, streamStatus.getReadyForIngestRecordCount().get());
-            // @TODO Update Management Plane
-            // @TODO Tell workers associated with stream to clean up their buffers
+                    
             clearStreamError(stream,StreamRuntimeError.CONNECTION_ERROR);
             clearStreamError(stream,StreamRuntimeError.INGEST_ERROR);
         } else {
@@ -247,18 +249,18 @@ public class StreamManagerImpl implements StreamManager {
         String streamId = stream.getId();
         if(errorCounts.containsKey(StreamRuntimeError.UNCHECKED_ERROR)){
             // Stop stream on an unchecked runtime error
-            logger.warn("Stopping stream due to an unchecked runtime exception, streamId: {}", streamId);
+            logger.error("Stopping stream due to an unchecked runtime exception, streamId: {}", streamId);
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.OFFSET_COMMIT_ERROR)){
             // Stop stream on an unchecked runtime error
-            logger.warn("Stopping stream due to error in committing offsets, streamId: {}", streamId);
+            logger.error("Stopping stream due to error in committing offsets, streamId: {}", streamId);
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.CONNECTION_ERROR)
                 && errorCounts.get(StreamRuntimeError.CONNECTION_ERROR).getCount()>connectionFailureThresholdCount){
             // Stop stream if the connection error count is more than a threshold
-            logger.warn("Stopping stream due more than {} Connection errors, streamId: {}",
+            logger.error("Stopping stream due more than {} Connection errors, streamId: {}",
                 connectionFailureThresholdCount, streamId);
             shouldStopStream = true;
         }
@@ -267,17 +269,15 @@ public class StreamManagerImpl implements StreamManager {
                 errorCounts.get(StreamRuntimeError.CONSUME_ERROR).getErrorStateBeginTimeMs()) > failedStateWaitThresholdSeconds*1000){
             // Stop stream if the consume error has not be cleared within a threshold period
             // A consume failure can be cleared by a subsequent successful consume
-            logger.warn("Stopping stream due to consume error that has not been cleared since {} seconds, streamId: {}",
+            logger.error("Stopping stream due to consume error that has not been cleared since {} seconds, streamId: {}",
                 failedStateWaitThresholdSeconds, streamId);
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.INGEST_ERROR)
-                && (System.currentTimeMillis() -
-                errorCounts.get(StreamRuntimeError.INGEST_ERROR).getErrorStateBeginTimeMs()) > failedStateWaitThresholdSeconds*1000){
+                && errorCounts.get(StreamRuntimeError.INGEST_ERROR).getCount() > ingestFailureThresholdCountThreshold) {
             // Stop stream if the ingest error has not be cleared within a threshold period
             // A ingest failure can be cleared by a subsequent successful ingest
-            logger.warn("Stopping stream due to ingest error that has not been cleared since {} seconds, streamId: {}",
-                failedStateWaitThresholdSeconds, streamId);
+            logger.error("Stopping stream due more than {} Ingest errors", ingestFailureThresholdCountThreshold );
             shouldStopStream = true;
         }
 
@@ -285,7 +285,7 @@ public class StreamManagerImpl implements StreamManager {
             try {
                 this.stopStream(stream.getId(), StreamStatus.STATE.ERROR);
             } catch (InvalidConfigException invalidConfigException) {
-                logger.warn("handleStreamError() - failed to stop stream, streamId: {}, error: {}", streamId, invalidConfigException);
+                logger.error("handleStreamError() - failed to stop stream, streamId: {}, error: {}", streamId, invalidConfigException);
             }
         }
     }
