@@ -32,7 +32,8 @@ import java.util.stream.Collectors;
 @Service
 public class WorkerManagerImpl implements WorkerManager {
     private static final Logger logger = LoggerFactory.getLogger(WorkerManagerImpl.class);
-    public static final long DEFAULT_POLL_INTERVAL = 10L;
+    @Value("${site-coordinator.stream.worker.action.pollIntervalMs:1000}")
+    private long defaultPollInterval;
     // streamId -> Map<workerId,Worker>
     private Map<String, Map<String, Worker>> workersByWorkerIdMapByStreamIdMap;
 
@@ -180,7 +181,7 @@ public class WorkerManagerImpl implements WorkerManager {
         // Add task to Worker TaskQueue
         IngestWorkerAction action = null;
         try {
-            action = worker.getTodoQueue().poll(DEFAULT_POLL_INTERVAL, TimeUnit.MILLISECONDS);
+            action = worker.getTodoQueue().poll(defaultPollInterval, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             logger.info("Fetching IngestWorkerActions - no new actions available, streamId: {} workerId: {}", streamId, workerId);
             Thread.currentThread().interrupt();
