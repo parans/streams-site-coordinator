@@ -124,7 +124,7 @@ Resources:
               Value: !Ref 'SiteCoordinatorTaskRole'
             - Name: SITE-COORDINATOR.STREAM.WORKER.WORKERACTIVECHECKINTERVALSECONDS
               Value: 300
-            - Name: SITE-COORDINATOR.SITE.WORKER.CAPACITY_PROVIDER
+            - Name: SITE-COORDINATOR.SITE.WORKER.CAPACITY-PROVIDER
               Value: !Sub 'Streams-CapacityProvider-${SiteId}'
           PortMappings:
             - ContainerPort: !Ref 'SiteCoordinatorContainerPort'
