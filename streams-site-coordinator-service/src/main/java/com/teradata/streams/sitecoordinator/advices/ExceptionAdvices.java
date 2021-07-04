@@ -1,6 +1,6 @@
 package com.teradata.streams.sitecoordinator.advices;
 
-import com.teradata.streams.api.common.external.ErrorDto;
+import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,20 +27,20 @@ public class ExceptionAdvices {
 	private static final Logger logger = LoggerFactory.getLogger(ExceptionAdvices.class);
 
     @ExceptionHandler(InvalidRequestException.class)
-    public ResponseEntity<ErrorDto> handleValidationExceptions(InvalidRequestException ex) {
+    public ResponseEntity<ErrorDTO> handleValidationExceptions(InvalidRequestException ex) {
         logger.warn("handleValidationExceptions() - reason: {}",ex.getMessage());
         logger.debug("controller exception",ex);
-        ErrorDto errorDto = new ErrorDto();
+        ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDto);
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ErrorDto> handleExceptions(Exception ex) {
+    public ResponseEntity<ErrorDTO> handleExceptions(Exception ex) {
         logger.warn("handleExceptions() - reason: {}",ex.getMessage());
         logger.debug("controller exception",ex);
-        ErrorDto errorDto = new ErrorDto();
+        ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return new ResponseEntity<>(errorDto, HttpStatus.INTERNAL_SERVER_ERROR);
     }
@@ -53,7 +53,7 @@ public class ExceptionAdvices {
         logger.warn("handleMethodArgumentNotValid() - reason: {}",ex.getMessage());
         logger.debug("controller exception",ex);
         // @TODO Add this error to metrics monitoring
-        ErrorDto errorDto = new ErrorDto();
+        ErrorDTO errorDto = new ErrorDTO();
         StringBuilder errorMessageString = new StringBuilder();
         errorMessageString.append("Schema Validation Error -")
                 .append(ex.getMessage()).append("; ");
@@ -75,7 +75,7 @@ public class ExceptionAdvices {
         logger.warn("handleRequestProcessingException() - reason: {}",ex.getMessage());
         logger.debug("controller exception",ex);
         // @TODO Add this error to metrics monitoring
-        ErrorDto errorDto = new ErrorDto();
+        ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
     }
@@ -90,7 +90,7 @@ public class ExceptionAdvices {
         logger.debug("controller exception",ex);
 
         // @TODO Add this error to metrics monitoring
-        ErrorDto errorDto = new ErrorDto();
+        ErrorDTO errorDto = new ErrorDTO();
         StringBuilder errorMessageString = new StringBuilder();
         errorMessageString.append(ex.getClass().getSimpleName()).append(" - ")
                 .append(ex.getMessage()).append("; ");
@@ -109,14 +109,14 @@ public class ExceptionAdvices {
     @ExceptionHandler({InsufficientAuthenticationException.class, BadCredentialsException.class,
             AuthenticationException.class })
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    public ResponseEntity<ErrorDto> handleAuthenticationException(
+    public ResponseEntity<ErrorDTO> handleAuthenticationException(
             Throwable ex) {
         logger.warn("handleAuthenticationException() - reason: {}",ex.getMessage());
         logger.debug("security filter exception",ex);
 
         String errorMessage = "Access denied for the given credentials";
         logger.error(errorMessage, ex);
-        ErrorDto errorResponseDTO = new ErrorDto();
+        ErrorDTO errorResponseDTO = new ErrorDTO();
         errorResponseDTO.setMessage(errorMessage);
 
         return new ResponseEntity<>(errorResponseDTO, HttpStatus.UNAUTHORIZED);
@@ -124,11 +124,11 @@ public class ExceptionAdvices {
 
     @ExceptionHandler(AccessDeniedException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
-    public ResponseEntity<ErrorDto> handleAccessDeniedException(AccessDeniedException ex) {
+    public ResponseEntity<ErrorDTO> handleAccessDeniedException(AccessDeniedException ex) {
         logger.warn("handleAccessDeniedException() - reason: {}",ex.getMessage());
         logger.debug("security filter exception",ex);
 
-        ErrorDto errorResponseDTO = new ErrorDto();
+        ErrorDTO errorResponseDTO = new ErrorDTO();
         errorResponseDTO.setMessage(ex.getMessage());
 
         return new ResponseEntity<>(errorResponseDTO, HttpStatus.UNAUTHORIZED);

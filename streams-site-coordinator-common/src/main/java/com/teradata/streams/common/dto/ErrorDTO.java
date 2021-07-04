@@ -3,7 +3,7 @@ package com.teradata.streams.common.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 
 @Schema(
@@ -12,7 +12,7 @@ import java.util.List;
 public class ErrorDTO {
     @NotBlank
     @Schema(example = "2021-01-26T15:52:34.119Z",name = "timestamp")
-    private java.util.Date timestamp;
+    private Instant timestamp;
 
     @NotBlank
     @Schema(example = "api error",name = "message")
@@ -20,6 +20,10 @@ public class ErrorDTO {
 
     @Schema(example = "[\"some error\"]",name = "details")
     private List<String> details;
+
+    public ErrorDTO() {
+        this.timestamp = Instant.now();
+    }
 
     public List<String> getDetails() {
         return details;
@@ -29,11 +33,11 @@ public class ErrorDTO {
         this.details = details;
     }
 
-    public Date getTimestamp() {
+    public Instant getTimestamp() {
         return timestamp;
     }
 
-    public void setTimestamp(Date timestamp) {
+    public void setTimestamp(Instant timestamp) {
         this.timestamp = timestamp;
     }
 
@@ -43,5 +47,14 @@ public class ErrorDTO {
 
     public void setMessage(String message) {
         this.message = message;
+    }
+
+    @Override
+    public String toString() {
+        return "ErrorDTO{" +
+                "timestamp=" + timestamp +
+                ", message='" + message + '\'' +
+                ", details=" + details +
+                '}';
     }
 }
