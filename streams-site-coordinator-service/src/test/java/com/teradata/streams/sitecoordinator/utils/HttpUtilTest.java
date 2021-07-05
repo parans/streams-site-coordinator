@@ -39,6 +39,10 @@ class HttpUtilTest {
     @BeforeEach
     void before() {
         ReflectionTestUtils.setField(httpUtil, "maxBackoffSeconds", 10);
+        ReflectionTestUtils.setField(httpUtil, "jwtClient", mockJwtClient);
+        ReflectionTestUtils.setField(httpUtil, "isManagementPlaneEnabled", true);
+        ReflectionTestUtils.setField(httpUtil, "serviceUserName", "user");
+        ReflectionTestUtils.setField(httpUtil, "serviceUserPassword", "pass");
     }
 
     @Test
@@ -88,7 +92,6 @@ class HttpUtilTest {
     @Test
     void testGetHeaders_ifManagementPlaneDisabled_shouldNotReturnToken() throws Exception {
         // Setup
-        ReflectionTestUtils.setField(httpUtil, "jwtClient", mockJwtClient);
         ReflectionTestUtils.setField(httpUtil, "isManagementPlaneEnabled", false);
 
         // Execute
@@ -103,10 +106,6 @@ class HttpUtilTest {
 
     @Test
     void testGetHeaders_ifManagementPlaneEnabled_shouldReturnToken() throws Exception {
-        ReflectionTestUtils.setField(httpUtil, "jwtClient", mockJwtClient);
-        ReflectionTestUtils.setField(httpUtil, "isManagementPlaneEnabled", true);
-        ReflectionTestUtils.setField(httpUtil, "serviceUserName", "user");
-        ReflectionTestUtils.setField(httpUtil, "serviceUserPassword", "pass");
         when(mockJwtClient.getAccessToken("user", "pass")).thenReturn("JWT_TOKEN");
 
 
@@ -140,9 +139,39 @@ class HttpUtilTest {
     }
 
     @Test
+    void testUpdateStateRetriesWithNewTokenWhenClientFailsWith401() throws IOException, InterruptedException {
+        when(mockJwtClient.getAccessToken("user", "pass")).thenReturn("JWT_TOKEN");
+
+        String message = "message";
+        String inputPath = "http://example.com";
+
+        doNothing().when(mockJwtClient).evictAccessToken();
+
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        doReturn("body".getBytes(StandardCharsets.UTF_8))
+                .when(response)
+                .body();
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_UNAUTHORIZED);
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
+
+        assertThrows(IOException.class, () -> httpUtil.updateState(message, inputPath, 1));
+
+        verify(httpClient, times(2))
+                .send(any(), any());
+
+        verify(mockJwtClient, times(1)).evictAccessToken();
+        verify(mockJwtClient, times(2)).getAccessToken(anyString(), anyString());
+    }
+
+    @Test
     void testUpdateStateWithRetriesWhenClientSucceeds() throws IOException, InterruptedException, URISyntaxException {
         String message = "message";
         String inputPath = "http://example.com";
+
+        when(mockJwtClient.getAccessToken("user", "pass")).thenReturn("JWT_TOKEN");
 
         HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
         when(response.statusCode())
@@ -158,7 +187,27 @@ class HttpUtilTest {
     }
 
     @Test
-    void testPostMessageWithRetriesWhenClientFails() throws IOException, InterruptedException, URISyntaxException {
+    void testUpdateStateWhenClientSucceeds() throws IOException, InterruptedException, URISyntaxException {
+        String message = "message";
+        String inputPath = "http://example.com";
+
+        when(mockJwtClient.getAccessToken("user", "pass")).thenReturn("JWT_TOKEN");
+
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_OK);
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
+
+        httpUtil.updateState(message, inputPath);
+
+        verify(httpClient, times(1))
+                .send(any(), any());
+    }
+
+    @Test
+    void testPostMessageWithRetriesWhenClientFails() throws IOException, InterruptedException {
         String message = "message";
         String inputPath = "http://example.com";
 
@@ -194,6 +243,52 @@ class HttpUtilTest {
 
         verify(httpClient, times(1))
                 .send(any(), any());
+    }
+
+    @Test
+    void testPostMessageWhenClientSucceeds() throws IOException, InterruptedException, URISyntaxException {
+        String message = "message";
+        String inputPath = "http://example.com";
+
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_OK);
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
+
+        httpUtil.postMessage(message, inputPath);
+
+        verify(httpClient, times(1))
+                .send(any(), any());
+    }
+
+    @Test
+    void testPostMessageRetriesWithNewTokenWhenClientFailsWith401() throws IOException, InterruptedException {
+
+        String message = "message";
+        String inputPath = "http://example.com";
+
+        doNothing().when(mockJwtClient).evictAccessToken();
+        when(mockJwtClient.getAccessToken("user", "pass")).thenReturn("JWT_TOKEN");
+
+        HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
+        doReturn("body".getBytes(StandardCharsets.UTF_8))
+                .when(response)
+                .body();
+        when(response.statusCode())
+                .thenReturn(HttpStatus.SC_UNAUTHORIZED);
+        doReturn(response)
+                .when(httpClient)
+                .send(any(), any());
+
+        assertThrows(IOException.class, () -> httpUtil.postMessage(message, inputPath, 1));
+
+        verify(httpClient, times(2))
+                .send(any(), any());
+
+        verify(mockJwtClient, times(1)).evictAccessToken();
+        verify(mockJwtClient, times(2)).getAccessToken(anyString(), anyString());
     }
 
 }

@@ -142,15 +142,33 @@ public class HttpUtil {
         if (message == null)
             throw new IllegalArgumentException("Trying to send null message");
         logger.info("sendMessage() - inputArg : {}", uri);
-        
+
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(new URI(uri)).headers(headers.get())
                 .method(httpMethod, BodyPublishers.ofString(message)).build();
 
         HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
         if (!validStatuses.contains(response.statusCode())) {
-            logger.error("Request failed with code: {} - {}", response.statusCode(), new String(response.body()));
-            throw new IOException("Server response:" + new String(response.body()));
+
+            String responseString = Arrays.toString(response.body());
+
+            if (response.statusCode() == HttpStatus.SC_UNAUTHORIZED) {
+                logger.error("Request failed with code: {} - {}. evicting invalid token and retrying",
+                        response.statusCode(), responseString);
+
+                jwtClient.evictAccessToken();
+
+                HttpRequest retryRequest = HttpRequest.newBuilder()
+                        .uri(new URI(uri)).headers(headers.get())
+                        .POST(BodyPublishers.ofString(message)).build();
+
+                response = internal.send(retryRequest, HttpResponse.BodyHandlers.ofByteArray());
+            }
+            if (response.statusCode() != HttpStatus.SC_NO_CONTENT && response.statusCode() != HttpStatus.SC_OK) {
+                logger.error("Sending message to coordinator manager failed with response code: {} and response: {}",
+                        response.statusCode(), responseString);
+                throw new IOException("Sending message to coordinator manager failed with response:" + responseString);
+            }
         }
     }
     
