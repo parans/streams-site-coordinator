@@ -1,7 +1,10 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.api.client.MetricClient;
+import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventType;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
+import com.teradata.streams.sitecoordinator.services.MetricService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,12 +12,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.stereotype.Service;
-
-import com.teradata.streams.api.client.MetricClient;
-import com.teradata.streams.api.client.exceptions.InvalidInputException;
-import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
-import com.teradata.streams.sitecoordinator.services.MetricService;
 
 import java.time.Instant;
 
@@ -42,7 +39,7 @@ public class MetricServiceImpl implements MetricService {
             return;
         }
 
-        logger.debug("Received request to log metric {}. Calling control plane to post the metric", metricEvent);
+        logger.trace("Received request to log metric {}. Calling control plane to post the metric", metricEvent);
         metricClient.postMetric(metricEvent);
         logger.trace("Successfully sent the metric even to control plane");
     }
