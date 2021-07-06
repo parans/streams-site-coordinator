@@ -31,6 +31,10 @@ pipeline {
                 name: 'LOAD_BALANCER_URL',
                 description: 'Specify the SC url'
         )
+        string(
+                name: 'SERVICE_ENDPOINT',
+                description: 'Specify the public DNS name for SC'
+        )
         choice(
                 name: 'REGION',
                 choices: ['us-west-2', 'us-west-1', 'us-east-1', 'us-east-2', 'ap-south-1', 'ap-east-1', 'ap-south-1',
@@ -52,6 +56,17 @@ pipeline {
         AWS_DEFAULT_REGION="${params.REGION}"
     }
     stages {
+        stage('Validate public DNS'){
+            steps{
+                script {
+                    try {
+                        def serviceVersion = sh(script: """curl -X GET "$SERVICE_ENDPOINT"/actuator/info| jq -r '.version'""", returnStdout: true).trim()
+                    } catch (err) {
+                        println "Deploy failed due to incorrect DNS name"
+                    }
+                }
+            }
+        }
         stage("Checkout") {
             steps {
                 checkout([
@@ -250,6 +265,26 @@ pipeline {
                     aws ecs update-service --cluster Streams-${params.SITE_ID} --service StreamsSiteCoordinator-Service-${params.SITE_ID} \
                         --task-definition \$TASK_DEFINITION --force-new-deployment
                 """
+            }
+        }
+        stage('Validate Deployed Build version'){
+            steps{
+                script{
+                    println "Waiting for deployment completion ..."
+                    sleep 120
+                    def retryCount = 10
+                    while(retryCount-- > 0){
+                        def serviceVersion = sh(script: """curl -X GET "$SERVICE_ENDPOINT"/actuator/info| jq -r '.version'""", returnStdout: true).trim()
+                        if(params.RELEASE_VERSION == serviceVersion){
+                            println "Build deployed successfully"
+                            break
+                        }
+                        sleep 20
+                    }
+                    if(retryCount < 0){
+                        error("Version check failed for release")
+                    }
+                }
             }
         }
     }
