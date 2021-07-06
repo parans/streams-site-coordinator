@@ -110,7 +110,7 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         }
         connection = getFreshJDBCConnection(streamId, stream.getDatabaseConnectionConf());
         streamConnection = new StreamConnection(connection);
-        connectionByStreamIdMap.put(streamId, new StreamConnection(connection));
+        connectionByStreamIdMap.put(streamId, streamConnection);
         logger.debug("getJDBCConnection() returning new connection - streamId: {}", streamId);
         return streamConnection.getConnectionAndMarkInUse();
     }
