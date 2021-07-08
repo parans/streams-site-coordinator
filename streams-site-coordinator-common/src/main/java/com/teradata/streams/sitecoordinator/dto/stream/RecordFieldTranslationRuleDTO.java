@@ -102,10 +102,16 @@ public class RecordFieldTranslationRuleDTO {
     @JsonIgnore
     private String validationError;
 
+    /**
+     * Max length in bytes field, populated by read TD DB, will be used during QG export of data
+     */
+    private Integer maxLengthInBytes;
+
     @Schema(name = "maxValue",
             example = "99999.0",
             description = "maximum valid value of the column for numeric and date time data types")
     private String maxValue;
+
 
     public RecordFieldTranslationRuleDTO() {
     }
@@ -140,6 +146,7 @@ public class RecordFieldTranslationRuleDTO {
                 ", ruleValid=" + ruleValid +
                 ", validationError='" + validationError + '\'' +
                 ", maxValue='" + maxValue + '\'' +
+                ", maxLengthInBytes='" + maxLengthInBytes + '\'' +
                 '}';
     }
 
@@ -261,5 +268,13 @@ public class RecordFieldTranslationRuleDTO {
 
     public void setMinValue(String minValue) {
         this.minValue = minValue;
+    }
+
+    public Integer getMaxLengthInBytes() {
+        return maxLengthInBytes;
+    }
+
+    public void setMaxLengthInBytes(Integer maxLengthInBytes) {
+        this.maxLengthInBytes = maxLengthInBytes;
     }
 }

@@ -11,6 +11,7 @@ public class DBTableColumnMetadata {
     private Integer precision;
     private Integer scale;
     private Integer length;
+    private Integer maxLengthInBytes;
 
     public DBTableColumnMetadata(String name, String sqlType, Integer sqlTypeCode, Boolean nullable, Integer precision
             , Integer scale, Integer length) {
@@ -51,6 +52,18 @@ public class DBTableColumnMetadata {
         return length;
     }
 
+    public void setLength(Integer length) {
+        this.length = length;
+    }
+
+    public Integer getMaxLengthInBytes() {
+        return maxLengthInBytes;
+    }
+
+    public void setMaxLengthInBytes(Integer maxLengthInBytes) {
+        this.maxLengthInBytes = maxLengthInBytes;
+    }
+
     @Override
     public String toString() {
         return "DBTableColumnMetadata{" +
@@ -61,6 +74,7 @@ public class DBTableColumnMetadata {
                 ", precision=" + precision +
                 ", scale=" + scale +
                 ", length=" + length +
+                ", maxLengthInBytes=" + maxLengthInBytes +
                 '}';
     }
 }

@@ -99,7 +99,7 @@ public class ColumnMetadataDTO {
         // because QueryGrid treats all Strings as 16-bit Unicode characters
         // refer https://teraworks.teradata.com/display/QueryGrid/QueryGrid+2.0+Connector+SDK+Guide#QueryGrid2.0ConnectorSDKGuide-Datatypemapping
        if(isTextualType(recordFieldTranslationRuleDTO.getDataType())) {
-            this.setLength(2*recordFieldTranslationRuleDTO.getMaxLength());
+            this.setLength(recordFieldTranslationRuleDTO.getMaxLengthInBytes());
         } else {
             this.setLength(recordFieldTranslationRuleDTO.getMaxLength());
         }

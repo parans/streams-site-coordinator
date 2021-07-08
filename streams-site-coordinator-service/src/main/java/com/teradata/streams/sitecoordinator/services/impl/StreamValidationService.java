@@ -17,8 +17,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.io.UncheckedIOException;
 import java.sql.*;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -36,6 +38,7 @@ public class StreamValidationService {
     @Autowired
     private KafkaLookupService kafkaLookupService;
 
+
     /**
      * @param stream    Stream
      * @param tableName table Name for getting the column metadata
@@ -43,23 +46,27 @@ public class StreamValidationService {
      * @throws InvalidConfigException if unable to connect or table does not exist
      */
     public List<DBTableColumnMetadata> getTableColumnMetadata(Stream stream, String tableName) throws InvalidConfigException {
-        
         String databaseName = AbstractIngestQueryManagerImpl.escapeObjectName(stream.getTargetTableConf().getDatabaseName());
         String queryTableName = AbstractIngestQueryManagerImpl.escapeObjectName(tableName);
         ResultSetMetaData rsMetadata;
-        List<DBTableColumnMetadata> tableColumnInfo = new ArrayList<>();
+        Map<String, DBTableColumnMetadata> columnMetadataMap = new HashMap<>();
         // @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-248] Revisit the logic to lookup the Table Columns
-        String query = String.format("Select * from %s.%s", databaseName, queryTableName);
+        // @TODO https://jira.td.teradata.com/jira/browse/STREAMING-1136 new jira to track this issue
+        String selectQuery = String.format("Select * from %s.%s", databaseName, queryTableName);
+        String helpTableQuery = String.format("help table %s.%s", databaseName, queryTableName);
         logger.info("Fetching result set for Query Select * from {}.{}", databaseName, queryTableName);
+        logger.info("Fetching result set for Query help table {}.{}", databaseName, queryTableName);
         try (Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
                 stream.getDatabaseConnectionConf());
-             PreparedStatement preparedStatement = connection.prepareStatement(query)
+             PreparedStatement preparedStatement1 = connection.prepareStatement(selectQuery);
+             PreparedStatement preparedStatement2 = connection.prepareStatement(helpTableQuery);
         ) {
-            preparedStatement.setMaxRows(0);
-            try (ResultSet rs = preparedStatement.executeQuery()) {
-                rs.next();
+            preparedStatement1.setMaxRows(0);
+            try (ResultSet selectStarResultSet = preparedStatement1.executeQuery();
+                 ResultSet helpTableResultSet = preparedStatement2.executeQuery()) {
+                selectStarResultSet.next();
                 // Get Resultset metadata to get Column definitions
-                rsMetadata = rs.getMetaData();
+                rsMetadata = selectStarResultSet.getMetaData();
                 logger.info("Got result set with column count {}", rsMetadata.getColumnCount());
                 for (int i = 1; i <= rsMetadata.getColumnCount(); i++) {
                     String columnName = rsMetadata.getColumnName(i);
@@ -69,7 +76,7 @@ public class StreamValidationService {
                     int columnLength = getLength(rsMetadata, i);
                     int columnScale = rsMetadata.getScale(i);
                     boolean isNullable = rsMetadata.isNullable(i) == ResultSetMetaData.columnNullable;
-                    tableColumnInfo.add(
+                    columnMetadataMap.put(columnName,
                             new DBTableColumnMetadata(
                                     columnName,
                                     columnSQLType,
@@ -79,6 +86,15 @@ public class StreamValidationService {
                                     columnScale,
                                     columnLength
                             ));
+                }
+
+                for (;helpTableResultSet.next();) {
+                    String columName = helpTableResultSet.getString("Column Name").trim();
+                    if(!columnMetadataMap.containsKey(columName)) {
+                        continue;
+                    }
+                    DBTableColumnMetadata metadata = columnMetadataMap.get(columName);
+                    metadata.setMaxLengthInBytes(helpTableResultSet.getInt("Max Length"));
                 }
             } catch (SQLException sqlException) {
                 throw new InvalidConfigException(String.format("Failed to read column metadata for table from %s.%s", databaseName, queryTableName),
@@ -92,7 +108,7 @@ public class StreamValidationService {
         } catch (Exception e){
             throw new InvalidConfigException("DB Connection error", e);
         }
-
+        List<DBTableColumnMetadata> tableColumnInfo = columnMetadataMap.values().stream().collect(Collectors.toList());
         logger.info("Table Columns databaseName: {},tableName: {}, columnInfo: {}", databaseName, queryTableName,
                 tableColumnInfo);
         return tableColumnInfo;
@@ -453,6 +469,7 @@ public class StreamValidationService {
             recordFieldTranslationRuleDTO.setRuleValid(true);
             // Save java.Sql.Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
+            recordFieldTranslationRuleDTO.setMaxLengthInBytes(tableColumnInfo.getMaxLengthInBytes());
         });
     }
 
