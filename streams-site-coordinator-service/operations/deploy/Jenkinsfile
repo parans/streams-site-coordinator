@@ -60,7 +60,7 @@ pipeline {
             steps{
                 script {
                     try {
-                        def serviceVersion = sh(script: """curl -X GET https://${params.SERVICE_ENDPOINT}/actuator/info -k | jq -r '.version'""", returnStdout: true).trim()
+                        def serviceVersion = sh(script: """curl -X GET https://${params.SERVICE_ENDPOINT}/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
                     } catch (err) {
                         println "Deploy failed due to incorrect DNS name"
                     }
@@ -129,7 +129,7 @@ pipeline {
             steps {
                 dir("streams-site-coordinator-service/operations/infrastructure") {
                     script {
-                        String completeStackName = "Streams-SC-Task-New-Revision"
+                        String completeStackName = "Streams-SC-Task-New-Revision-${params.SITE_ID}"
                         String templateName = "streams-site-coordinator-task-definition.yaml"
                         try {
                             sh """
@@ -182,7 +182,7 @@ pipeline {
             steps {
                 dir("streams-site-coordinator-service/operations/infrastructure") {
                     script {
-                        String completeStackName = "Streams-SC-Task-New-Revision"
+                        String completeStackName = "Streams-SC-Task-New-Revision-${params.SITE_ID}"
                         String templateName = "streams-site-coordinator-task-definition.yaml"
                         try {
                             sh """
@@ -229,7 +229,7 @@ pipeline {
             }
             steps {
                 sh """
-                    export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision | \
+                    export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision-${params.SITE_ID} | \
                         jq '.Stacks[] | .Outputs[] | .OutputValue' | tr -d '"')
 
                     echo "\$TASK_DEFINITION"
@@ -256,7 +256,7 @@ pipeline {
             }
             steps {
                 sh """
-                    export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision | \
+                    export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision-${params.SITE_ID} | \
                         jq '.Stacks[] | .Outputs[] | .OutputValue' | tr -d '"')
 
                     echo "\$TASK_DEFINITION"
@@ -279,7 +279,7 @@ pipeline {
                     sleep 120
                     def retryCount = 10
                     while(retryCount-- > 0){
-                        def serviceVersion = sh(script: """curl -X GET https://${params.SERVICE_ENDPOINT}/actuator/info -k | jq -r '.version'""", returnStdout: true).trim()
+                        def serviceVersion = sh(script: """curl -X GET https://${params.SERVICE_ENDPOINT}/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
                         if(params.RELEASE_VERSION == serviceVersion){
                             println "Build deployed successfully"
                             break
