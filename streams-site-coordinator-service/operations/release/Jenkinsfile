@@ -54,7 +54,7 @@ pipeline {
         }
         failure {
             slackSend channel: '#vantage-streams-jenkins',
-                    color: "bad",
+                    color: "danger",
                     message: "@here Job ${currentBuild.fullDisplayName} failed. Build URL ${env.BUILD_URL}"
         }
     }

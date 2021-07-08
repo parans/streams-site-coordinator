@@ -51,7 +51,7 @@
         <unit-tests.min-complexity>0.0</unit-tests.min-complexity>
         <unit-tests.min-method-coverage>0.0</unit-tests.min-method-coverage>
         <unit-tests.min-class-coverage>0.0</unit-tests.min-class-coverage>
-        <streams.s3.phase>none</streams.s3.phase>
+        <streams.s3.phase>package</streams.s3.phase>
     </properties>
 
     <dependencies>

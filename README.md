@@ -56,6 +56,15 @@ Or skip the docker image build step using the following command:
 ```
 mvn -Ddockerfile.skip=true clean install
 ```
+Also while building the service docker image, it pulls the private certificate used for enabling TLS 
+from S3 bucket of the Dev environment. Hence, we need to export our aws dev account's credentials before
+running the command to compile the project in our local system. 
+
+Alternatively, you can skip that by adding the following parameters:
+
+```
+mvn -Ddockerfile.skip=true -Dstreams.s3.phase=none clean install
+```
 
 Swagger Test UI - [http://localhost:8443/swagger-ui.html](https://localhost:8443/swagger-ui.html)
 

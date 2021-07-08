@@ -241,7 +241,7 @@ pipeline {
                     export TASK_ID=\$(aws ecs list-tasks --cluster Streams-${params.SITE_ID} --service StreamsSiteCoordinator-Service-${params.SITE_ID} \
                         | jq '.taskArns[]' | tr -d '"')
                         
-                    aws ecs stop-task --task \$TASK_ID
+                    aws ecs stop-task --task \$TASK_ID --cluster Streams-${params.SITE_ID}
                 """
             }
         }
@@ -264,6 +264,11 @@ pipeline {
 
                     aws ecs update-service --cluster Streams-${params.SITE_ID} --service StreamsSiteCoordinator-Service-${params.SITE_ID} \
                         --task-definition \$TASK_DEFINITION --force-new-deployment
+                        
+                    export TASK_ID=\$(aws ecs list-tasks --cluster Streams-${params.SITE_ID} --service StreamsSiteCoordinator-Service-${params.SITE_ID} \\
+                        | jq '.taskArns[]' | tr -d '"')
+                        
+                    aws ecs stop-task --task \$TASK_ID --cluster Streams-${params.SITE_ID}
                 """
             }
         }
