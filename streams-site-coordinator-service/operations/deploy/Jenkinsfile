@@ -60,7 +60,7 @@ pipeline {
             steps{
                 script {
                     try {
-                        def serviceVersion = sh(script: """curl -X GET "$SERVICE_ENDPOINT"/actuator/info| jq -r '.version'""", returnStdout: true).trim()
+                        def serviceVersion = sh(script: """curl -X GET https://${params.SERVICE_ENDPOINT}/actuator/info -k | jq -r '.version'""", returnStdout: true).trim()
                     } catch (err) {
                         println "Deploy failed due to incorrect DNS name"
                     }
@@ -279,7 +279,7 @@ pipeline {
                     sleep 120
                     def retryCount = 10
                     while(retryCount-- > 0){
-                        def serviceVersion = sh(script: """curl -X GET "$SERVICE_ENDPOINT"/actuator/info| jq -r '.version'""", returnStdout: true).trim()
+                        def serviceVersion = sh(script: """curl -X GET https://${params.SERVICE_ENDPOINT}/actuator/info -k | jq -r '.version'""", returnStdout: true).trim()
                         if(params.RELEASE_VERSION == serviceVersion){
                             println "Build deployed successfully"
                             break
