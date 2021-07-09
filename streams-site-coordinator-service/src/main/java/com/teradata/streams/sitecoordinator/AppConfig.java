@@ -11,11 +11,19 @@ import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServ
 import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorService;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
+
+
+import com.amazonaws.services.cloudwatch.AmazonCloudWatchAsyncClientBuilder;
+import io.micrometer.cloudwatch.CloudWatchMeterRegistry;
+import io.micrometer.cloudwatch.CloudWatchConfig;
+import io.micrometer.core.instrument.Clock;
+import io.micrometer.core.instrument.MeterRegistry;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -166,6 +174,29 @@ public class AppConfig {
         startUpHandlerService.bootstrap();
 
         databaseIngestScheduler.startUp();
+    }
+
+    @Bean
+    @SuppressWarnings("deprecation")
+    @ConditionalOnProperty(prefix = "site-coordinator.stream.cloudwatch", name = "enabled", havingValue = "true")
+    //@todo remove it once datadog is integrated.
+    public MeterRegistry cloudWatchConfig() {
+        
+        var cloudWatchConfig = new CloudWatchConfig() {
+        
+            @Override
+            public String get(String s) {
+                return null;
+            }
+
+            @Override
+            public String namespace() {
+                return "streams-site-coordinator";
+            }
+        };
+        
+        logger.debug("Enabling cloudwatch metrics");
+        return new CloudWatchMeterRegistry(cloudWatchConfig, Clock.SYSTEM, AmazonCloudWatchAsyncClientBuilder.defaultClient());
     }
 
     @PreDestroy

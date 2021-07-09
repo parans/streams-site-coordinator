@@ -125,6 +125,9 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     @Value("${site-coordinator.site.worker.buffer.sizing.factor:4}")
     private int workerBufferSizingFactor;
+
+    @Value("${site-coordinator.stream.cloudwatch.enabled:false}")
+    private boolean cloudWatchEnabled;
     
     public static final String IW_TASK = "ingest-worker";
     
@@ -147,6 +150,8 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     public static final String TYPE = "type";
 
     public static final String WORKER_JAVA_OPTIONS = "JDK_JAVA_OPTIONS";
+
+    public static final String CLOUDWATCH_ENABLED = "CLOUDWATCH_ENABLED";
 
     private static final Tag INGEST_WORKER_TAG = new Tag().withKey(TYPE).withValue(IW_TASK);
     
@@ -220,6 +225,10 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             .withValue(ingestWorkerJavaFlags);
         kValuePairs.add(kvPair);
 
+        kvPair = new KeyValuePair()
+            .withName(CLOUDWATCH_ENABLED)
+            .withValue(Boolean.toString(cloudWatchEnabled));
+        kValuePairs.add(kvPair);
             
        List<MountPoint> mountPoints = new LinkedList<>();
         
