@@ -44,12 +44,15 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
-              - Sid: VisualEditor0
-                Effect: Allow
+              - Effect: Allow
                 Action:
                   - ecs:RegisterTaskDefinition
                   - secretsmanager:GetSecretValue
                 Resource: "*"
+              - Effect: Allow
+                Action:
+                  - elasticloadbalancing:RegisterTargets
+                Resource: !Sub 'arn:aws:elasticloadbalancing:${AWS::Region}:${AWS::AccountId}:targetgroup/streams*/*'
 
   # Role to attach with Autoscaling group
   StreamAutoscalingRole:

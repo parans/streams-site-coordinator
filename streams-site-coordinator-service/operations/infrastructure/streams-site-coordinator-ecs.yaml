@@ -85,6 +85,21 @@ Parameters:
     Description: Site Id (In lower case) in which site-coordinator will be deployed
 
 Resources:
+  SiteCoordinatorExternalTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub 'streams-sitegateway-${SiteId}-tg'
+      VpcId: !Ref 'VPC'
+      Port: !Ref 'SiteCoordinatorHostPort'
+      Protocol: HTTPS
+      Matcher:
+        HttpCode: 200-299
+      HealthCheckIntervalSeconds: 60
+      HealthCheckPath: /actuator/health
+      HealthCheckProtocol: HTTPS
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 3
+
   SiteCoordinatorInstanceProfile:
     Type: AWS::IAM::InstanceProfile
     Properties:
@@ -138,6 +153,12 @@ Resources:
             - "         --region "
             - !Ref 'AWS::Region'
             - "\n"
+            - "yum install unzip -y;"
+            - "curl 'https://s3.amazonaws.com/aws-cli/awscli-bundle.zip' -o 'awscli-bundle.zip';"
+            - "unzip awscli-bundle.zip;"
+            - "./awscli-bundle/install -i /usr/local/aws -b /usr/local/bin/aws;"
+            - !Sub "export AWS_DEFAULT_REGION=${AWS::Region};"
+            - !Sub "/usr/local/bin/aws elbv2 register-targets --target-group-arn ${SiteCoordinatorExternalTargetGroup} --targets Id=`curl http://169.254.169.254/latest/meta-data/instance-id`,Port=443;"
 
   StreamingAutoScalingGroup:
     Type: AWS::AutoScaling::AutoScalingGroup
