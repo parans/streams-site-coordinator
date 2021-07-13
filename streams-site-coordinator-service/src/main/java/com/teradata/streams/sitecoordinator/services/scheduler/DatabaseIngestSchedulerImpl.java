@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 
 import javax.annotation.PostConstruct;
 
+import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import org.slf4j.Logger;
@@ -41,15 +42,15 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
     @Value("${site-coordinator.stream.db.maxConnectionsToPoolCount:20}")
     private int maxThreadPoolSize;
     
-    @Value("${site-coordinator.stream.db.schedulingIntervalMs:1000}")
+    @Value("${site-coordinator.stream.db.schedulingIntervalMs:500}")
     private long schedulingIntervalMs;
     
-    @Value("${site-coordinator.stream.db.initialDelayMs:5000}")
+    @Value("${site-coordinator.stream.db.initialDelayMs:1000}")
     private long initialDelayMs;
 
     //used by unit tests
-    public static final int DEFAULT_SCHEDULING_INTERVAL_MS = 1000;
-    public static final int DEFAULT_INITIAL_DELAY_MS = 5 * 1000;
+    public static final int DEFAULT_SCHEDULING_INTERVAL_MS = 500;
+    public static final int DEFAULT_INITIAL_DELAY_MS = 1000;
     
     private Map<String, IngestTask> taskMap;
     
@@ -100,6 +101,11 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
                 streamTask.adjustSchedulingCriteria();
                 // continue picking the next task
                 continue;
+            } catch (DBPoolConnectionLimitException cle) {
+                logger.warn("scheduleLoop() - connection limit:{}", cle.getMessage());
+                //Connection limit has reached, do not schedule anymore tasks at this time
+                //break out of this loop and schedule in the next interval
+                break;
             } catch (Exception e) {
                 //This exception happens when a connection could not be opened
                 logger.error("scheduleLoop() - connection error: {}", e);

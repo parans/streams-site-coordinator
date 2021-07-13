@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.RemovalCause;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
@@ -24,6 +25,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
 
 @Service
 public class DatabaseConnectionPoolImpl implements DBConnectionPool {
@@ -67,8 +69,13 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
     
     private final MeterRegistry meterRegistry;
 
+    private ReentrantLock connectionLock;
+    private volatile int connectionCounter;
+
     public DatabaseConnectionPoolImpl(MeterRegistry meterRegistry) {
         this.meterRegistry = meterRegistry;
+        this.connectionCounter = 0;
+        this.connectionLock = new ReentrantLock(true);
     }
 
     @PostConstruct
@@ -97,7 +104,7 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
     }
 
     @Override
-    public Connection getJDBCConnection(Stream stream) throws SQLException, InvalidConnectionStateException {
+    public Connection getJDBCConnection(Stream stream) throws SQLException, InvalidConnectionStateException, DBPoolConnectionLimitException {
         Connection connection;
         String streamId = stream.getId();
         logger.debug("getJDBCConnection() begin - streamId: {}", streamId);
@@ -108,11 +115,22 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
             logger.debug("getJDBCConnection() returning cached connection- streamId: {}", streamId);
             return connection;
         }
-        connection = getFreshJDBCConnection(streamId, stream.getDatabaseConnectionConf());
-        streamConnection = new StreamConnection(connection);
-        connectionByStreamIdMap.put(streamId, streamConnection);
-        logger.debug("getJDBCConnection() returning new connection - streamId: {}", streamId);
-        return streamConnection.getConnectionAndMarkInUse();
+
+        try {
+            connectionLock.lock();
+            if(connectionCounter > maxConnectionsToPoolCount) {
+                throw new DBPoolConnectionLimitException("Connection limit reached, connections in use:" + connectionCounter);
+            }
+            connection = getFreshJDBCConnection(streamId, stream.getDatabaseConnectionConf());
+            connectionCounter++;
+            logger.debug("Acquired connection, connection count:" + connectionCounter);
+            streamConnection = new StreamConnection(connection);
+            connectionByStreamIdMap.put(streamId, streamConnection);
+            logger.debug("getJDBCConnection() returning new connection - streamId: {}", streamId);
+            return streamConnection.getConnectionAndMarkInUse();
+        } finally {
+            connectionLock.unlock();
+        }
     }
 
     @Override
@@ -177,5 +195,9 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
                logger.warn("release() - connection close error, streamId: {}", stream.getId(), e);
             }
         }
+        connectionLock.lock();
+        connectionCounter--;
+        connectionLock.unlock();
+        logger.debug("Released connection, connection count:" + connectionCounter);
     }
 }
