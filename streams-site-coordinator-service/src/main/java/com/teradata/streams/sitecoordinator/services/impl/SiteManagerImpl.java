@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
+import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
@@ -75,7 +76,7 @@ public class SiteManagerImpl implements SiteManager {
     @Override
     public Stream getStream(String streamId) throws InvalidConfigException {
         if (!streamByStreamIdMap.containsKey(streamId)) {
-            throw new InvalidConfigException("Stream not found, streamId: " + streamId);
+            throw new ResourceNotFoundException("Stream not found, streamId: " + streamId);
         }
         return streamByStreamIdMap.get(streamId);
     }

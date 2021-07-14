@@ -83,7 +83,7 @@ class StreamManagerImplTest {
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		streamManager.stopStreamSequence(stream, StreamStatus.STATE.STOPPED);
-		assertThrows(InvalidConfigException.class,()->{
+		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
 	}
@@ -106,7 +106,7 @@ class StreamManagerImplTest {
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0, StreamRuntimeError.UNCHECKED_ERROR);
-		assertThrows(InvalidConfigException.class,()->{
+		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
 	}
@@ -125,7 +125,7 @@ class StreamManagerImplTest {
 		Thread.sleep(6_000);
 		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), -1, -1, StreamRuntimeError.CONSUME_ERROR);
 		// Now the stream should close
-		assertThrows(InvalidConfigException.class,()->{
+		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
 	}
@@ -145,7 +145,7 @@ class StreamManagerImplTest {
 		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0
                 , StreamRuntimeError.CONSUME_ERROR);
 		// Now the stream should close
-		assertThrows(InvalidConfigException.class,()->{
+		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
 	}
@@ -165,7 +165,7 @@ class StreamManagerImplTest {
 		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0,
                  StreamRuntimeError.CONNECTION_ERROR);
 		// Now the stream should close
-		assertThrows(InvalidConfigException.class,()->{
+		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
 	}

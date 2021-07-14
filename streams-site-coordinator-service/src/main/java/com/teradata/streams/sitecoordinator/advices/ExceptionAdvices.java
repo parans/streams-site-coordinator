@@ -35,6 +35,15 @@ public class ExceptionAdvices {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDto);
     }
 
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorDTO> handleResourceNotFoundException(ResourceNotFoundException ex) {
+        logger.warn("handleResourceNotFoundException() - reason: {}",ex.getMessage());
+        logger.debug("controller exception",ex);
+        ErrorDTO errorDto = new ErrorDTO();
+        errorDto.setMessage(ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorDto);
+    }
+
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorDTO> handleExceptions(Exception ex) {
