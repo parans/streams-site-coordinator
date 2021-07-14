@@ -1,6 +1,5 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO.Status;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
@@ -9,7 +8,6 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateExcepti
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
-import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
@@ -52,9 +50,6 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Autowired
     private StreamManager streamManager;
-
-    @Autowired
-    private MetricService metricService;
 
     public WorkerManagerImpl(
                              DatabaseIngestScheduler databaseIngestScheduler,
@@ -151,10 +146,6 @@ public class WorkerManagerImpl implements WorkerManager {
         streamManager.updateConsumeStatus(streamId,consumeTaskStatusDTO.getIngestReadyCount(), consumeTaskStatusDTO.getErrorCount(),
                 Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()? StreamRuntimeError.CONSUME_ERROR :
                         StreamRuntimeError.NO_ERROR);
-
-        // Post Consume metric to coordinator manager
-        MetricEventDto metricEventDto = metricService.generateErrorMetricEventDto(consumeTaskStatusDTO, workerId);
-        metricService.postMetric(metricEventDto);
     }
 
     @Override

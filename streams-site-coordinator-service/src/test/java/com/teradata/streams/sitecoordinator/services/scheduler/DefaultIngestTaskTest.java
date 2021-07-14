@@ -259,13 +259,14 @@ public class DefaultIngestTaskTest {
         Connection connection = mock(Connection.class);
         doThrow(new CoordinatorManagerException("IOException, managementplane"))
                 .when(cms).reportStreamOffsets(any(Stream.class));
+
         ingestTask.execute(connection);
         verify(streamManager, times(1))
                 .handleStreamError(stream, StreamRuntimeError.OFFSET_COMMIT_ERROR);
     }
 
     @Test
-    public void testReconcileOffsetsEmptyOffsetsFlow() throws IOException, CoordinatorManagerException {
+    public void testReconcileOffsetsEmptyOffsetsFlow() throws IOException {
         stream = MockModels.getInstance().getStreamWithPlan();
         stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
         stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
@@ -327,7 +328,7 @@ public class DefaultIngestTaskTest {
     }
 
     @Test
-    public void testReconcileOffsetsNullOffsetsFlow() throws IOException, CoordinatorManagerException {
+    public void testReconcileOffsetsNullOffsetsFlow() throws IOException {
         stream = MockModels.getInstance().getStreamWithPlan();
         stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
         stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(0);

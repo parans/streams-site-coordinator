@@ -1,17 +1,20 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.services.MetricService;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Connection;
@@ -24,6 +27,9 @@ import java.util.stream.Collectors;
 public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     private static final Logger logger = LoggerFactory.getLogger(DataIngestQueryManagerImpl.class);
     private final MeterRegistry meterRegistry;
+
+    @Autowired
+    private MetricService metricService;
     
     public DataIngestQueryManagerImpl(MeterRegistry meterRegistry) {
         this.meterRegistry = meterRegistry;
@@ -88,5 +94,16 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     @Override
     protected void updateSteamIngestStatus(String streamId, final int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
         streamManager.updateIngestStatus(streamId, ingestedCount, 0, streamRuntimeError);
+    }
+
+    @Override
+    protected void postIngestMetrics(String streamId, int ingestedCount) {
+        logger.trace("Ingested {} valid records", ingestedCount);
+        MetricEventDto.MetricStatistic statistic =
+                metricService.generateMetricStatistic(MetricServiceImpl.INGESTED_COUNT_STATISTICS_KEY,
+                        ingestedCount);
+        MetricEventDto metricEventDto = metricService.generateMetricEventDto(streamId, null, statistic);
+        logger.trace("Posting ingestion metrics to Management plane {}", metricEventDto);
+        metricService.postMetric(metricEventDto);
     }
 }

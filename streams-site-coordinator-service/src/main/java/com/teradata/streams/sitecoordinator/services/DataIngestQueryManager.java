@@ -22,6 +22,7 @@ public interface DataIngestQueryManager {
      * @throws  IngestExecutionException On failure to complete the SQL query and/or control plane update
      *
      */
-    void executeIngestQuery(Stream stream, Connection connection) throws IngestExecutionException, InvalidConfigException;
+    Integer executeIngestQuery(Stream stream, Connection connection) throws IngestExecutionException,
+            InvalidConfigException;
 
 }

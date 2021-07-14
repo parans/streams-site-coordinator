@@ -33,6 +33,8 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
     protected abstract int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, IngestExecutionException;
     
     protected abstract void updateSteamIngestStatus(String streamId, int ingestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
+
+    protected abstract void postIngestMetrics(String streamId, int ingestedCount);
     /**
      * This method is used to escape embedded double-quotes in object names based on Teradata's convention
      */
@@ -41,8 +43,7 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
     }
     
     @Override
-    public void executeIngestQuery(Stream stream, Connection connection)
-            throws IngestExecutionException, InvalidConfigException {
+    public Integer executeIngestQuery(Stream stream, Connection connection) throws InvalidConfigException {
         String streamId = stream.getId();
         logger.debug("executeIngestQuery() Begin - streamId: {}", streamId);
         long startTime = System.currentTimeMillis();
@@ -71,6 +72,11 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
         }
         // Update ingest status in stream
         updateSteamIngestStatus(streamId, ingestCount, streamRuntimeError);
+
+        // Post ingest metrics
+        postIngestMetrics(streamId, ingestCount);
+
+        return ingestCount;
     }
     
     protected String generateInsertSelectSQL(String databaseName, String tableName, String streamName, List<String> columnNames) {

@@ -57,14 +57,13 @@ public class WorkerManagerImplTest {
 	@Autowired
 	SiteManager siteManager;
 
-	@Mock
-	MetricServiceImpl metricService;
+
 
 	String SITE_ID = UUID.randomUUID().toString();
 
 	@BeforeEach
 	void setUp() {
-		ReflectionTestUtils.setField(workerManager, "metricService", metricService);
+
 	}
 
 	@Test
@@ -140,12 +139,8 @@ public class WorkerManagerImplTest {
 		dto.setIngestReadyCount(40);
 		dto.setErrorCount(0);
 
-		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
-				.thenReturn(new MetricEventDto());
-
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(40, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
@@ -161,12 +156,8 @@ public class WorkerManagerImplTest {
 		dto.setIngestReadyCount(40);
 		dto.setErrorCount(40);
 
-		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
-				.thenReturn(new MetricEventDto());
-
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(40, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(40, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
@@ -182,12 +173,8 @@ public class WorkerManagerImplTest {
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(40);
 
-		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
-				.thenReturn(new MetricEventDto());
-
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(40, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
@@ -203,12 +190,8 @@ public class WorkerManagerImplTest {
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(0);
 
-		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
-				.thenReturn(new MetricEventDto());
-
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
@@ -224,12 +207,8 @@ public class WorkerManagerImplTest {
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(0);
 
-		when(metricService.generateErrorMetricEventDto(any(ConsumeTaskStatusDTO.class), any(String.class)))
-				.thenReturn(new MetricEventDto());
-
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		verify(metricService, times(1)).postMetric(any(MetricEventDto.class));
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}

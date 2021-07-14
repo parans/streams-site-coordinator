@@ -6,8 +6,11 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
+import com.teradata.streams.sitecoordinator.services.MetricService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
@@ -20,6 +23,9 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 @Service("errorIngestQueryManager")
 public class ErrorIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     private static final Logger logger = LoggerFactory.getLogger(ErrorIngestQueryManagerImpl.class);
+
+    @Autowired
+    private MetricService metricService;
 
     protected int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, IngestExecutionException {
         String streamId = stream.getErrorStreamId();
@@ -62,5 +68,17 @@ public class ErrorIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl 
     protected void updateSteamIngestStatus(String streamId, final int ingestedCount, StreamRuntimeError streamRuntimeError)
             throws InvalidConfigException {
         streamManager.updateIngestStatus(streamId, 0, ingestedCount, streamRuntimeError);
+    }
+
+    @Override
+    protected void postIngestMetrics(String streamId, int ingestedCount) {
+        logger.trace("Ingested {} error records", ingestedCount);
+        MetricEventDto.MetricStatistic statistic =
+                metricService.generateMetricStatistic(MetricServiceImpl.ERROR_COUNT_STATISTICS_KEY,
+                        ingestedCount);
+
+        MetricEventDto metricEventDto = metricService.generateMetricEventDto(streamId, null, statistic);
+        logger.trace("Posting ingestion metrics to Management plane {}", metricEventDto);
+        metricService.postMetric(metricEventDto);
     }
 }

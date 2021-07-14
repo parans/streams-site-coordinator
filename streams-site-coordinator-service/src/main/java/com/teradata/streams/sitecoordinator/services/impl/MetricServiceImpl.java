@@ -3,7 +3,6 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.teradata.streams.api.client.MetricClient;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventType;
-import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +19,7 @@ import java.time.Instant;
 public class MetricServiceImpl implements MetricService {
     public static final String RECORDS_READ_STATISTICS_KEY = "Records_Read";
     public static final String ERROR_COUNT_STATISTICS_KEY = "Error_Count";
+    public static final String INGESTED_COUNT_STATISTICS_KEY = "Ingested_Count";
     public static final String DEFAULT_RESOURCE_TYPE = "STREAM";
     public static final String WORKER_ID_TAG_KEY = "worker_id";
 
@@ -44,27 +44,31 @@ public class MetricServiceImpl implements MetricService {
         logger.trace("Successfully sent the metric even to control plane");
     }
 
-    public MetricEventDto generateErrorMetricEventDto(ConsumeTaskStatusDTO consumeTaskStatusDTO, String workerId) {
+    @Override
+    public MetricEventDto generateMetricEventDto(String streamId, String workerId,
+                                                 MetricEventDto.MetricStatistic statistic) {
         MetricEventDto metricEventDto = new MetricEventDto();
         metricEventDto.setType(MetricEventType.STREAM_STATS);
-        metricEventDto.setResourceId(consumeTaskStatusDTO.getStreamId());
+        metricEventDto.setResourceId(streamId);
         metricEventDto.setResourceType(DEFAULT_RESOURCE_TYPE);
         metricEventDto.setTimestamp(Instant.now().toEpochMilli());
 
-        metricEventDto.addStatistic(generateMetricStatistic(RECORDS_READ_STATISTICS_KEY,
-                consumeTaskStatusDTO.getIngestReadyCount() + consumeTaskStatusDTO.getErrorCount()));
-        metricEventDto.addStatistic(generateMetricStatistic(ERROR_COUNT_STATISTICS_KEY,
-                consumeTaskStatusDTO.getErrorCount()));
+        if (null != statistic) {
+            metricEventDto.addStatistic(statistic);
+        }
 
-        MetricEventDto.MetricTag tag1 = new MetricEventDto.MetricTag();
-        tag1.setKey(WORKER_ID_TAG_KEY);
-        tag1.setValue(workerId);
-        metricEventDto.addTag(tag1);
+        if (null != workerId) {
+            MetricEventDto.MetricTag tag1 = new MetricEventDto.MetricTag();
+            tag1.setKey(WORKER_ID_TAG_KEY);
+            tag1.setValue(workerId);
+            metricEventDto.addTag(tag1);
+        }
 
         return metricEventDto;
     }
 
-    private MetricEventDto.MetricStatistic generateMetricStatistic(String key, Integer value) {
+    @Override
+    public MetricEventDto.MetricStatistic generateMetricStatistic(String key, Integer value) {
         MetricEventDto.MetricStatistic metricStatistic = new MetricEventDto.MetricStatistic();
         metricStatistic.setKey(key);
         metricStatistic.setValue(value);

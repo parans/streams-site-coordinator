@@ -137,6 +137,7 @@ public class DefaultIngestTask extends AbstractIngestTask {
         List<Map<String, String>> partitionOffsets = new LinkedList<>();
         Stream stream = this.getStream();
         String streamId = stream.getId();
+
         try {
             for (DataIngestQueryManager queryManager : queryManagers(stream)) {
                 queryManager.executeIngestQuery(stream, connection);
@@ -163,7 +164,6 @@ public class DefaultIngestTask extends AbstractIngestTask {
             streamManager.handleStreamError(stream, StreamRuntimeError.OFFSET_COMMIT_ERROR);
         } catch (Throwable e) {
             logger.error("Failed to execute ingest for stream, streamId: {}, {}", streamId, e);
-            // @TODO Report Metrics
             streamManager.handleStreamError(stream, StreamRuntimeError.UNCHECKED_ERROR);
         }
         long endTime = System.currentTimeMillis();
