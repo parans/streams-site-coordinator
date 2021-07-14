@@ -10,8 +10,12 @@ Parameters:
       - preprod
       - prod
 
-  SiteId:
-    Description: Site Id(In lower case)
+  SiteIdLowerCase:
+    Description: Site Id (In lower case)
+    Type: String
+
+  SiteIdUpperCase:
+    Description: Site Id (In Upper Case)
     Type: String
 
   StreamsServiceAccountID:
@@ -25,7 +29,7 @@ Resources:
   StreamExecutionRole:
     Type: 'AWS::IAM::Role'
     Properties:
-      RoleName: !Sub 'streams-ecs-execution-role-${SiteId}'
+      RoleName: !Sub 'streams-ecs-execution-role-${SiteIdLowerCase}'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -48,17 +52,43 @@ Resources:
                 Action:
                   - ecs:RegisterTaskDefinition
                   - secretsmanager:GetSecretValue
+                  - secretsmanager:PutSecretValue
+                  - secretsmanager:CreateSecret
+                  - ec2:DescribeInstances
+                  - tag:GetResources
                 Resource: "*"
               - Effect: Allow
                 Action:
                   - elasticloadbalancing:RegisterTargets
                 Resource: !Sub 'arn:aws:elasticloadbalancing:${AWS::Region}:${AWS::AccountId}:targetgroup/streams*/*'
+              - Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                Resource: !Sub 'arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${SiteIdUpperCase}-SyncBucket-*'
+                Effect: Allow
+              - Action:
+                  - s3:ListBucket
+                  - s3:HeadBucket
+                Resource:
+                  - !Sub 'arn:aws:s3:::${SiteIdLowerCase}-syncbucket-*'
+                  - !Sub 'arn:aws:s3:::streams-site-coordinator-${SiteIdLowerCase}'
+                Effect: Allow
+              - Action:
+                  - lambda:InvokeFunction
+                Resource: !Sub 'arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:GetSecretsLambda-${SiteIdUpperCase}'
+                Effect: Allow
+              - Action:
+                  - s3:GetObject
+                Resource:
+                  - !Sub 'arn:aws:s3:::${SiteIdLowerCase}-syncbucket-*/*'
+                  - !Sub 'arn:aws:s3:::streams-site-coordinator-${SiteIdLowerCase}/*'
+                Effect: Allow
 
   # Role to attach with Autoscaling group
   StreamAutoscalingRole:
     Type: "AWS::IAM::Role"
     Properties:
-      RoleName: !Sub 'streams-autoscaling-role-${SiteId}'
+      RoleName: !Sub 'streams-autoscaling-role-${SiteIdLowerCase}'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -96,7 +126,7 @@ Resources:
   StreamECSTaskRole:
     Type: "AWS::IAM::Role"
     Properties:
-      RoleName: !Sub 'streams-ecs-task-role-${SiteId}'
+      RoleName: !Sub 'streams-ecs-task-role-${SiteIdLowerCase}'
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -156,9 +186,9 @@ Resources:
                 Action: ecs:*
                 Resource:
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:container-instance/*
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/streams-${SiteId}
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteId}/*
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/streams-${SiteId}/*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/streams-${SiteIdLowerCase}
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteIdLowerCase}/*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/streams-${SiteIdLowerCase}/*
               - Sid: VisualEditor3
                 Effect: Allow
                 Action: iam:PassRole

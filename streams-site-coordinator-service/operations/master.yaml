@@ -39,9 +39,13 @@ Parameters:
     Description: Key pair name to use to connect EC2 instance
     Default: stream-dev-ecs
 
-  SiteId:
+  SiteIdLowerCase:
+    Description: Site Id (In lower case)
     Type: String
-    Description: Site Id (In lower case) in which site-coordinator will be deployed
+
+  SiteIdUpperCase:
+    Description: Site Id (In Upper Case)
+    Type: String
 
   IAMCertificate:
     Description: SSL public certificate for secure communication
@@ -110,10 +114,10 @@ Resources:
   SiteCoordinatorSecurityGroups:
     Type: AWS::CloudFormation::Stack
     Properties:
-      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-security-group.yaml
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteIdLowerCase}/infrastructure/streams-site-coordinator-security-group.yaml
       Parameters:
         VPC: !Ref 'VPC'
-        SiteId: !Ref 'SiteId'
+        SiteId: !Ref 'SiteIdLowerCase'
         HostPort: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
@@ -126,10 +130,10 @@ Resources:
   SiteCoordinatorALB:
     Type: AWS::CloudFormation::Stack
     Properties:
-      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-alb.yaml
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteIdLowerCase}/infrastructure/streams-site-coordinator-alb.yaml
       Parameters:
         VPC: !Ref 'VPC'
-        SiteId: !Ref 'SiteId'
+        SiteId: !Ref 'SiteIdLowerCase'
         Subnets: !Join
           - ","
           - !Ref 'Subnets'
@@ -138,7 +142,7 @@ Resources:
   SiteCoordinatorECS:
     Type: AWS::CloudFormation::Stack
     Properties:
-      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-ecs.yaml
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteIdLowerCase}/infrastructure/streams-site-coordinator-ecs.yaml
       Parameters:
         Environment: !Ref 'Environment'
         InstanceType: !FindInMap
@@ -166,12 +170,14 @@ Resources:
         EcosystemSecurityGroupId: !Ref 'EcosystemSecurityGroup'
         IntraComSecurityGroupId: !GetAtt SiteCoordinatorSecurityGroups.Outputs.IntraComECSHostSecurityGroupOutput
         SSHKey: !Ref 'SSHKey'
-        SiteId: !Ref 'SiteId'
+        SiteIdLowerCase: !Ref 'SiteIdLowerCase'
+        SiteIdUpperCase: !Ref 'SiteIdUpperCase'
+
 
   SiteCoordinatorTaskDefinition:
     Type: AWS::CloudFormation::Stack
     Properties:
-      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-task-definition.yaml
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteIdLowerCase}/infrastructure/streams-site-coordinator-task-definition.yaml
       Parameters:
         Environment: !Ref 'Environment'
         SiteCoordinatorContainerPort: !FindInMap
@@ -198,7 +204,7 @@ Resources:
         DockerImage: 'vantage-streams/streams-site-coordinator'
         SiteCoordinatorTaskRole: !Ref 'ECSTaskRole'
         SiteCoordinatorExecutionRole: !Ref 'EC2ExecutionRole'
-        SiteId: !Ref 'SiteId'
+        SiteId: !Ref 'SiteIdLowerCase'
         WorkerImage: 'vantage-streams/ingest-worker'
         SCVersion: !Ref 'SCVersion'
         WorkerImageVersion: !Ref 'WorkerImageVersion'
@@ -207,7 +213,7 @@ Resources:
   SiteCoordinatorService:
     Type: AWS::CloudFormation::Stack
     Properties:
-      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteId}/infrastructure/streams-site-coordinator-service.yaml
+      TemplateURL: !Sub https://s3.amazonaws.com/streams-site-coordinator-${SiteIdLowerCase}/infrastructure/streams-site-coordinator-service.yaml
       Parameters:
         Environment: !Ref 'Environment'
         VPC: !Ref 'VPC'
@@ -229,6 +235,6 @@ Resources:
           - 'EnvProperties'
           - !Ref 'Environment'
           - 'LogRetentionInDays'
-        SiteId: !Ref 'SiteId'
+        SiteId: !Ref 'SiteIdLowerCase'
         IAMCertificate: !Ref 'IAMCertificate'
         LoadBalancerArn: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBOutput

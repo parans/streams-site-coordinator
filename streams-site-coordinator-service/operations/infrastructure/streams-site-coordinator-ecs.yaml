@@ -80,9 +80,13 @@ Parameters:
     Description: Key pair to connect with EC2 instance
     Type: String
 
-  SiteId:
+  SiteIdLowerCase:
+    Description: Site Id (In lower case)
     Type: String
-    Description: Site Id (In lower case) in which site-coordinator will be deployed
+
+  SiteIdUpperCase:
+    Description: Site Id (In Upper Case)
+    Type: String
 
 Resources:
   SiteCoordinatorExternalTargetGroup:
@@ -123,7 +127,7 @@ Resources:
           - ''
           - - |
               #!/bin/bash -x
-            - !Sub "echo ECS_CLUSTER=Streams-${SiteId} >> /etc/ecs/ecs.config\n"
+            - !Sub "echo ECS_CLUSTER=Streams-${SiteIdLowerCase} >> /etc/ecs/ecs.config\n"
             - "echo ECS_BACKEND_HOST= >> /etc/ecs/ecs.config;"
             - "echo ECS_ENGINE_TASK_CLEANUP_WAIT_DURATION=5m >>/etc/ecs/ecs.config;"
             - "/usr/sbin/sysctl -w vm.max_map_count=262144;"
@@ -145,6 +149,7 @@ Resources:
             - "/usr/bin/mkdir -p /dev/shm/td_qg_ipc;"
             - "/usr/bin/chmod 0755 /dev/shm/td_qg_ipc;"
             - "/usr/bin/chown 10001:10001 /dev/shm/td_qg_ipc;"
+            - "yum -y update\n"
             - "yum install -y aws-cfn-bootstrap\n"
             - "/opt/aws/bin/cfn-signal -e $? "
             - "         --stack "
@@ -159,6 +164,24 @@ Resources:
             - "./awscli-bundle/install -i /usr/local/aws -b /usr/local/bin/aws;"
             - !Sub "export AWS_DEFAULT_REGION=${AWS::Region};"
             - !Sub "/usr/local/bin/aws elbv2 register-targets --target-group-arn ${SiteCoordinatorExternalTargetGroup} --targets Id=`curl http://169.254.169.254/latest/meta-data/instance-id`,Port=443;"
+            - "yum install -y install python-pip\n"
+            - "yum install -y bind-utils"
+            - "yes | pip install boto3\n"
+            - "yes | pip install requests\n"
+            - "yes | pip install PyYAML\n"
+            - "yes | pip install botocore\n"
+            - "yes | pip install awscli\n"
+            - "/usr/bin/mkdir -p /etc/opt/teradata/streams/ecosync;"
+            - "/usr/bin/chmod 0755 /etc/opt/teradata/streams/ecosync;"
+            - !Sub "aws s3 cp s3://streams-site-coordinator-${SiteIdLowerCase}/infrastructure/cron_setup.py /etc/opt/teradata/streams/ecosync/cron_setup.py;"
+            - !Sub "aws s3 cp s3://streams-site-coordinator-${SiteIdLowerCase}/infrastructure/sync.py /etc/opt/teradata/streams/ecosync/sync.py;"
+            - "/usr/bin/chmod 0755 /etc/opt/teradata/streams/ecosync/*;"
+            - "export IC_SYNC_FOLDER=/var/opt/teradata/ic_sync;"
+            - "/usr/bin/mkdir -p $IC_SYNC_FOLDER;"
+            - "/usr/bin/chmod 0755 $IC_SYNC_FOLDER;"
+            - "cp /etc/opt/teradata/streams/ecosync/sync.py $IC_SYNC_FOLDER;"
+            - "python /etc/opt/teradata/streams/ecosync/cron_setup.py $IC_SYNC_FOLDER;"
+            - "ln -sf $IC_SYNC_FOLDER/synccron /etc/cron.d/tdsync;"
 
   StreamingAutoScalingGroup:
     Type: AWS::AutoScaling::AutoScalingGroup
@@ -174,7 +197,19 @@ Resources:
         - AllocationStrategy
       Tags:
         - Key: Name
-          Value: !Sub 'Streaming-EC2Host-${SiteId}'
+          Value: !Sub 'Streaming-EC2Host-${SiteIdLowerCase}'
+          PropagateAtLaunch: true
+        - Key: 'ic:siteid'
+          Value: !Sub '${SiteIdUpperCase}'
+          PropagateAtLaunch: true
+        - Key: 'ic:installid'
+          Value: 'IC'
+          PropagateAtLaunch: true
+        - Key: 'teradata:type'
+          Value: 'rest'
+          PropagateAtLaunch: true
+        - Key: 'ic:env'
+          Value: !Ref 'Environment'
           PropagateAtLaunch: true
     CreationPolicy:
       ResourceSignal:
@@ -196,7 +231,7 @@ Resources:
     Type: AWS::ECS::CapacityProvider
     DependsOn: StreamingAutoScalingGroup
     Properties:
-      Name: !Sub "Streams-CapacityProvider-${SiteId}"
+      Name: !Sub "Streams-CapacityProvider-${SiteIdLowerCase}"
       AutoScalingGroupProvider:
         AutoScalingGroupArn: !Ref "StreamingAutoScalingGroup"
         ManagedScaling:
@@ -218,7 +253,7 @@ Resources:
   SiteCoordinatorECSCluster:
     Type: AWS::ECS::Cluster
     Properties:
-      ClusterName: !Sub 'Streams-${SiteId}'
+      ClusterName: !Sub 'Streams-${SiteIdLowerCase}'
       CapacityProviders:
         - !Ref 'ECSCapacityProvider'
 
@@ -226,7 +261,7 @@ Resources:
   CloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub '${ServiceName}-${SiteId}'
+      LogGroupName: !Sub '${ServiceName}-${SiteIdLowerCase}'
       RetentionInDays: 30
 
 Outputs:
