@@ -114,16 +114,16 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.worker.fetch.config.retries:30}")
     private int workerFetchConfigRetries;
 
-    @Value("${site-coordinator.site.worker.fetch.config.sync.interval:10000}")
+    @Value("${site-coordinator.site.worker.fetch.config.sync.interval:1000}")
     private long workerFetchConfigSyncInterval;
 
-    @Value("${site-coordinator.site.worker.byte.buffer.queue.size:100}")
+    @Value("${site-coordinator.site.worker.byte.buffer.queue.size:400}")
     private int workerByteBufferQueueSize;
 
-    @Value("${site-coordinator.site.worker.sync.period:3000}")
+    @Value("${site-coordinator.site.worker.sync.period:1000}")
     private long workerSyncPeriod;
 
-    @Value("${site-coordinator.site.worker.buffer.sizing.factor:4}")
+    @Value("${site-coordinator.site.worker.buffer.sizing.factor:1}")
     private int workerBufferSizingFactor;
 
     @Value("${site-coordinator.stream.cloudwatch.enabled:false}")
