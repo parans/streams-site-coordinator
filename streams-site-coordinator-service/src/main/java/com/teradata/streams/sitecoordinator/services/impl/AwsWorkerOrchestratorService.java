@@ -398,7 +398,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             try {
                 Thread.sleep(taskCreationWaitIntervalMs);
             } catch (InterruptedException e) {
-                logger.error("Error while waiting for workers to die, streamId: {}, error: {}", e);
+                logger.error("Error while waiting for workers to die, streamId: {}, error: {}", streamId, e);
                 //this is to satisfy sonar, this is the suggested solution
                 Thread.currentThread().interrupt();
                 throw new WorkerTimedWaitException(e.getMessage(), e);
@@ -432,13 +432,12 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     }
 
     @Override
-    public void destroyWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException { 
-        int numberOfWorkers = stream.getStreamAllocationPlan().numberOfWorkers();
-        destroyWorkers(stream.getId(), numberOfWorkers);
+    public void destroyWorkers(Stream stream) throws WorkerOrchestratorException { 
+        destroyWorkers(stream.getId());
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.DELETED);
     }
 
-    public void destroyWorkers(String streamId, int numberOfWorkers) throws WorkerOrchestratorException, WorkerTimedWaitException {
+    public void destroyWorkers(String streamId) throws WorkerOrchestratorException {
 
         UpdateServiceRequest req = new UpdateServiceRequest().withCluster(ecsCluster)
                 .withDesiredCount(0).withService(streamId);
@@ -457,13 +456,14 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             logger.error("Service could not be updated, streamId: {}, error: {}", streamId, e);
             throw new WorkerOrchestratorException(e.getMessage(), e);
         }
-        
-        
-        //wait for service to reach steady state
-        waitForDesiredState(streamId, numberOfWorkers, DesiredStatus.STOPPED, 0);
-        
+    
+        // since the number of services has been updated we can now safely force delete 
+        // the service. 
+        // When UpdateService stops a task during a deployment, the equivalent of docker stop is issued to the containers
+        // running in the task. This results in a SIGTERM and a 30-second timeout, after which SIGKILL is sent and the containers are forcibly stopped. If the container handles the SIGTERM gracefully and exits within 30 seconds from receiving it, no SIGKILL is sent.
+        // source https://sdk.amazonaws.com/java/api/latest/software/amazon/awssdk/services/ecs/EcsClient.html#deleteService-java.util.function.Consumer-
         DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest()
-                .withService(streamId).withCluster(ecsCluster);
+                .withService(streamId).withCluster(ecsCluster).withForce(true);
 
         DeleteServiceResult deleteResult = null;
         try {
@@ -500,7 +500,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     private String getNameFromArn(String arn) {
         var resourceName = Arn.fromString(arn).getResourceAsString();
-        return resourceName.split("/")[1];
+        return resourceName.split("/")[2];
     }
 
     @Override
@@ -521,12 +521,14 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             } catch (ServerException | ClientException | InvalidParameterException e) {
                 logger.error("Service could not be deleted, error: {}", e);
                 throw new WorkerOrchestratorException(e.getMessage(), e);
-            } 
+            } catch (ServiceNotFoundException e) {   
+                logger.warn("No Worker services running so skipping deleting workers");
+                // since there are no workers running, so we dont need to do anything.
+                return;
+            }
 
             for(var serviceArn: result.getServiceArns()) {
-
                 var listTagsForResourceRequest = new ListTagsForResourceRequest().withResourceArn(serviceArn);
-
                 try {
                     var tagsResultResponse = ecs.listTagsForResource(listTagsForResourceRequest);
                     int statusCode = tagsResultResponse.getSdkHttpMetadata().getHttpStatusCode();
@@ -538,15 +540,16 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                     // check if this is a worker service
                     if(tagsResultResponse.getTags().contains(INGEST_WORKER_TAG)) {
                         var streamId  = getNameFromArn(serviceArn);
-                        // in the below command we are hard coding the number of workers as 20 
-                        // as we dont want to make another call to figure out the number of workers.
-                        // 20 should be enough time to make sure all workers terminate.
-                        destroyWorkers(streamId, 20);
+                        destroyWorkers(streamId);
                     }
                 } catch (ServerException | ClientException | InvalidParameterException e) {
                     logger.error("cannot get tags for deletion, error: {}", e);
                     throw new WorkerOrchestratorException(e.getMessage(), e);
-                } 
+                } catch (ServiceNotFoundException e) {
+                    logger.error("Service not found when it should have been visible", e);
+                    // continue deleting all other worker services
+                    continue;
+                }
             }
 
             lastToken = result.getNextToken();
@@ -580,7 +583,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                 tryCount++;
             }
         }
-        if(!success){
+        if(!success) {
             logger.error("destroyWorkerInstance() Unable to stop worker task after 3 retries.streamId: {} workerSystemId: {}", streamId, workerSystemId);
         }
     }

@@ -18,7 +18,6 @@ import java.net.ConnectException;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.util.function.Supplier;
 
 import static org.junit.Assert.assertThrows;
@@ -78,7 +77,7 @@ class HttpUtilTest {
         HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
         when(response.statusCode())
                 .thenReturn(HttpStatus.SC_BAD_REQUEST);
-        doReturn("body".getBytes(StandardCharsets.UTF_8))
+        doReturn("body")
                 .when(response)
                 .body();
         
@@ -124,7 +123,7 @@ class HttpUtilTest {
         String inputPath = "http://example.com";
 
         HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
-        doReturn("body".getBytes(StandardCharsets.UTF_8))
+        doReturn("body")
                 .when(response)
                 .body();
         when(response.statusCode())
@@ -149,7 +148,7 @@ class HttpUtilTest {
         doNothing().when(mockJwtClient).evictAccessToken();
 
         HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
-        doReturn("body".getBytes(StandardCharsets.UTF_8))
+        doReturn("body")
                 .when(response)
                 .body();
         when(response.statusCode())
@@ -213,7 +212,7 @@ class HttpUtilTest {
         String inputPath = "http://example.com";
 
         HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
-        doReturn("body".getBytes(StandardCharsets.UTF_8))
+        doReturn("body")
                 .when(response)
                 .body();
         when(response.statusCode())
@@ -274,7 +273,7 @@ class HttpUtilTest {
         when(mockJwtClient.getAccessToken("user", "pass")).thenReturn("JWT_TOKEN");
 
         HttpResponse<byte[]> response = (HttpResponse<byte[]>) mock(HttpResponse.class);
-        doReturn("body".getBytes(StandardCharsets.UTF_8))
+        doReturn("body")
                 .when(response)
                 .body();
         when(response.statusCode())

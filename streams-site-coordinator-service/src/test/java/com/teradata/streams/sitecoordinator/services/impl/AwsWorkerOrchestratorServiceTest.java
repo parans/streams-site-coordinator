@@ -227,7 +227,7 @@ public class AwsWorkerOrchestratorServiceTest {
             .getId();
 
         assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
-            ()-> orchestrator.destroyWorkers("test stream", 4));
+            ()-> orchestrator.destroyWorkers("test stream"));
     }
 
     private LinkedList<Tag> createWorkerTags(String streamId) {
@@ -280,12 +280,12 @@ public class AwsWorkerOrchestratorServiceTest {
 
         doNothing()
             .when(spyOrchestrator)
-            .destroyWorkers(anyString(), anyInt());
+            .destroyWorkers(anyString());
 
         spyOrchestrator.deleteAllWorkers();
 
         verify(spyOrchestrator, times(4))
-            .destroyWorkers(anyString(), anyInt());
+            .destroyWorkers(anyString());
     }
 
 
@@ -344,14 +344,14 @@ public class AwsWorkerOrchestratorServiceTest {
 
         doNothing()
             .when(spyOrchestrator)
-            .destroyWorkers(anyString(), anyInt());
+            .destroyWorkers(anyString());
 
         // IN this test, we are making tags return empty
         // so all of them services must be 
         spyOrchestrator.deleteAllWorkers();
 
         verify(spyOrchestrator, times(8))
-            .destroyWorkers(anyString(), anyInt());
+            .destroyWorkers(anyString());
     }
 
 
@@ -396,7 +396,7 @@ public class AwsWorkerOrchestratorServiceTest {
         spyOrchestrator.deleteAllWorkers();
 
         verify(spyOrchestrator, never())
-            .destroyWorkers(anyString(), anyInt());
+            .destroyWorkers(anyString());
     }
 
     @Test

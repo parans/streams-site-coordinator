@@ -123,8 +123,9 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
 
         try {
             // the bootstrap does not have anything in body
-            String requestBody = "";
-            String url = managementPlaneBaseUrl + String.format(bootstrapUrl, siteId);
+            String requestBody = "{}";
+            String siteURLSuffix = "sites/"+ siteId;
+            String url = managementPlaneBaseUrl + String.format(bootstrapUrl, siteURLSuffix);
 
             httpUtil.postMessage(requestBody, url);
             

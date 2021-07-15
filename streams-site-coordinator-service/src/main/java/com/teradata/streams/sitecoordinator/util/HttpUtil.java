@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.util;
 
+import com.amazonaws.ResponseMetadata;
 import com.teradata.streams.api.client.JwtClient;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import org.apache.http.HttpStatus;
@@ -17,6 +18,7 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpResponse;
 import java.util.*;
 import java.util.concurrent.Callable;
@@ -75,23 +77,23 @@ public class HttpUtil {
         if (message == null) {
             throw new IllegalArgumentException("Trying to send null message");
         }
-        Callable<HttpResponse<byte[]>> callable = () -> sendMessage(message, inputPath, "PATCH");
-        RetryExecutor<byte[]> exec = new RetryExecutor<>(retries, callable, Collections.emptyList(),
+        Callable<HttpResponse<String>> callable = () -> sendMessage(message, inputPath, "PATCH");
+        RetryExecutor<String> exec = new RetryExecutor<>(retries, callable, Collections.emptyList(),
                 Arrays.asList(HttpStatus.SC_INTERNAL_SERVER_ERROR,
                         HttpStatus.SC_BAD_GATEWAY,
                         HttpStatus.SC_SERVICE_UNAVAILABLE,
                         HttpStatus.SC_GATEWAY_TIMEOUT),
                 maxBackoffSeconds);
-        HttpResponse<byte[]> response = null;
+        HttpResponse<String> response = null;
         try {
             response = exec.execute();
             if (response.statusCode() != HttpStatus.SC_NO_CONTENT && response.statusCode() != HttpStatus.SC_OK) {
                 logger.error("Sending message to coordinator manager failed with response code: {} and response: {}",
-                        response.statusCode(), new String(response.body()));
-                throw new IOException("Sending message to coordinator manager failed with response:" + new String(response.body()));
+                        response.statusCode(), response.body());
+                throw new IOException("Sending message to coordinator manager failed with response:" + response.body());
             }
         } catch (Exception e) {
-            logger.error("Request to coordinator manager failed:" + e);
+            logger.error("Request to coordinator manager failed",  e);
             throw new IOException("Request to coordinator manager failed", e);
         }
     }
@@ -109,38 +111,38 @@ public class HttpUtil {
         if (message == null) {
             throw new IllegalArgumentException("Trying to send null message");
         }
-        Callable<HttpResponse<byte[]>> callable = () -> sendMessage(message, uri, "POST");
-        RetryExecutor<byte[]> exec = new RetryExecutor<>(retries, callable, Collections.emptyList(),
+        Callable<HttpResponse<String>>callable = () -> sendMessage(message, uri, "POST");
+        RetryExecutor<String> exec = new RetryExecutor<>(retries, callable, Collections.emptyList(),
                 Arrays.asList(HttpStatus.SC_INTERNAL_SERVER_ERROR,
                         HttpStatus.SC_BAD_GATEWAY,
                         HttpStatus.SC_SERVICE_UNAVAILABLE,
                         HttpStatus.SC_GATEWAY_TIMEOUT),
                 maxBackoffSeconds);
-        HttpResponse<byte[]> response = null;
+        HttpResponse<String> response = null;
         try {
             response = exec.execute();
             if (response.statusCode() != HttpStatus.SC_NO_CONTENT && response.statusCode() != HttpStatus.SC_OK) {
                 logger.error("Sending message to coordinator manager failed with response code: {} and response: {}",
-                        response.statusCode(), response.body().toString());
-                throw new IOException("Sending message to coordinator manager failed with response:" + response.body().toString());
+                        response.statusCode(), response.body());
+                throw new IOException("Sending message to coordinator manager failed with response:" + response.body());
             }
         } catch (Exception e) {
-            logger.error("Request to coordinator manager failed:" + e);
+            logger.error("Request to coordinator manager failed:", e);
             throw new IOException("Request to coordinator manager failed", e);
         }
     }
 
-    private HttpResponse<byte[]> sendMessage(String message, String uri, String httpMethod)
+    private HttpResponse<String> sendMessage(String message, String uri, String httpMethod)
             throws URISyntaxException, IOException, InterruptedException {
         logger.info("sendMessage() - inputArg : {}", uri);
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(new URI(uri)).headers(headers.get())
                 .method(httpMethod, BodyPublishers.ofString(message)).build();
-        HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        String responseString = response.body() != null ? response.body().toString(): "";
+        
+        HttpResponse<String> response = internal.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (response.statusCode() == HttpStatus.SC_UNAUTHORIZED) {
             logger.warn("Request failed with code: {} - {}. evicting invalid token and retrying",
-                    response.statusCode(), responseString);
+                    response.statusCode(), response.body());
 
             jwtClient.evictAccessToken();
 
@@ -148,7 +150,8 @@ public class HttpUtil {
                     .uri(new URI(uri)).headers(headers.get())
                     .POST(BodyPublishers.ofString(message)).build();
 
-            response = internal.send(retryRequest, HttpResponse.BodyHandlers.ofByteArray());
+            
+            response = internal.send(retryRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         }
         return response;
     }

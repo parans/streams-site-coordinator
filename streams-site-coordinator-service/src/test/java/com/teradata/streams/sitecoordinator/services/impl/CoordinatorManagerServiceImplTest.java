@@ -112,12 +112,12 @@ class CoordinatorManagerServiceImplTest {
 
     @Test
     void testBootStrapRequestHappyPath() throws  CoordinatorManagerException, Exception {
-        var URI= "https://BaseUrl/internal/api/v1/testSite/init";
+        var URI= "https://BaseUrl/internal/api/v1/sites/testSite/init";
 
         coordinatorManagerService.bootstrapRequest();
 
         verify(httpUtil, times(1))
-            .postMessage("", URI);
+            .postMessage("{}", URI);
     }
 
     @Test
