@@ -18,17 +18,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Random;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 @Component("httpUtil")
@@ -56,7 +47,8 @@ public class HttpUtil {
     @Value("${site-coordinator.managementplane.maxbackoffseconds:10}")
     private int maxBackoffSeconds;
 
-    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
+    @Value("${site-coordinator.managementplane.request.retries:3}")
+    private int retries;
 
     private final Random random = new Random();
 
@@ -70,7 +62,6 @@ public class HttpUtil {
         }
         return headersList.toArray(new String[0]);
     };
-    
 
     private final HttpClient internal;
 
@@ -81,27 +72,28 @@ public class HttpUtil {
     
     public void updateState(String message, String inputPath)
             throws URISyntaxException, IOException, InterruptedException {
-        sendMessage(message, inputPath, "PATCH", Set.of(HttpStatus.SC_NO_CONTENT));
-    }
-    
-    public void updateState(String message, String inputPath, int retries)
-            throws URISyntaxException, IOException, InterruptedException {
-        for (int attempts = 0; attempts < retries; attempts++) {
-            int delay = Math.min(attempts*attempts + random.nextInt(maxBackoffSeconds), maxBackoffSeconds);
-            logger.debug("Delaying PATCH to {} by {} seconds", inputPath, delay);
-            RetryScheduler retry = new RetryScheduler(message, inputPath, "PATCH", 
-                    Set.of(HttpStatus.SC_NO_CONTENT));
-            ScheduledFuture<Boolean> result = executor.schedule(retry, delay, TimeUnit.SECONDS);
-            try {
-                if (result.get() != null && result.get()) {
-                    return;
-                }
-            } catch (InterruptedException | ExecutionException ex) {
-                Thread.currentThread().interrupt();
-                throw new IOException(ex.getCause());
-            }
+        if (message == null) {
+            throw new IllegalArgumentException("Trying to send null message");
         }
-        throw new IOException("Failed to complete request in " + retries + " retries");
+        Callable<HttpResponse<byte[]>> callable = () -> sendMessage(message, inputPath, "PATCH");
+        RetryExecutor<byte[]> exec = new RetryExecutor<>(retries, callable, Collections.emptyList(),
+                Arrays.asList(HttpStatus.SC_INTERNAL_SERVER_ERROR,
+                        HttpStatus.SC_BAD_GATEWAY,
+                        HttpStatus.SC_SERVICE_UNAVAILABLE,
+                        HttpStatus.SC_GATEWAY_TIMEOUT),
+                maxBackoffSeconds);
+        HttpResponse<byte[]> response = null;
+        try {
+            response = exec.execute();
+            if (response.statusCode() != HttpStatus.SC_NO_CONTENT && response.statusCode() != HttpStatus.SC_OK) {
+                logger.error("Sending message to coordinator manager failed with response code: {} and response: {}",
+                        response.statusCode(), new String(response.body()));
+                throw new IOException("Sending message to coordinator manager failed with response:" + new String(response.body()));
+            }
+        } catch (Exception e) {
+            logger.error("Request to coordinator manager failed:" + e);
+            throw new IOException("Request to coordinator manager failed", e);
+        }
     }
 
     /**
@@ -114,62 +106,51 @@ public class HttpUtil {
      */
     public void postMessage(String message, String uri)
             throws URISyntaxException, IOException, InterruptedException {
-        sendMessage(message, uri, "POST", Set.of(HttpStatus.SC_NO_CONTENT, HttpStatus.SC_OK));
-    }
-    
-    public void postMessage(String message, String uri, int retries)
-            throws URISyntaxException, IOException, InterruptedException {
-        for (int attempts = 0; attempts < retries; attempts++) {
-            int delay = Math.min(attempts*attempts + random.nextInt(maxBackoffSeconds), maxBackoffSeconds);
-            logger.debug("Delaying POST to {} by {} seconds", uri, delay);
-            RetryScheduler retry = new RetryScheduler(message, uri, "POST",
-                    Set.of(HttpStatus.SC_NO_CONTENT, HttpStatus.SC_OK));
-            ScheduledFuture<Boolean> result = executor.schedule(retry, delay, TimeUnit.SECONDS);
-            try {
-                if (result.get() != null && result.get()) {
-                    return;
-                }
-            } catch (InterruptedException | ExecutionException ex) {
-                Thread.currentThread().interrupt();
-                throw new IOException(ex.getCause());
-            }
-        }
-        throw new IOException("Failed to complete request in " + retries + " retries");
-    }
-    
-    private void sendMessage(String message, String uri, String httpMethod, Set<Integer> validStatuses) 
-            throws URISyntaxException, IOException, InterruptedException {
-        if (message == null)
+        if (message == null) {
             throw new IllegalArgumentException("Trying to send null message");
-        logger.info("sendMessage() - inputArg : {}", uri);
+        }
+        Callable<HttpResponse<byte[]>> callable = () -> sendMessage(message, uri, "POST");
+        RetryExecutor<byte[]> exec = new RetryExecutor<>(retries, callable, Collections.emptyList(),
+                Arrays.asList(HttpStatus.SC_INTERNAL_SERVER_ERROR,
+                        HttpStatus.SC_BAD_GATEWAY,
+                        HttpStatus.SC_SERVICE_UNAVAILABLE,
+                        HttpStatus.SC_GATEWAY_TIMEOUT),
+                maxBackoffSeconds);
+        HttpResponse<byte[]> response = null;
+        try {
+            response = exec.execute();
+            if (response.statusCode() != HttpStatus.SC_NO_CONTENT && response.statusCode() != HttpStatus.SC_OK) {
+                logger.error("Sending message to coordinator manager failed with response code: {} and response: {}",
+                        response.statusCode(), response.body().toString());
+                throw new IOException("Sending message to coordinator manager failed with response:" + response.body().toString());
+            }
+        } catch (Exception e) {
+            logger.error("Request to coordinator manager failed:" + e);
+            throw new IOException("Request to coordinator manager failed", e);
+        }
+    }
 
+    private HttpResponse<byte[]> sendMessage(String message, String uri, String httpMethod)
+            throws URISyntaxException, IOException, InterruptedException {
+        logger.info("sendMessage() - inputArg : {}", uri);
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(new URI(uri)).headers(headers.get())
                 .method(httpMethod, BodyPublishers.ofString(message)).build();
-
         HttpResponse<byte[]> response = internal.send(request, HttpResponse.BodyHandlers.ofByteArray());
-        if (!validStatuses.contains(response.statusCode())) {
+        String responseString = response.body() != null ? response.body().toString(): "";
+        if (response.statusCode() == HttpStatus.SC_UNAUTHORIZED) {
+            logger.warn("Request failed with code: {} - {}. evicting invalid token and retrying",
+                    response.statusCode(), responseString);
 
-            String responseString = Arrays.toString(response.body());
+            jwtClient.evictAccessToken();
 
-            if (response.statusCode() == HttpStatus.SC_UNAUTHORIZED) {
-                logger.error("Request failed with code: {} - {}. evicting invalid token and retrying",
-                        response.statusCode(), responseString);
+            HttpRequest retryRequest = HttpRequest.newBuilder()
+                    .uri(new URI(uri)).headers(headers.get())
+                    .POST(BodyPublishers.ofString(message)).build();
 
-                jwtClient.evictAccessToken();
-
-                HttpRequest retryRequest = HttpRequest.newBuilder()
-                        .uri(new URI(uri)).headers(headers.get())
-                        .POST(BodyPublishers.ofString(message)).build();
-
-                response = internal.send(retryRequest, HttpResponse.BodyHandlers.ofByteArray());
-            }
-            if (response.statusCode() != HttpStatus.SC_NO_CONTENT && response.statusCode() != HttpStatus.SC_OK) {
-                logger.error("Sending message to coordinator manager failed with response code: {} and response: {}",
-                        response.statusCode(), responseString);
-                throw new IOException("Sending message to coordinator manager failed with response:" + responseString);
-            }
+            response = internal.send(retryRequest, HttpResponse.BodyHandlers.ofByteArray());
         }
+        return response;
     }
     
     
@@ -205,7 +186,7 @@ public class HttpUtil {
         @Override
         public Boolean call() throws Exception {
             try {
-                sendMessage(message, inputPath, httpMethod, validStatuses);
+                sendMessage(message, inputPath, httpMethod);
                 return true;
             } catch (IOException | URISyntaxException ex) {
                 return false;

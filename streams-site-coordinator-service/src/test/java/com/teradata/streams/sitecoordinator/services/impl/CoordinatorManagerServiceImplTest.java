@@ -37,7 +37,6 @@ class CoordinatorManagerServiceImplTest {
         ReflectionTestUtils.setField(coordinatorManagerService, "metricsUrl", "/metrics/");
         ReflectionTestUtils.setField(coordinatorManagerService, "bootstrapUrl", "internal/api/v1/%s/init");
         ReflectionTestUtils.setField(coordinatorManagerService, "siteId", "testSite");
-        ReflectionTestUtils.setField(coordinatorManagerService, "retries", 3);
     }
 
     @Test
@@ -49,7 +48,7 @@ class CoordinatorManagerServiceImplTest {
         coordinatorManagerService.reportStreamStatus(stream);
 
         // Verify
-        verify(httpUtil).updateState(anyString(), anyString(), anyInt());
+        verify(httpUtil).updateState(anyString(), anyString());
     }
     
     @Test
@@ -57,7 +56,7 @@ class CoordinatorManagerServiceImplTest {
             throws URISyntaxException, IOException, InterruptedException {
         // SetUp
         Stream stream = getDummyStream();
-        doThrow(InterruptedException.class).when(httpUtil).updateState(anyString(), anyString(), anyInt());
+        doThrow(InterruptedException.class).when(httpUtil).updateState(anyString(), anyString());
 
         // Execute
         assertThrows(CoordinatorManagerException.class, () -> coordinatorManagerService.reportStreamStatus(stream));
@@ -73,7 +72,7 @@ class CoordinatorManagerServiceImplTest {
         coordinatorManagerService.reportStreamStatus(stream);
         
         // Verify
-        verify(httpUtil).updateState(anyString(), anyString(), anyInt());
+        verify(httpUtil).updateState(anyString(), anyString());
     }
 
     @Test
@@ -86,7 +85,7 @@ class CoordinatorManagerServiceImplTest {
         // report status
         coordinatorManagerService.reportStreamOffsets(stream);
         // Verify
-        verify(httpUtil, times(1)).postMessage(anyString(), anyString(), anyInt());
+        verify(httpUtil, times(1)).postMessage(anyString(), anyString());
     }
 
     @Test
@@ -94,7 +93,7 @@ class CoordinatorManagerServiceImplTest {
             throws URISyntaxException, IOException, InterruptedException {
         // SetUp
         Stream stream = getDummyStream();
-        doThrow(InterruptedException.class).when(httpUtil).postMessage(anyString(), anyString(), anyInt());
+        doThrow(InterruptedException.class).when(httpUtil).postMessage(anyString(), anyString());
 
         // Execute
         assertThrows(CoordinatorManagerException.class, () -> coordinatorManagerService.reportStreamOffsets(stream));

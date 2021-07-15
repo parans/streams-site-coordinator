@@ -38,11 +38,12 @@ class HttpUtilTest {
     
     @BeforeEach
     void before() {
-        ReflectionTestUtils.setField(httpUtil, "maxBackoffSeconds", 10);
+        ReflectionTestUtils.setField(httpUtil, "maxBackoffSeconds", 5);
         ReflectionTestUtils.setField(httpUtil, "jwtClient", mockJwtClient);
         ReflectionTestUtils.setField(httpUtil, "isManagementPlaneEnabled", true);
         ReflectionTestUtils.setField(httpUtil, "serviceUserName", "user");
         ReflectionTestUtils.setField(httpUtil, "serviceUserPassword", "pass");
+        ReflectionTestUtils.setField(httpUtil, "retries", 3);
     }
 
     @Test
@@ -54,7 +55,7 @@ class HttpUtilTest {
         when(httpClient.send(any(), any()))
                 .thenThrow(ConnectException.class);
 
-        assertThrows(ConnectException.class, () -> httpUtil.postMessage(message, URI));
+        assertThrows(IOException.class, () -> httpUtil.postMessage(message, URI));
     }
 
     @Test
@@ -127,12 +128,12 @@ class HttpUtilTest {
                 .when(response)
                 .body();
         when(response.statusCode())
-                .thenReturn(HttpStatus.SC_BAD_REQUEST);
+                .thenReturn(HttpStatus.SC_INTERNAL_SERVER_ERROR);
         doReturn(response)
                 .when(httpClient)
                 .send(any(), any());
         
-        assertThrows(IOException.class, () -> httpUtil.updateState(message, inputPath, 3));
+        assertThrows(IOException.class, () -> httpUtil.updateState(message, inputPath));
 
         verify(httpClient, times(3))
                 .send(any(), any());
@@ -157,7 +158,7 @@ class HttpUtilTest {
                 .when(httpClient)
                 .send(any(), any());
 
-        assertThrows(IOException.class, () -> httpUtil.updateState(message, inputPath, 1));
+        assertThrows(IOException.class, () -> httpUtil.updateState(message, inputPath));
 
         verify(httpClient, times(2))
                 .send(any(), any());
@@ -180,7 +181,7 @@ class HttpUtilTest {
                 .when(httpClient)
                 .send(any(), any());
 
-        httpUtil.updateState(message, inputPath, 3);
+        httpUtil.updateState(message, inputPath);
 
         verify(httpClient, times(1))
                 .send(any(), any());
@@ -216,12 +217,12 @@ class HttpUtilTest {
                 .when(response)
                 .body();
         when(response.statusCode())
-                .thenReturn(HttpStatus.SC_BAD_REQUEST);
+                .thenReturn(HttpStatus.SC_BAD_GATEWAY);
         doReturn(response)
                 .when(httpClient)
                 .send(any(), any());
 
-        assertThrows(IOException.class, () -> httpUtil.postMessage(message, inputPath, 3));
+        assertThrows(IOException.class, () -> httpUtil.postMessage(message, inputPath));
 
         verify(httpClient, times(3))
                 .send(any(), any());
@@ -239,7 +240,7 @@ class HttpUtilTest {
                 .when(httpClient)
                 .send(any(), any());
 
-        httpUtil.postMessage(message, inputPath, 3);
+        httpUtil.postMessage(message, inputPath);
 
         verify(httpClient, times(1))
                 .send(any(), any());
@@ -282,7 +283,7 @@ class HttpUtilTest {
                 .when(httpClient)
                 .send(any(), any());
 
-        assertThrows(IOException.class, () -> httpUtil.postMessage(message, inputPath, 1));
+        assertThrows(IOException.class, () -> httpUtil.postMessage(message, inputPath));
 
         verify(httpClient, times(2))
                 .send(any(), any());
@@ -290,5 +291,4 @@ class HttpUtilTest {
         verify(mockJwtClient, times(1)).evictAccessToken();
         verify(mockJwtClient, times(2)).getAccessToken(anyString(), anyString());
     }
-
 }

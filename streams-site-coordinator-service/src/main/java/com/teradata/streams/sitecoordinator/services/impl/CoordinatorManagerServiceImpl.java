@@ -41,9 +41,6 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     @Value("${site-coordinator.managementplane.url.bootstrap:internal/api/v1/%s/init}")
     private String bootstrapUrl;
 
-    @Value("${site-coordinator.managementplane.request.retries:3}")
-    private int retries;
-
     @Value("${site-coordinator.site.id:UnknownSiteId}")
     private String siteId;
 
@@ -73,7 +70,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
         try {
             String requestBody = JsonUtil.serializeAsString(postStreamStatusDto);
             String url = managementPlaneBaseUrl.concat(stateUrl).concat(stream.getId());
-            httpUtil.updateState(requestBody, url, retries);
+            httpUtil.updateState(requestBody, url);
             logger.debug("Status updated for stream - {}", stream.getId());
         } catch (URISyntaxException | InterruptedException | IOException e) {
             logger.error("Status not reported: {}", e);
@@ -112,7 +109,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             message = JsonUtil.serializeAsString(metricEventDto);
             logger.debug("Stats reported:{}", message);
             String url = managementPlaneBaseUrl.concat(metricsUrl);
-            httpUtil.postMessage(message, url, retries);
+            httpUtil.postMessage(message, url);
         } catch (URISyntaxException | IOException | InterruptedException e) {
             logger.error("Status not reported:{}", e);
             //This is to satisfy sonar, doing as recommended
