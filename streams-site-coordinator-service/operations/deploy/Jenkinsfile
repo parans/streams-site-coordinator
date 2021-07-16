@@ -11,29 +11,30 @@ pipeline {
                 description: 'Specify the site id(In lower case)'
         )
         string(
-                defaultValue: '1.7.0',
-                name: 'RELEASE_VERSION',
-                trim: true
+                name: 'SC_RELEASE_VERSION',
+                description: 'Specify the Site-Coordinator version to release. e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-site-coordinator/tags'
         )
         string(
-                name: 'WORKER_RELEASE',
-                trim: true
+                name: 'WORKER_RELEASE_VERSION',
+                description: 'Specify the Ingest-Worker version to release, e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-ingest-worker/tags'
         )
         string(
-                name: 'EXECUTION_ROLE',
-                description: 'Specify the execution role for service'
+                defaultValue: 'streams-ecs-execution-role-{site-id}',
+                name: 'TASK_EXECUTION_ROLE',
+                description: 'Specify the execution role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}'
         )
         string(
+                defaultValue: 'streams-ecs-task-role-{site-id}',
                 name: 'TASK_ROLE',
-                description: 'Specify the task role for service'
+                description: 'Specify the task role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}'
         )
         string(
-                name: 'LOAD_BALANCER_URL',
-                description: 'Specify the SC url'
+                name: 'INTERNAL_LOAD_BALANCER_DNS',
+                description: 'Specify the DNS for the internal loadbalancer URL. This is passed to the worker for communication to SC. e.g. internal-streams-internal-tdicam3090dev22-1602414397.us-west-2.elb.amazonaws.com'
         )
         string(
-                name: 'SERVICE_ENDPOINT',
-                description: 'Specify the public DNS name for SC'
+                name: 'EXTERNAL_LOAD_BALANCER_DNS',
+                description: 'Specify the DNS for the external loadbalancer URL. This is typically the Site Gateway DNS e.g. site-gateway-alb-79t5427w-1518332722.us-west-2.elb.amazonaws.com'
         )
         choice(
                 name: 'REGION',
@@ -60,7 +61,7 @@ pipeline {
             steps{
                 script {
                     try {
-                        def serviceVersion = sh(script: """curl -X GET https://${params.SERVICE_ENDPOINT}/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
+                        def serviceVersion = sh(script: """curl -X GET https://${params.EXTERNAL_LOAD_BALANCER_DNS}/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
                     } catch (err) {
                         println "Deploy failed due to incorrect DNS name"
                     }
@@ -69,21 +70,7 @@ pipeline {
         }
         stage("Checkout") {
             steps {
-                checkout([
-                    $class: 'GitSCM',
-                    branches: [
-                        [name: '*/develop']
-                    ],
-                    doGenerateSubmoduleConfigurations: false,
-                    extensions: [],
-                    submoduleCfg: [],
-                    userRemoteConfigs: [
-                        [
-                            credentialsId: 'streams-service-user',
-                            url: "https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git"
-                        ]
-                    ]
-                ])
+                cloneGitRepo("https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git")
             }
         }
         stage("Initialization") {
@@ -110,10 +97,10 @@ pipeline {
             steps {
                 sh """
                     docker pull \
-                    sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${params.RELEASE_VERSION}
+                    sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${params.SC_RELEASE_VERSION}
 
                     docker pull \
-                    sdartifact.td.teradata.com:7001/streams-service/streams-ingest-worker:${params.WORKER_RELEASE}
+                    sdartifact.td.teradata.com:7001/streams-service/streams-ingest-worker:${params.WORKER_RELEASE_VERSION}
                 """
             }
         }
@@ -139,11 +126,11 @@ pipeline {
                                     ParameterKey=SiteId,ParameterValue=${params.SITE_ID} \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
-                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE} \
+                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
-                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.LOAD_BALANCER_URL} \
-                                    ParameterKey=SCVersion,ParameterValue=${params.RELEASE_VERSION} \
+                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
                                 aws cloudformation wait stack-create-complete --stack-name ${completeStackName}
@@ -156,11 +143,11 @@ pipeline {
                                     ParameterKey=SiteId,ParameterValue=${params.SITE_ID} \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
-                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE} \
+                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
-                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.LOAD_BALANCER_URL} \
-                                    ParameterKey=SCVersion,ParameterValue=${params.RELEASE_VERSION} \
+                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
                                 aws cloudformation wait stack-update-complete --stack-name ${completeStackName}
@@ -192,11 +179,11 @@ pipeline {
                                     ParameterKey=SiteId,ParameterValue=${params.SITE_ID} \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
-                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE} \
+                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
-                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.LOAD_BALANCER_URL} \
-                                    ParameterKey=SCVersion,ParameterValue=${params.RELEASE_VERSION} \
+                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
                                 aws cloudformation wait stack-create-complete --stack-name ${completeStackName}
@@ -209,11 +196,11 @@ pipeline {
                                     ParameterKey=SiteId,ParameterValue=${params.SITE_ID} \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
-                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE} \
+                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
-                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.LOAD_BALANCER_URL} \
-                                    ParameterKey=SCVersion,ParameterValue=${params.RELEASE_VERSION} \
+                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
                                 aws cloudformation wait stack-update-complete --stack-name ${completeStackName}
@@ -279,8 +266,8 @@ pipeline {
                     sleep 120
                     def retryCount = 10
                     while(retryCount-- > 0){
-                        def serviceVersion = sh(script: """curl -X GET https://${params.SERVICE_ENDPOINT}/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
-                        if(params.RELEASE_VERSION == serviceVersion){
+                        def serviceVersion = sh(script: """curl -X GET https://${params.EXTERNAL_LOAD_BALANCER_DNS}/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
+                        if(params.SC_RELEASE_VERSION == serviceVersion){
                             println "Build deployed successfully"
                             break
                         }
@@ -300,8 +287,11 @@ pipeline {
         success{
             slackSend channel: '#vantage-streams-jenkins',
                     color: "good",
-                    message: "Job ${currentBuild.fullDisplayName} has finished successfully!" +
-                            "\nBuild URL: ${env.BUILD_URL} \n"
+                    message: "Job ${currentBuild.fullDisplayName} has finished successfully for site: ${params.SITE_ID} in ${params.STAGE} environment" +
+                            "\nSC API Link: ${env.BUILD_URL} \n" +
+                            "\nVersion of Site-Coordinator Deployed: ${params.SC_RELEASE_VERSION}" +
+                            "\nVersion of Ingest Worker Deployed: ${params.WORKER_RELEASE_VERSION}"
+                            "\nSwagger URL: https://${params.EXTERNAL_LOAD_BALANCER_DNS}/swagger-ui.html"
         }
         failure {
             slackSend channel: '#vantage-streams-jenkins',
@@ -317,20 +307,38 @@ def pushImageToECR() {
         
         sh """
             docker tag \
-            sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${params.RELEASE_VERSION} \
-            ${ECR_URI}/${params.STAGE}/vantage-streams/streams-site-coordinator:${params.RELEASE_VERSION}
+            sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${params.SC_RELEASE_VERSION} \
+            ${ECR_URI}/${params.STAGE}/vantage-streams/streams-site-coordinator:${params.SC_RELEASE_VERSION}
             
             docker tag \
-            sdartifact.td.teradata.com:7001/streams-service/streams-ingest-worker:${params.WORKER_RELEASE} \
-            ${ECR_URI}/${params.STAGE}/vantage-streams/ingest-worker:${params.WORKER_RELEASE}
+            sdartifact.td.teradata.com:7001/streams-service/streams-ingest-worker:${params.WORKER_RELEASE_VERSION} \
+            ${ECR_URI}/${params.STAGE}/vantage-streams/ingest-worker:${params.WORKER_RELEASE_VERSION}
 
             aws ecr get-login-password --region ${params.REGION} | docker login --username AWS \
                    --password-stdin ${ECR_URI}
                    
-            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/streams-site-coordinator:${params.RELEASE_VERSION}
+            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/streams-site-coordinator:${params.SC_RELEASE_VERSION}
             
-            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/ingest-worker:${params.WORKER_RELEASE}
+            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/ingest-worker:${params.WORKER_RELEASE_VERSION}
 
         """
     }
+}
+
+def cloneGitRepo(String gitUrl) {
+    checkout([
+            $class: 'GitSCM',
+            branches: [
+                    [name: '*/develop']
+            ],
+            doGenerateSubmoduleConfigurations: false,
+            extensions: [],
+            submoduleCfg: [],
+            userRemoteConfigs: [
+                    [
+                            credentialsId: 'streams-service-user',
+                            url: gitUrl
+                    ]
+            ]
+    ])
 }
