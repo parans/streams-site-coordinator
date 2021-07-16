@@ -29,7 +29,7 @@ public class StreamManagerImpl implements StreamManager {
     @Value("${site-coordinator.stream.ingest.interval.ms:10000}")
     private long ingestInterval;
 
-    @Value("${site-coordinator.stream.ingestFailureThresholdCountThreshold:3}")
+    @Value("${site-coordinator.stream.ingestFailureThresholdCountThreshold:1}")
     private long ingestFailureThresholdCountThreshold;
     
     @Autowired

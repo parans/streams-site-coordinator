@@ -53,7 +53,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     @Autowired
     private SiteManager siteManager;
 
-    @Value("${query-grid.transferTimeoutMs:15000}")
+    @Value("${query-grid.transferTimeoutMs:25000}")
     private long executeTransferTimeoutMs;
     
     private final MeterRegistry meterRegistry;
@@ -327,7 +327,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
 
         // Timeout - Failure
         if ((System.currentTimeMillis() - transferSession.transferBeginTime)
-                > WRITE_TIMEOUT_DURATION.toMillis()) {
+                > executeTransferTimeoutMs) {
             // Log session state
             logTransferSessionState(transferSession);
             qgTransferResponseDTO.setStatus(QGTransferResponseDTO.STATUS.FAILED);
