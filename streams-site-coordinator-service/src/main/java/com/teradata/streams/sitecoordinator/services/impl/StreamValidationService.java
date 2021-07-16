@@ -28,7 +28,7 @@ public class StreamValidationService {
     private static final Logger logger = LoggerFactory.getLogger(StreamValidationService.class);
 
     private static final Set<String> SQL_TYPES_WITH_VAR_LENGTH = new HashSet<>(
-            Arrays.asList("VARCHAR","LONGVARCHAR","VARBINARY","LONGVARBINARY"));
+            Arrays.asList("CHAR", "VARCHAR","LONGVARCHAR","VARBINARY","LONGVARBINARY"));
     
     private static final Set<String> SQL_TYPES_WITH_PRECISION_SCALE = new HashSet<>(
         Arrays.asList("DECIMAL","DEC","NUMERIC","NUMBER"));
@@ -168,11 +168,10 @@ public class StreamValidationService {
         }
     }
 
-    // CHAR, CHARACTER
+    // CHAR
     private static boolean isCharacterType(String type) {
         return (
-            type.equalsIgnoreCase("CHAR") ||
-            type.equalsIgnoreCase("CHARACTER")
+            type.equalsIgnoreCase("CHAR")
         );
     }
 
@@ -490,8 +489,8 @@ public class StreamValidationService {
         }
         
         switch (columnType) {
-            case "CHARACTER":
             case "BLOB":
+            case "CLOB":
                 return metaData.getPrecision(columnNum);
 
             /* DateTime category */

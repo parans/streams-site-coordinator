@@ -85,7 +85,6 @@ public class ColumnMetadataDTO {
     //  checks if its one of the textual types
     private static boolean isTextualType(String type) {
         if(type.equalsIgnoreCase("CHAR") 
-            || type.equalsIgnoreCase("CHARACTER") 
             || type.equalsIgnoreCase("VARCHAR")) {
                 return true;
         }

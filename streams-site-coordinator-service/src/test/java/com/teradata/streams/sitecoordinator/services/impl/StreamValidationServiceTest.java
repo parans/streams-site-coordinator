@@ -304,28 +304,9 @@ class StreamValidationServiceTest {
 
 		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
 
-		columnVal = "CHARACTER";
-
-		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
-
 		columnVal = "invalid";
 		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
 
-	}
-
-	@Test
-	void testValidateMatchingColumnTypeCHARACTER() {
-		String val = "CHARACTER";
-		String columnVal = "CHARACTER";
-
-		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
-
-		columnVal = "CHAR";
-
-		assertTrue(StreamValidationService.validateMatchingColumnType(val, columnVal));
-
-		columnVal = "invalid";
-		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
 	}
 
 	@Test
