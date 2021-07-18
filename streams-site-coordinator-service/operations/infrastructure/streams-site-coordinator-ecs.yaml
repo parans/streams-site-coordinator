@@ -97,7 +97,7 @@ Resources:
   SiteCoordinatorExternalTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      Name: !Sub 'streams-sitegateway-${SiteIdLowerCase}-tg'
+      Name: !Sub 'streams-sg-${SiteIdLowerCase}-tg'
       VpcId: !Ref 'VPC'
       Port: !Ref 'SiteCoordinatorHostPort'
       Protocol: HTTPS
