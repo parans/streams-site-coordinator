@@ -161,6 +161,10 @@ Resources:
           - 'EnvProperties'
           - !Ref 'Environment'
           - 'DesiredCapacity'
+        SiteCoordinatorHostPort: !FindInMap
+          - 'EnvProperties'
+          - !Ref 'Environment'
+          - 'HostPort'
         VPC: !Ref 'VPC'
         Subnets: !Join
           - ","

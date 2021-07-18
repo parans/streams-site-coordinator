@@ -76,6 +76,11 @@ Parameters:
     Description: IAM role for EC2 execution
     Type: String
 
+  SiteCoordinatorHostPort:
+    Description: The port on which API will be accessible
+    Type: Number
+    Default: 443
+
   SSHKey:
     Description: Key pair to connect with EC2 instance
     Type: String
@@ -92,7 +97,7 @@ Resources:
   SiteCoordinatorExternalTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      Name: !Sub 'streams-sitegateway-${SiteId}-tg'
+      Name: !Sub 'streams-sitegateway-${SiteIdLowerCase}-tg'
       VpcId: !Ref 'VPC'
       Port: !Ref 'SiteCoordinatorHostPort'
       Protocol: HTTPS
