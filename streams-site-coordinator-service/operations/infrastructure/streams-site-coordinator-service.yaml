@@ -25,6 +25,10 @@ Parameters:
     Description: Please provide the ECS Cluster ID that this service should run on
     Type: String
 
+  CapacityProvider:
+    Description: Please provide the Capacity provider to attach with service
+    Type: String
+
   SiteCoordinatorTaskDefinition:
     Description: Please provide the ECS task definition
     Type: String
@@ -67,6 +71,8 @@ Resources:
     Type: AWS::ECS::Service
     DependsOn: SiteCoordinatorALBListener
     Properties:
+      CapacityProviderStrategy:
+        - !Ref 'CapacityProvider'
       Cluster: !Ref 'SiteCoordinatorCluster'
       ServiceName: !Sub '${ServiceName}-Service-${SiteId}'
       DesiredCount: !Ref 'DesiredCount'

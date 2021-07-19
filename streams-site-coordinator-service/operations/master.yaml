@@ -222,6 +222,7 @@ Resources:
         Environment: !Ref 'Environment'
         VPC: !Ref 'VPC'
         SiteCoordinatorCluster: !GetAtt SiteCoordinatorECS.Outputs.SiteCoordinatorCluster
+        CapacityProvider: !GetAtt SiteCoordinatorECS.Outputs.CapacityProviderOutput
         SiteCoordinatorTaskDefinition: !GetAtt SiteCoordinatorTaskDefinition.Outputs.SiteCoordinatorTaskDefinitionOutput
         DesiredCount: !FindInMap
           - 'EnvProperties'

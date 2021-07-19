@@ -279,3 +279,7 @@ Outputs:
   SCAutoScalingGroupName:
     Description: A reference to ECS AutoScaling Group Name
     Value: !Ref StreamingAutoScalingGroup
+
+  CapacityProviderOutput:
+    Description: A reference to Capacity Provider
+    Value: !Ref 'ECSCapacityProvider'
