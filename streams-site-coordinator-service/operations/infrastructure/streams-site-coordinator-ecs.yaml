@@ -164,9 +164,9 @@ Resources:
             - !Ref 'AWS::Region'
             - "\n"
             - "yum install unzip -y;"
-            - "curl 'https://s3.amazonaws.com/aws-cli/awscli-bundle.zip' -o 'awscli-bundle.zip';"
-            - "unzip awscli-bundle.zip;"
-            - "./awscli-bundle/install -i /usr/local/aws -b /usr/local/bin/aws;"
+            - "curl \"https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip\" -o \"awscliv2.zip\";"
+            - "unzip awscliv2.zip;"
+            - "./aws/install;"
             - !Sub "export AWS_DEFAULT_REGION=${AWS::Region};"
             - !Sub "/usr/local/bin/aws elbv2 register-targets --target-group-arn ${SiteCoordinatorExternalTargetGroup} --targets Id=`curl http://169.254.169.254/latest/meta-data/instance-id`,Port=443;"
             - "yum install -y install python-pip\n"
