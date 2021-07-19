@@ -52,12 +52,12 @@ Parameters:
   CPU:
     Description: The CPU value needs to be defined for container definition
     Type: Number
-    Default: 7168
+    Default: 4096
 
   Memory:
     Description: The Memory value needs to be defined for container definition
     Type: Number
-    Default: 4096
+    Default: 8192
 
   SiteId:
     Type: String

@@ -71,8 +71,8 @@ Mappings:
       "ContainerPort": 8443
       "HostPort": 443
       "LogRetentionInDays": 30
-      "CPU": 2048
-      "Memory": 4096
+      "CPU": 4096
+      "Memory": 8192
     "stable":
       "DesiredCapacity": 1
       "MaxSize": 2
@@ -83,8 +83,8 @@ Mappings:
       "ContainerPort": 8443
       "HostPort": 443
       "LogRetentionInDays": 30
-      "CPU": 2048
-      "Memory": 4096
+      "CPU": 4096
+      "Memory": 8192
     "preprod":
       "DesiredCapacity": 1
       "MaxSize": 2
@@ -95,8 +95,8 @@ Mappings:
       "ContainerPort": 8443
       "HostPort": 443
       "LogRetentionInDays": 30
-      "CPU": 2048
-      "Memory": 4096
+      "CPU": 8192
+      "Memory": 16384
     "prod":
       "DesiredCapacity": 1
       "MaxSize": 2
@@ -107,8 +107,8 @@ Mappings:
       "ContainerPort": 8443
       "HostPort": 443
       "LogRetentionInDays": 30
-      "CPU": 2048
-      "Memory": 4096
+      "CPU": 8192
+      "Memory": 16384
 
 Resources:
   SiteCoordinatorSecurityGroups:

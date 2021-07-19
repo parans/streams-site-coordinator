@@ -79,15 +79,23 @@ pipeline {
                     switch("${params.STAGE}") {
                         case "dev":
                             ACCOUNT_ID = "839396675571"
+                            CPU = "4096"
+                            MEMORY = "8192"
                             break
                         case "stable":
                             ACCOUNT_ID = "839396675571"
+                            CPU = "4096"
+                            MEMORY = "8192"
                             break
                         case "preprod":
                             ACCOUNT_ID = "323454339580"
+                            CPU = "8192"
+                            MEMORY = "16384"
                             break
                         default:
                             ACCOUNT_ID = "839396675571"
+                            CPU = "4096"
+                            MEMORY = "8192"
                             break
                     }
                 }
