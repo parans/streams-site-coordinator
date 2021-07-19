@@ -3,7 +3,6 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.amazonaws.http.SdkHttpMetadata;
 import com.amazonaws.services.ecs.model.StopTaskRequest;
 import com.amazonaws.services.ecs.model.StopTaskResult;
-import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -21,7 +20,6 @@ import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.Logger;
@@ -30,7 +28,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -39,14 +36,14 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeast;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ActiveProfiles("test")
 @ExtendWith(MockitoExtension.class)
 @SpringBootTest(classes = ApplicationLauncher.class,
-		properties = { "site-coordinator.stream.orchestrator.platform=dummy" })
+		properties = { "site-coordinator.stream.orchestrator.platform=dummy",
+                        "site-coordinator.site.bootstrap.enabled:false" })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public class WorkerManagerImplTest {
 	private final static Logger logger = LoggerFactory.getLogger(WorkerManagerImplTest.class);
@@ -237,7 +234,6 @@ public class WorkerManagerImplTest {
 		w.getWorkerStatus().setUpdatedTime(System.currentTimeMillis()- Duration.ofMinutes(5).toMillis());
 		workerManager.checkWorkerHealth();
 		verify(AwsWorkerOrchestratorServiceTest.amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
-
 	}
 
 	@Test

@@ -18,7 +18,7 @@ public class StartUpHandlerService {
     private CoordinatorManagerService coordinatorManagerService;
 
 
-    @Value("${site-coordinator.site.bootstrap.enabled:false}")
+    @Value("${site-coordinator.site.bootstrap.enabled:true}")
     private boolean bootStrapEnabled;
 
     public void bootstrap() throws InvalidConnectionStateException {
