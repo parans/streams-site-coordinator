@@ -158,7 +158,7 @@ Resources:
                   - ecr:BatchGetImage
                   - ecr:GetDownloadUrlForLayer
                 Resource:
-                  - !Sub arn:aws:ecr:us-west-2:${StreamsServiceAccountID}:repository/*
+                  - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/*
               - Effect: Allow
                 Action:
                   - ecr:GetAuthorizationToken
