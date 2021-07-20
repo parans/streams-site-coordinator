@@ -13,7 +13,7 @@ public class DBTableColumnMetadata {
     private Integer length;
     private Integer maxLengthInBytes;
     private boolean isPrimaryKeyColumn;
-    private Integer charType;
+    private Integer characterType;
 
     public DBTableColumnMetadata(String name, String sqlType, Integer sqlTypeCode, Boolean nullable, Integer precision
             , Integer scale, Integer length) {
@@ -75,11 +75,11 @@ public class DBTableColumnMetadata {
     }
   
     public Integer getCharacterType() {
-        return this.charType;
+        return this.characterType;
     }
 
-    public void setCharacterType(int charType) {
-        this.charType = charType;
+    public void setCharacterType(int characterType) {
+        this.characterType = characterType;
     }
 
     @Override
@@ -93,6 +93,7 @@ public class DBTableColumnMetadata {
         stringBuffer.append(", scale=").append(scale);
         stringBuffer.append(", length=").append(length);
         stringBuffer.append(", maxLengthInBytes=").append(maxLengthInBytes);
+        stringBuffer.append(", characterType=").append(characterType);
         stringBuffer.append(", isPrimaryKeyColumn=").append(isPrimaryKeyColumn);
         return stringBuffer.toString();
     }

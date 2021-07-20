@@ -30,6 +30,10 @@ public class ColumnMetadataDTO {
             description = "The scale associated with the column (e.g. the number of digits on the right side of the decimal point)")
     private Integer scale;
 
+    @Schema(example = "1",
+            description = "The character type is returned by TD DB via the HELP TABLE query. It represents the charset used in the column")
+    private Integer characterType;
+
     public String getName() {
         return name;
     }
@@ -81,6 +85,14 @@ public class ColumnMetadataDTO {
         this.scale = scale;
     }
 
+    public Integer getCharacterType() {
+        return characterType;
+    }
+
+    public void setCharacterType(Integer characterType) {
+        this.characterType = characterType;
+    }
+
 
     //  checks if its one of the textual types
     private static boolean isTextualType(String type) {
@@ -107,6 +119,7 @@ public class ColumnMetadataDTO {
         this.setSqlType(recordFieldTranslationRuleDTO.getDataType());
         this.setPrecision(recordFieldTranslationRuleDTO.getPrecision());
         this.setScale(recordFieldTranslationRuleDTO.getScale());
+        this.setCharacterType(recordFieldTranslationRuleDTO.getCharacterType());
     }
     public static ColumnMetadataDTO from(RecordFieldTranslationRuleDTO recordFieldTranslationRuleDTO){
         return  new ColumnMetadataDTO(recordFieldTranslationRuleDTO);

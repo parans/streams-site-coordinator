@@ -93,8 +93,8 @@ public class StreamValidationService {
                     }
                     DBTableColumnMetadata metadata = columnMetadataMap.get(columnName);
                     metadata.setMaxLengthInBytes(helpTableResultSet.getInt("Max Length"));
-                    Integer charType = helpTableResultSet.getInt("Char Type");
-                    metadata.setCharacterType(charType);
+                    Integer characterType = helpTableResultSet.getInt("Char Type");
+                    metadata.setCharacterType(characterType);
                 }
 
                 for(;primaryIndexResultSet.next();){
