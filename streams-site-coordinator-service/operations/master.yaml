@@ -22,6 +22,10 @@ Parameters:
     Type: AWS::EC2::SecurityGroup::Id
     Description: Provide Ecosystem Security Group Id.
 
+  ICSecurityGroup:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Provide IC Security Group Id.
+
   Subnets:
     Type: List<AWS::EC2::Subnet::Id>
     Description: Choose public subnet ids
@@ -172,6 +176,7 @@ Resources:
         SiteCoordinatorSecurityGroup: !GetAtt SiteCoordinatorSecurityGroups.Outputs.SiteCoordinatorECSHostSecurityGroupOutput
         SiteCoordinatorEC2Role: !Ref 'EC2ExecutionRole'
         EcosystemSecurityGroupId: !Ref 'EcosystemSecurityGroup'
+        ICSecurityGroupId: !Ref 'ICSecurityGroup'
         IntraComSecurityGroupId: !GetAtt SiteCoordinatorSecurityGroups.Outputs.IntraComECSHostSecurityGroupOutput
         SSHKey: !Ref 'SSHKey'
         SiteIdLowerCase: !Ref 'SiteIdLowerCase'

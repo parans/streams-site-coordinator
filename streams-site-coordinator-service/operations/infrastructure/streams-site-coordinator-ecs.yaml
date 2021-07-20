@@ -53,6 +53,10 @@ Parameters:
     Description: Provide Ecosystem Security Group Id.
     Type: AWS::EC2::SecurityGroup::Id
 
+  ICSecurityGroupId:
+    Description: Provide IC Security Group Id.
+    Type: AWS::EC2::SecurityGroup::Id
+
   IntraComSecurityGroupId:
     Description: Provide Security Group Id which can allow commuications.
     Type: AWS::EC2::SecurityGroup::Id
@@ -126,6 +130,7 @@ Resources:
         - !Ref 'SiteCoordinatorSecurityGroup'
         - !Ref 'EcosystemSecurityGroupId'
         - !Ref 'IntraComSecurityGroupId'
+        - !Ref 'ICSecurityGroupId'
       IamInstanceProfile: !Ref 'SiteCoordinatorInstanceProfile'
       UserData: !Base64
         'Fn::Join':
