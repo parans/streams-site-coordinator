@@ -113,7 +113,56 @@ public class AwsWorkerOrchestratorServiceTest {
         
         assertEquals(StreamStatus.STATE.CREATED, internalStatus.getCurrentState().get());
     }
-    
+
+    @Test
+    public void testSpawnWorkers_listTasksThrowsServiceNotFoundException_shouldRetry() throws WorkerOrchestratorException, WorkerTimedWaitException {
+        SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
+        Service service = Mockito.mock(Service.class);
+        StreamStatus internalStatus = new StreamStatus();
+        StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
+                new DefaultStreamAllocationStrategy(1));
+        RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
+        CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
+        ListTasksResult listTasksResult = mock(ListTasksResult.class);
+
+        when(stream.getId()).thenReturn("demostream");
+
+        when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
+
+        when(amazonEcs.registerTaskDefinition(any(RegisterTaskDefinitionRequest.class))).thenReturn(taskDefResult);
+
+        when(taskDefResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
+
+        when(httpMetadata.getHttpStatusCode()).thenReturn(200);
+
+        when(taskDefResult.getTaskDefinition()).thenReturn(taskDef);
+
+        when(taskDef.getFamily()).thenReturn("lol");
+
+        when(amazonEcs.createService(any(CreateServiceRequest.class))).thenReturn(createServiceResult);
+
+        when(createServiceResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
+
+        when(createServiceResult.getService()).thenReturn(service);
+
+        when(service.getDesiredCount()).thenReturn(streamAllocationPlan.numberOfWorkers());
+
+        when(amazonEcs.listTasks(any(ListTasksRequest.class))).thenThrow(ServiceNotFoundException.class).thenReturn(listTasksResult);
+
+        when(listTasksResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
+
+        List<String> arns = new LinkedList<>();
+        arns.add("arn:aws:ecs:us-west-1:839396675571:task/streams-mirage/3a998bd5ce3e4314a9a63a189bfdcb6a");
+        when(listTasksResult.getTaskArns()).thenReturn(arns);
+
+        when(stream.getStreamStatus()).thenReturn(internalStatus);
+
+        orchestrator.spawnWorkers(stream);
+
+        assertEquals(StreamStatus.STATE.CREATED, internalStatus.getCurrentState().get());
+    }
+
 
     @Test
     public void testSpawnWorkersThrowsOnFailure()  throws WorkerOrchestratorException, WorkerTimedWaitException {

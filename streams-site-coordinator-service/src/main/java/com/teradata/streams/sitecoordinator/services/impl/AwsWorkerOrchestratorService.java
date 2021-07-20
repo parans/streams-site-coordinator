@@ -353,7 +353,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             CreateServiceResult result = ecs.createService(csr);
             int statusCode = result.getSdkHttpMetadata().getHttpStatusCode();
             if (statusCode != HttpStatus.SC_OK) {
-                logger.error("Service could not be createdj, streamId: {}, statusCode: {}, response: {}", streamId, statusCode, result.getSdkResponseMetadata());
+                logger.error("Service could not be created, streamId: {}, statusCode: {}, response: {}", streamId, statusCode, result.getSdkResponseMetadata());
                 throw new WorkerOrchestratorException(
                         "Service could not be created, statusCode: " + statusCode);
             }
@@ -368,29 +368,38 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     }
     
     private ListTasksResult waitForDesiredState(Stream stream, DesiredStatus desiredStatus, int desiredCount) throws WorkerTimedWaitException {
-        
-        int numberOfWorkers = stream.getStreamAllocationPlan().numberOfWorkers();
-        return waitForDesiredState(stream.getId(), numberOfWorkers, desiredStatus, desiredCount);
+
+        return waitForDesiredState(stream.getId(), desiredStatus, desiredCount);
     }
 
-    private ListTasksResult waitForDesiredState(String streamId, int numberOfWorkers, DesiredStatus desiredStatus, int desiredCount) throws WorkerTimedWaitException {
-      //The number of retries is taskCreationWaitCount * number_of_workers
-        int retries = taskCreationWaitCount * numberOfWorkers;
+    private ListTasksResult waitForDesiredState(String streamId, DesiredStatus desiredStatus, int desiredCount) throws WorkerTimedWaitException {
+        // ECS does its best to calculate the final number of instances that need to be spun up based on the number of
+        // tasks in the queue. Based on that, we can keep the delay constant to 10 minutes with 5 sec polling.
+        // Typically, workers that find free capacity on a EC2 should come up quickly.
+        // Workers that need a new EC2 instance will take a couple of minutes for the EC2 to come up first and then provision itself.
+
+        // (120*5)sec / 60 = 10 minutes
+        int retries = 120;
         ListTasksRequest listTasksRequest = new ListTasksRequest()
                 .withCluster(ecsCluster)
                 .withServiceName(streamId)
                 .withDesiredStatus(desiredStatus);
         ListTasksResult result = null;
         while (true) {
-            result = ecs.listTasks(listTasksRequest);
-            int statusCode = result.getSdkHttpMetadata().getHttpStatusCode();
-            if (statusCode != HttpStatus.SC_OK) {
-                logger.error("Could not list tasks, streamId: {}, statusCode: {}, response: {}", streamId, statusCode, result.getSdkResponseMetadata());
-                throw new WorkerTimedWaitException(
-                        "Could not list tasks, statusCode: " + statusCode);
+            try {
+                result = ecs.listTasks(listTasksRequest);
+                int statusCode = result.getSdkHttpMetadata().getHttpStatusCode();
+                if (statusCode != HttpStatus.SC_OK) {
+                    logger.error("Could not list tasks, streamId: {}, statusCode: {}, response: {}", streamId, statusCode, result.getSdkResponseMetadata());
+                    throw new WorkerTimedWaitException(
+                            "Could not list tasks, statusCode: " + statusCode);
+                }
+                if (result.getTaskArns().size() == desiredCount)
+                    break;
+            } catch (ServiceNotFoundException e) {
+                logger.error("Task Not found, streamId: {}, message: {}, retryCount: {}", streamId,
+                        e.getMessage(), (120 - retries + 1));
             }
-            if (result.getTaskArns().size() == desiredCount)
-                break;
             if (retries == 0) {
                 logger.error("Workers did not reach desired state within timeout, streamId: {}", streamId);
                 throw new WorkerTimedWaitException("Workers did not reach desired state within timeout for stream:" + streamId);
