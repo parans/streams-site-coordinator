@@ -58,7 +58,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             StreamStatus streamStatus = stream.getStreamStatus().getCurrentState().get().externalStatus();
             postStreamStatusDto.setStatus(streamStatus);
         } catch (IllegalArgumentException ex) {
-            String errorMessage = "Invalid Stream status";
+            String errorMessage = "Invalid Stream status " + stream.getId();
             throw new CoordinatorManagerException(errorMessage, ex);
         }
 
@@ -73,7 +73,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             httpUtil.updateState(requestBody, url);
             logger.debug("Status updated for stream - {}", stream.getId());
         } catch (URISyntaxException | InterruptedException | IOException e) {
-            logger.error("Status not reported: {}", e);
+            logger.error("Status not reported for streamId {} due to {} ", stream.getId(), e.getMessage());
             //This is to satisfy sonar, doing as recommended
             Thread.currentThread().interrupt();
             throw new CoordinatorManagerException(e.getMessage(), e);
@@ -111,7 +111,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             String url = managementPlaneBaseUrl.concat(metricsUrl);
             httpUtil.postMessage(message, url);
         } catch (URISyntaxException | IOException | InterruptedException e) {
-            logger.error("Status not reported:{}", e);
+            logger.error("Status not reported for streamId {} due to {}", stream.getId(), e.getMessage());
             //This is to satisfy sonar, doing as recommended
             Thread.currentThread().interrupt();
             throw new CoordinatorManagerException(e.getMessage(), e);
@@ -132,7 +132,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             logger.info("Sent Bootstrap request to management plane");
 
         } catch (URISyntaxException | IOException | InterruptedException e) {
-            logger.error("BootStrap is not sent during startup:", e);
+            logger.error("BootStrap is not sent during startup: {}", e.getMessage());
             
             //This is to satisfy sonar, doing as recommended
             Thread.currentThread().interrupt();

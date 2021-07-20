@@ -277,7 +277,7 @@ public class StreamManagerImpl implements StreamManager {
                 && errorCounts.get(StreamRuntimeError.INGEST_ERROR).getCount() > ingestFailureThresholdCountThreshold) {
             // Stop stream if the ingest error has not be cleared within a threshold period
             // A ingest failure can be cleared by a subsequent successful ingest
-            logger.error("Stopping stream due more than {} Ingest errors", ingestFailureThresholdCountThreshold );
+            logger.error("Stopping stream due more than {} Ingest errors, streamId: {}", ingestFailureThresholdCountThreshold, streamId );
             shouldStopStream = true;
         }
 

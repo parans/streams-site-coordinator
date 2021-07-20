@@ -84,7 +84,7 @@ public class DefaultIngestTask extends AbstractIngestTask {
             // updated will be false if some other thread has set it to READY
             updated = this.setTaskStatus(IngestTaskStatus.READY);
         } catch (InvalidStateException e) {
-            logger.warn("Cannot set task status: {}", e);
+            logger.warn("Cannot set task status for stream {}:", this.getStream().getId() , e);
             return;
         }
         if (updated) {
@@ -105,7 +105,7 @@ public class DefaultIngestTask extends AbstractIngestTask {
 
     Map<String, String> reconcileOffsets(List<Map<String, String>> offsetList) {
         if (offsetList == null || offsetList.isEmpty()) {
-            throw new IllegalArgumentException("Invalid List of offsets");
+            throw new IllegalArgumentException("Invalid List of offsets for streamId " + getStream().getId());
         }
         if (offsetList.size() == 1) {
             return offsetList.get(0);
