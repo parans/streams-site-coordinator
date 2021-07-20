@@ -107,6 +107,11 @@ public class RecordFieldTranslationRuleDTO {
      */
     private Integer maxLengthInBytes;
 
+    /**
+     * Character Type field, populated by read TD DB and represents the CHARSET used in the TD database, will be used during QG optimization during export of data
+     */
+    private Integer characterType;
+
     @Schema(name = "maxValue",
             example = "99999.0",
             description = "maximum valid value of the column for numeric and date time data types")
@@ -276,5 +281,13 @@ public class RecordFieldTranslationRuleDTO {
 
     public void setMaxLengthInBytes(Integer maxLengthInBytes) {
         this.maxLengthInBytes = maxLengthInBytes;
+    }
+
+    public Integer getCharacterType() {
+        return characterType;
+    }
+
+    public void setCharacterType(Integer characterType) {
+        this.characterType = characterType;
     }
 }

@@ -95,6 +95,8 @@ public class StreamValidationService {
                     }
                     DBTableColumnMetadata metadata = columnMetadataMap.get(columName);
                     metadata.setMaxLengthInBytes(helpTableResultSet.getInt("Max Length"));
+                    Integer charType = helpTableResultSet.getInt("Char Type");
+                    metadata.setCharacterType(charType);
                 }
             } catch (SQLException sqlException) {
                 throw new InvalidConfigException(String.format("Failed to read column metadata for table from %s.%s", databaseName, queryTableName),
@@ -360,6 +362,7 @@ public class StreamValidationService {
             recordFieldTranslationRuleDTO.setRuleValid(true);
             // Save java.Sql.Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
+            recordFieldTranslationRuleDTO.setCharacterType(tableColumnInfo.getCharacterType());
         });
     }
     
@@ -469,6 +472,7 @@ public class StreamValidationService {
             // Save java.Sql.Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
             recordFieldTranslationRuleDTO.setMaxLengthInBytes(tableColumnInfo.getMaxLengthInBytes());
+            recordFieldTranslationRuleDTO.setCharacterType(tableColumnInfo.getCharacterType());
         });
     }
 

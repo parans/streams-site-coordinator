@@ -12,6 +12,7 @@ public class DBTableColumnMetadata {
     private Integer scale;
     private Integer length;
     private Integer maxLengthInBytes;
+    private Integer charType;
 
     public DBTableColumnMetadata(String name, String sqlType, Integer sqlTypeCode, Boolean nullable, Integer precision
             , Integer scale, Integer length) {
@@ -62,6 +63,14 @@ public class DBTableColumnMetadata {
 
     public void setMaxLengthInBytes(Integer maxLengthInBytes) {
         this.maxLengthInBytes = maxLengthInBytes;
+    }
+
+    public Integer getCharacterType() {
+        return this.charType;
+    }
+
+    public void setCharacterType(int charType) {
+        this.charType = charType;
     }
 
     @Override
