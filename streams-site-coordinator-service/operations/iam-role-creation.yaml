@@ -134,7 +134,7 @@ Resources:
                   - ecs:UpdateService
                 Resource:
                   - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/*/*
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/Streams*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams*
                   - !Sub arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:*
 
   # Role which has the permission for code running on cluster

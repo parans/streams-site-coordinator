@@ -72,7 +72,9 @@ Resources:
     DependsOn: SiteCoordinatorALBListener
     Properties:
       CapacityProviderStrategy:
-        - !Ref 'CapacityProvider'
+        - CapacityProvider: !Ref 'CapacityProvider'
+          Base: 1
+          Weight: 1
       Cluster: !Ref 'SiteCoordinatorCluster'
       ServiceName: !Sub '${ServiceName}-service-${SiteId}'
       DesiredCount: !Ref 'DesiredCount'
