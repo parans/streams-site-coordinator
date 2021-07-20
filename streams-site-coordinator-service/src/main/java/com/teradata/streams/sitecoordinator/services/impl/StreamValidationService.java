@@ -1,10 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.*;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO.DataFormat;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DBTableColumnMetadata;
@@ -17,10 +13,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.io.UncheckedIOException;
 import java.sql.*;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -54,16 +48,20 @@ public class StreamValidationService {
         // @TODO https://jira.td.teradata.com/jira/browse/STREAMING-1136 new jira to track this issue
         String selectQuery = String.format("Select * from %s.%s", databaseName, queryTableName);
         String helpTableQuery = String.format("help table %s.%s", databaseName, queryTableName);
+        String primaryIndexQuery = String.format("select ColumnName from DBC.IndicesV where uniqueflag='Y' and DatabaseName='%s' and TableName='%s'", stream.getTargetTableConf().getDatabaseName(), tableName);
         logger.info("Fetching result set for Query Select * from {}.{}", databaseName, queryTableName);
         logger.info("Fetching result set for Query help table {}.{}", databaseName, queryTableName);
+        logger.info("Fetching result set for Query primary index {}.{}", databaseName, queryTableName);
         try (Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
                 stream.getDatabaseConnectionConf());
              PreparedStatement preparedStatement1 = connection.prepareStatement(selectQuery);
              PreparedStatement preparedStatement2 = connection.prepareStatement(helpTableQuery);
+             PreparedStatement primaryIndexPreparedStatement = connection.prepareStatement(primaryIndexQuery);
         ) {
             preparedStatement1.setMaxRows(0);
             try (ResultSet selectStarResultSet = preparedStatement1.executeQuery();
-                 ResultSet helpTableResultSet = preparedStatement2.executeQuery()) {
+                 ResultSet helpTableResultSet = preparedStatement2.executeQuery();
+                 ResultSet primaryIndexResultSet = primaryIndexPreparedStatement.executeQuery()) {
                 selectStarResultSet.next();
                 // Get Resultset metadata to get Column definitions
                 rsMetadata = selectStarResultSet.getMetaData();
@@ -89,14 +87,23 @@ public class StreamValidationService {
                 }
 
                 for (;helpTableResultSet.next();) {
-                    String columName = helpTableResultSet.getString("Column Name").trim();
-                    if(!columnMetadataMap.containsKey(columName)) {
+                    String columnName = helpTableResultSet.getString("Column Name").trim();
+                    if(!columnMetadataMap.containsKey(columnName)) {
                         continue;
                     }
-                    DBTableColumnMetadata metadata = columnMetadataMap.get(columName);
+                    DBTableColumnMetadata metadata = columnMetadataMap.get(columnName);
                     metadata.setMaxLengthInBytes(helpTableResultSet.getInt("Max Length"));
                     Integer charType = helpTableResultSet.getInt("Char Type");
                     metadata.setCharacterType(charType);
+                }
+
+                for(;primaryIndexResultSet.next();){
+                    String columnName = primaryIndexResultSet.getString("ColumnName").trim();
+                    if(!columnMetadataMap.containsKey(columnName)) {
+                        continue;
+                    }
+                    DBTableColumnMetadata metadata = columnMetadataMap.get(columnName);
+                    metadata.setPrimaryKeyColumn(true);
                 }
             } catch (SQLException sqlException) {
                 throw new InvalidConfigException(String.format("Failed to read column metadata for table from %s.%s", databaseName, queryTableName),
@@ -376,6 +383,11 @@ public class StreamValidationService {
             if (tableColumnInfo == null) {
                 recordFieldTranslationRuleDTO.setRuleValid(false);
                 recordFieldTranslationRuleDTO.setValidationError("DB Table does not have column with targetColumn name");
+                return;
+            }
+            if (tableColumnInfo.isPrimaryKeyColumn()) {
+                recordFieldTranslationRuleDTO.setRuleValid(false);
+                recordFieldTranslationRuleDTO.setValidationError("Primary key columns or Unique key columns are not supported.");
                 return;
             }
             // Check SQL Type Name

@@ -12,6 +12,7 @@ public class DBTableColumnMetadata {
     private Integer scale;
     private Integer length;
     private Integer maxLengthInBytes;
+    private boolean isPrimaryKeyColumn;
     private Integer charType;
 
     public DBTableColumnMetadata(String name, String sqlType, Integer sqlTypeCode, Boolean nullable, Integer precision
@@ -65,6 +66,14 @@ public class DBTableColumnMetadata {
         this.maxLengthInBytes = maxLengthInBytes;
     }
 
+    public boolean isPrimaryKeyColumn() {
+        return isPrimaryKeyColumn;
+    }
+
+    public void setPrimaryKeyColumn(boolean primaryKeyColumn) {
+        isPrimaryKeyColumn = primaryKeyColumn;
+    }
+  
     public Integer getCharacterType() {
         return this.charType;
     }
@@ -75,15 +84,16 @@ public class DBTableColumnMetadata {
 
     @Override
     public String toString() {
-        return "DBTableColumnMetadata{" +
-                "name='" + name + '\'' +
-                ", sqlType='" + sqlType + '\'' +
-                ", sqlTypeCode=" + sqlTypeCode +
-                ", nullable=" + nullable +
-                ", precision=" + precision +
-                ", scale=" + scale +
-                ", length=" + length +
-                ", maxLengthInBytes=" + maxLengthInBytes +
-                '}';
+        StringBuffer stringBuffer = new StringBuffer("DBTableColumnMetadata{");
+        stringBuffer.append("name=\'").append(name).append("\'");
+        stringBuffer.append(", sqlType=\'").append(sqlType).append("\'");
+        stringBuffer.append(", sqlTypeCode=").append(sqlTypeCode);
+        stringBuffer.append(", nullable=").append(nullable);
+        stringBuffer.append(", precision=").append(precision);
+        stringBuffer.append(", scale=").append(scale);
+        stringBuffer.append(", length=").append(length);
+        stringBuffer.append(", maxLengthInBytes=").append(maxLengthInBytes);
+        stringBuffer.append(", isPrimaryKeyColumn=").append(isPrimaryKeyColumn);
+        return stringBuffer.toString();
     }
 }
