@@ -23,7 +23,7 @@ public class ErrorRecordsConfig {
         transformationRules.add(new RecordFieldTranslationRuleDTO("Topic", "VARCHAR", true, 36));
         transformationRules.add(new RecordFieldTranslationRuleDTO("Partition", "VARCHAR", true, 16));
         transformationRules.add(new RecordFieldTranslationRuleDTO("Offset", "VARCHAR", true, 36));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("SystemId", "VARCHAR", true, 64));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("StreamId", "VARCHAR", true, 64));
         transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorType", "VARCHAR", true, 64));
         transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorMessage", "VARCHAR", true, 255));
         //transformationRules.add(new RecordFieldTranslationRuleDTO("BatchId", "VARCHAR", true, 36));
