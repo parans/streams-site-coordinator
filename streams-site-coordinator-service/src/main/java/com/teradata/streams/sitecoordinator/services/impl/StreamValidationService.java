@@ -365,7 +365,15 @@ public class StreamValidationService {
             if (recordFieldTranslationRuleDTO.getScale() == null) {
                 recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
             }
-            recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getLength());
+            
+            // Set the max length if one wasn't given. VARCHARs are treated a little differently when creating the 
+            // column metadata for the QG connector, so the maxLengthInBytes field is set instead of maxLength.
+            if (recordFieldTranslationRuleDTO.getDataType().equals("VARCHAR") 
+                    && recordFieldTranslationRuleDTO.getMaxLengthInBytes() == null) {
+                recordFieldTranslationRuleDTO.setMaxLengthInBytes(tableColumnInfo.getMaxLengthInBytes());
+            } else if (recordFieldTranslationRuleDTO.getMaxLength() == null) {
+                recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getMaxLengthInBytes());
+            }
             recordFieldTranslationRuleDTO.setRuleValid(true);
             // Save java.Sql.Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
