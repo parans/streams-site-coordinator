@@ -296,7 +296,7 @@ pipeline {
             slackSend channel: '#vantage-streams-jenkins',
                     color: "good",
                     message: "Job ${currentBuild.fullDisplayName} has finished successfully for site: ${params.SITE_ID} in ${params.STAGE} environment" +
-                            "\nSC API Link: ${env.BUILD_URL} \n" +
+                            "\nJenkins Job Build URL: ${env.BUILD_URL} \n" +
                             "\nVersion of Site-Coordinator Deployed: ${params.SC_RELEASE_VERSION}" +
                             "\nVersion of Ingest Worker Deployed: ${params.WORKER_RELEASE_VERSION}" +
                             "\nSwagger URL: https://${params.EXTERNAL_LOAD_BALANCER_DNS}/swagger-ui.html"
