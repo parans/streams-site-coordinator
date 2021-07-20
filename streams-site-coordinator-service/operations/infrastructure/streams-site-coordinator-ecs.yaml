@@ -15,7 +15,7 @@ Parameters:
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: StreamsSiteCoordinator
+    Default: streams
 
   InstanceType:
     Description: Which instance type should we use to build the ECS cluster?
