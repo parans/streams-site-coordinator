@@ -113,17 +113,20 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
             connection = streamConnection.getConnectionAndMarkInUse();
             connection.isValid(5);// Validate connection with 5 sec timeout
             logger.debug("getJDBCConnection() returning cached connection- streamId: {}", streamId);
+            connectionLock.lock();
+            connectionCounter++;
+            connectionLock.unlock();
             return connection;
         }
 
         try {
             connectionLock.lock();
-            if(connectionCounter > maxConnectionsToPoolCount) {
+            if(connectionCounter == maxConnectionsToPoolCount) {
                 throw new DBPoolConnectionLimitException("Connection limit reached, connections in use:" + connectionCounter);
             }
-            connection = getFreshJDBCConnection(streamId, stream.getDatabaseConnectionConf());
+            connection = this.getFreshJDBCConnection(streamId, stream.getDatabaseConnectionConf());
             connectionCounter++;
-            logger.debug("Acquired connection, connection count:" + connectionCounter);
+            logger.debug("Acquired connection, connection count:{}, {}", connectionCounter, streamId);
             streamConnection = new StreamConnection(connection);
             connectionByStreamIdMap.put(streamId, streamConnection);
             logger.debug("getJDBCConnection() returning new connection - streamId: {}", streamId);
@@ -198,6 +201,6 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         connectionLock.lock();
         connectionCounter--;
         connectionLock.unlock();
-        logger.debug("Released connection, connection count:" + connectionCounter);
+        logger.debug("Released connection, connection count:{}, {}", connectionCounter, stream.getId());
     }
 }

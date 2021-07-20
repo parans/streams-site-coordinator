@@ -78,7 +78,7 @@ public abstract class AbstractIngestTask implements IngestTask {
     @Override
     public boolean setTaskStatus(IngestTaskStatus targetStatus) {
         boolean updated = true;
-        logger.info("Updating task status from: {} to: {}", this.taskStatus.get(), targetStatus);
+        logger.info("Updating task status for stream {} from: {} to: {}", this.stream.getId(), this.taskStatus.get(), targetStatus);
         switch (this.taskStatus.get()) {
             case RUNNING:
                 if (targetStatus == IngestTaskStatus.READY) {

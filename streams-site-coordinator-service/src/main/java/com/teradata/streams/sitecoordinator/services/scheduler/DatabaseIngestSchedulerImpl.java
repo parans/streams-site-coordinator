@@ -102,7 +102,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
                 // continue picking the next task
                 continue;
             } catch (DBPoolConnectionLimitException cle) {
-                logger.warn("scheduleLoop() - connection limit:{}", cle.getMessage());
+                logger.warn("scheduleLoop() - connection limit:{}, {}", cle.getMessage(), streamTask.getStream().getId());
                 //Connection limit has reached, do not schedule anymore tasks at this time
                 //break out of this loop and schedule in the next interval
                 break;
