@@ -59,9 +59,13 @@ Parameters:
     Type: Number
     Default: 8192
 
-  SiteId:
+  SiteIdLowerCase:
     Type: String
     Description: Site Id (In lower case) in which site-coordinator will be deployed
+
+  SiteIdUpperCase:
+    Type: String
+    Description: Site Id (In Upper case) in which site-coordinator will be deployed
 
   WorkerImage:
     Type: String
@@ -80,22 +84,26 @@ Parameters:
     Description: Site coordinator alb Dns name
     Type: String
 
+  SCLogGroup:
+    Description: Site coordinator log group
+    Type: String
+
 Resources:
   SiteCoordinatorTaskDefinition:
     Type: AWS::ECS::TaskDefinition
     Properties:
-      Family: !Sub '${ServiceName}-task-definition-${SiteId}'
+      Family: !Sub '${ServiceName}-task-definition-${SiteIdLowerCase}'
       TaskRoleArn: !Ref 'SiteCoordinatorTaskRole'
       ExecutionRoleArn: !Ref 'SiteCoordinatorExecutionRole'
       ContainerDefinitions:
-        - Name: !Sub '${ServiceName}-container-${SiteId}'
+        - Name: !Sub '${ServiceName}-container-${SiteIdLowerCase}'
           Essential: true
           Image: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${DockerImage}:${SCVersion}'
           Memory: !Ref 'Memory'
           Cpu: !Ref 'CPU'
           Environment:
             - Name: SITE-COORDINATOR.SITE.CLUSTER
-              Value: !Sub 'streams-${SiteId}'
+              Value: !Sub 'streams-${SiteIdLowerCase}'
             - Name: SITE-COORDINATOR.SITE.REGION
               Value: !Ref 'AWS::Region'
             - Name: SITE-COORDINATOR.SITE.WORKER.IMAGE
@@ -125,14 +133,16 @@ Resources:
             - Name: SITE-COORDINATOR.STREAM.WORKER.WORKERACTIVECHECKINTERVALSECONDS
               Value: 300
             - Name: SITE-COORDINATOR.SITE.WORKER.CAPACITY-PROVIDER
-              Value: !Sub 'streams-capacity-provider-${SiteId}'
+              Value: !Sub 'streams-capacity-provider-${SiteIdLowerCase}'
+            - Name: SITE-COORDINATOR.SITE.ID
+              Value: !Ref 'SiteIdUpperCase'
           PortMappings:
             - ContainerPort: !Ref 'SiteCoordinatorContainerPort'
               HostPort: !Ref 'SiteCoordinatorHostPort'
           LogConfiguration:
             LogDriver: awslogs
             Options:
-              awslogs-group: !Sub '${ServiceName}-${SiteId}'
+              awslogs-group: !Ref 'SCLogGroup'
               awslogs-region: !Ref 'AWS::Region'
 
 Outputs:

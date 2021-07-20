@@ -32,7 +32,7 @@ Parameters:
     Type: Number
     Default: 1
 
-  DesireCount:
+  DesiredCount:
     Description: How many no of tasks should be running?
     Type: Number
     Default: 1
@@ -107,7 +107,7 @@ Resources:
       Protocol: HTTPS
       Matcher:
         HttpCode: 200-299
-      HealthCheckIntervalSeconds: 60
+      HealthCheckIntervalSeconds: 10
       HealthCheckPath: /actuator/health
       HealthCheckProtocol: HTTPS
       HealthCheckTimeoutSeconds: 5
@@ -202,14 +202,14 @@ Resources:
       LaunchConfigurationName: !Ref 'StreamingInstanceLaunchConfiguration'
       MinSize: !Ref 'ClusterMinSize'
       MaxSize: !Ref 'ClusterMaxSize'
-      DesiredCapacity: !Ref 'DesireCount'
+      DesiredCapacity: !Ref 'DesiredCount'
       NewInstancesProtectedFromScaleIn: true
       TerminationPolicies:
         - ClosestToNextInstanceHour
         - AllocationStrategy
       Tags:
         - Key: Name
-          Value: !Sub 'Streaming-EC2Host-${SiteIdLowerCase}'
+          Value: !Sub 'Streaming-EC2Host-${SiteIdUpperCase}'
           PropagateAtLaunch: true
         - Key: 'ic:siteid'
           Value: !Sub '${SiteIdUpperCase}'
@@ -273,7 +273,7 @@ Resources:
   CloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub '${ServiceName}-${SiteIdLowerCase}'
+      LogGroupName: !Sub '/ecs/${ServiceName}-${SiteIdLowerCase}/site-coordinator'
       RetentionInDays: 30
 
 Outputs:
@@ -288,3 +288,7 @@ Outputs:
   CapacityProviderOutput:
     Description: A reference to Capacity Provider
     Value: !Ref 'ECSCapacityProvider'
+
+  SCLogGroupOutput:
+    Description: A reference to site-coordinator log group
+    Value: !Ref 'CloudWatchLogsGroup'

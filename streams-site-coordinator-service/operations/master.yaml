@@ -14,9 +14,13 @@ Parameters:
       - preprod
       - prod
 
-  VPC:
-    Type: AWS::EC2::VPC::Id
-    Description: Choose in which VPC, Application will be deployed
+  SiteIdLowerCase:
+    Description: Site Id (In lower case)
+    Type: String
+
+  SiteIdUpperCase:
+    Description: Site Id (In Upper Case)
+    Type: String
 
   EcosystemSecurityGroup:
     Type: AWS::EC2::SecurityGroup::Id
@@ -26,10 +30,6 @@ Parameters:
     Type: AWS::EC2::SecurityGroup::Id
     Description: Provide IC Security Group Id.
 
-  Subnets:
-    Type: List<AWS::EC2::Subnet::Id>
-    Description: Choose public subnet ids
-
   EC2ExecutionRole:
     Type: String
     Description: IAM role for EC2 cluster execution
@@ -38,18 +38,18 @@ Parameters:
     Type: String
     Description: IAM role for task execution
 
+  VPC:
+    Type: AWS::EC2::VPC::Id
+    Description: Choose in which VPC, Application will be deployed
+
+  Subnets:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Choose public subnet ids
+
   SSHKey:
-    Type: String
+    Type: AWS::EC2::KeyPair::KeyName
     Description: Key pair name to use to connect EC2 instance
     Default: stream-dev-ecs
-
-  SiteIdLowerCase:
-    Description: Site Id (In lower case)
-    Type: String
-
-  SiteIdUpperCase:
-    Description: Site Id (In Upper Case)
-    Type: String
 
   IAMCertificate:
     Description: SSL public certificate for secure communication
@@ -161,7 +161,7 @@ Resources:
           - 'EnvProperties'
           - !Ref 'Environment'
           - 'MinCapacity'
-        DesireCount: !FindInMap
+        DesiredCount: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
           - 'DesiredCapacity'
@@ -213,11 +213,13 @@ Resources:
         DockerImage: 'vantage-streams/streams-site-coordinator'
         SiteCoordinatorTaskRole: !Ref 'ECSTaskRole'
         SiteCoordinatorExecutionRole: !Ref 'EC2ExecutionRole'
-        SiteId: !Ref 'SiteIdLowerCase'
+        SiteIdLowerCase: !Ref 'SiteIdLowerCase'
+        SiteIdUpperCase: !Ref 'SiteIdUpperCase'
         WorkerImage: 'vantage-streams/ingest-worker'
         SCVersion: !Ref 'SCVersion'
         WorkerImageVersion: !Ref 'WorkerImageVersion'
         LoadBalancerUrl: !GetAtt SiteCoordinatorALB.Outputs.SiteCoordinatorALBUrl
+        SCLogGroup: !GetAtt SiteCoordinatorECS.Outputs.SCLogGroupOutput
 
   SiteCoordinatorService:
     Type: AWS::CloudFormation::Stack
