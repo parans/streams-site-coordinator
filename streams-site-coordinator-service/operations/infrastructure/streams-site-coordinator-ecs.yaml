@@ -101,7 +101,7 @@ Resources:
   SiteCoordinatorExternalTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      Name: !Sub 'streams-sg-${SiteIdLowerCase}-tg'
+      Name: !Sub 'streams-external-${SiteIdLowerCase}'
       VpcId: !Ref 'VPC'
       Port: !Ref 'SiteCoordinatorHostPort'
       Protocol: HTTPS
@@ -137,7 +137,7 @@ Resources:
           - ''
           - - |
               #!/bin/bash -x
-            - !Sub "echo ECS_CLUSTER=Streams-${SiteIdLowerCase} >> /etc/ecs/ecs.config\n"
+            - !Sub "echo ECS_CLUSTER=streams-${SiteIdLowerCase} >> /etc/ecs/ecs.config\n"
             - "echo ECS_BACKEND_HOST= >> /etc/ecs/ecs.config;"
             - "echo ECS_ENGINE_TASK_CLEANUP_WAIT_DURATION=5m >>/etc/ecs/ecs.config;"
             - "/usr/sbin/sysctl -w vm.max_map_count=262144;"
@@ -243,7 +243,7 @@ Resources:
     Type: AWS::ECS::CapacityProvider
     DependsOn: StreamingAutoScalingGroup
     Properties:
-      Name: !Sub "Streams-CapacityProvider-${SiteIdLowerCase}"
+      Name: !Sub "streams-capacity-provider-${SiteIdLowerCase}"
       AutoScalingGroupProvider:
         AutoScalingGroupArn: !Ref "StreamingAutoScalingGroup"
         ManagedScaling:
@@ -265,7 +265,7 @@ Resources:
   SiteCoordinatorECSCluster:
     Type: AWS::ECS::Cluster
     Properties:
-      ClusterName: !Sub 'Streams-${SiteIdLowerCase}'
+      ClusterName: !Sub 'streams-${SiteIdLowerCase}'
       CapacityProviders:
         - !Ref 'ECSCapacityProvider'
 

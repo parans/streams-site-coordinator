@@ -6,7 +6,7 @@ Parameters:
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: StreamsSiteCoordinator
+    Default: streams
 
   VPC:
     Type: AWS::EC2::VPC::Id
@@ -35,7 +35,7 @@ Resources:
     Properties:
       VpcId: !Ref VPC
       GroupDescription: Access to the ECS hosts and the tasks/containers that run on them
-      GroupName: !Sub ${ServiceName}-ECSSecurityGroup-${SiteId}
+      GroupName: !Sub ${ServiceName}-ecs-${SiteId}-sg
       SecurityGroupIngress:
         # Only allow inbound access to ECS from the ELB
         - SourceSecurityGroupId: !Ref SiteCoordinatorALBSecurityGroup
@@ -56,7 +56,7 @@ Resources:
     Properties:
       VpcId: !Ref VPC
       GroupDescription: Access to the ECS hosts and the tasks/containers that run on them
-      GroupName: !Sub Streams-IntraComm-ECSSecurityGroup-${SiteId}
+      GroupName: !Sub streams-intra-comm-ecs-${SiteId}-sg
       Tags:
         - Key: Name
           Value: !Sub Streams-IntraComm-ECS-Hosts-${SiteId}
@@ -68,7 +68,7 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Properties:
       VpcId: !Ref VPC
-      GroupName: !Sub ${ServiceName}-ALBSecurityGroup-${SiteId}
+      GroupName: !Sub ${ServiceName}-alb-${SiteId}-sg
       GroupDescription: Access to the load balancer that sits in front of ECS
       SecurityGroupIngress:
         # Allow access from anywhere to our ECS services

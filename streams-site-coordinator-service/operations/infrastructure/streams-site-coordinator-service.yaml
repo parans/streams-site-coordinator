@@ -15,7 +15,7 @@ Parameters:
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: StreamsSiteCoordinator
+    Default: streams
 
   VPC:
     Description: The VPC that the ECS cluster is deployed to
@@ -74,11 +74,11 @@ Resources:
       CapacityProviderStrategy:
         - !Ref 'CapacityProvider'
       Cluster: !Ref 'SiteCoordinatorCluster'
-      ServiceName: !Sub '${ServiceName}-Service-${SiteId}'
+      ServiceName: !Sub '${ServiceName}-service-${SiteId}'
       DesiredCount: !Ref 'DesiredCount'
       TaskDefinition: !Ref 'SiteCoordinatorTaskDefinition'
       LoadBalancers:
-        - ContainerName: !Sub '${ServiceName}-Container-${SiteId}'
+        - ContainerName: !Sub '${ServiceName}-container-${SiteId}'
           ContainerPort: !Ref 'SiteCoordinatorContainerPort'
           TargetGroupArn: !Ref 'SiteCoordinatorTargetGroup'
 
@@ -87,13 +87,13 @@ Resources:
   WorkerCloudWatchLogsGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub '/ecs/Streams-${SiteId}/worker'
+      LogGroupName: !Sub '/ecs/streams-${SiteId}/worker'
       RetentionInDays: !Ref 'LogRetentionPeriod'
 
   SiteCoordinatorTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
     Properties:
-      Name: !Sub 'Streams-SC-TG-${SiteId}'
+      Name: !Sub 'streams-internal-${SiteId}'
       VpcId: !Ref 'VPC'
       Port: !Ref 'SiteCoordinatorHostPort'
       Protocol: HTTPS

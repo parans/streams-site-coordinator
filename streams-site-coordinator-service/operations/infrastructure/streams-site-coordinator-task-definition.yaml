@@ -15,7 +15,7 @@ Parameters:
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: StreamsSiteCoordinator
+    Default: streams
 
   SiteCoordinatorContainerPort:
     Description: The port on which service will be running inside the container
@@ -84,18 +84,18 @@ Resources:
   SiteCoordinatorTaskDefinition:
     Type: AWS::ECS::TaskDefinition
     Properties:
-      Family: !Sub '${ServiceName}-TaskDefinition-${SiteId}'
+      Family: !Sub '${ServiceName}-task-definition-${SiteId}'
       TaskRoleArn: !Ref 'SiteCoordinatorTaskRole'
       ExecutionRoleArn: !Ref 'SiteCoordinatorExecutionRole'
       ContainerDefinitions:
-        - Name: !Sub '${ServiceName}-Container-${SiteId}'
+        - Name: !Sub '${ServiceName}-container-${SiteId}'
           Essential: true
           Image: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${DockerImage}:${SCVersion}'
           Memory: !Ref 'Memory'
           Cpu: !Ref 'CPU'
           Environment:
             - Name: SITE-COORDINATOR.SITE.CLUSTER
-              Value: !Sub 'Streams-${SiteId}'
+              Value: !Sub 'streams-${SiteId}'
             - Name: SITE-COORDINATOR.SITE.REGION
               Value: !Ref 'AWS::Region'
             - Name: SITE-COORDINATOR.SITE.WORKER.IMAGE
@@ -125,7 +125,7 @@ Resources:
             - Name: SITE-COORDINATOR.STREAM.WORKER.WORKERACTIVECHECKINTERVALSECONDS
               Value: 300
             - Name: SITE-COORDINATOR.SITE.WORKER.CAPACITY-PROVIDER
-              Value: !Sub 'Streams-CapacityProvider-${SiteId}'
+              Value: !Sub 'streams-capacity-provider-${SiteId}'
           PortMappings:
             - ContainerPort: !Ref 'SiteCoordinatorContainerPort'
               HostPort: !Ref 'SiteCoordinatorHostPort'

@@ -6,7 +6,7 @@ Parameters:
   ServiceName:
     Description: ServiceName to add as prefix to aws resource
     Type: String
-    Default: StreamsSiteCoordinator
+    Default: streams
 
   VPC:
     Type: AWS::EC2::VPC::Id
