@@ -19,6 +19,7 @@ import java.util.Map;
 @Service
 public class StreamManagerImpl implements StreamManager {
     private static final Logger logger = LoggerFactory.getLogger(StreamManagerImpl.class);
+    private static final String ERROR_MESSAGE_FORMAT = "Something went wrong with Stream %s, and we are looking into what happened. Please try starting the stream again as that may resolve the issue.%s";
 
     @Value("${site-coordinator.stream.connectionFailureThresholdCount:3}")
     private long connectionFailureThresholdCount;
@@ -247,16 +248,19 @@ public class StreamManagerImpl implements StreamManager {
         Map<StreamRuntimeError, StreamErrorCount> errorCounts = stream.getStreamStatus().getErrorCounts();
         boolean shouldStopStream = false;
         String streamId = stream.getId();
+        String message = null;
 
         if(errorCounts.containsKey(StreamRuntimeError.UNCHECKED_ERROR)){
             // Stop stream on an unchecked runtime error
             logger.error("Stopping stream due to an unchecked runtime exception, streamId: {}", streamId);
             shouldStopStream = true;
+            message = String.format(ERROR_MESSAGE_FORMAT, streamId, " (UNCHECKED)");
         }
         if(errorCounts.containsKey(StreamRuntimeError.OFFSET_COMMIT_ERROR)){
             // Stop stream on an unchecked runtime error
             logger.error("Stopping stream due to error in committing offsets, streamId: {}", streamId);
             shouldStopStream = true;
+            message = String.format(ERROR_MESSAGE_FORMAT, streamId, " (OFFSET)");
         }
         if(errorCounts.containsKey(StreamRuntimeError.CONNECTION_ERROR)
                 && errorCounts.get(StreamRuntimeError.CONNECTION_ERROR).getCount()>connectionFailureThresholdCount){
@@ -264,6 +268,7 @@ public class StreamManagerImpl implements StreamManager {
             logger.error("Stopping stream due more than {} Connection errors, streamId: {}",
                 connectionFailureThresholdCount, streamId);
             shouldStopStream = true;
+            message = String.format(ERROR_MESSAGE_FORMAT, streamId, " (CONNECTION)");
         }
         if(errorCounts.containsKey(StreamRuntimeError.CONSUME_ERROR)
                 && (System.currentTimeMillis() -
@@ -273,6 +278,7 @@ public class StreamManagerImpl implements StreamManager {
             logger.error("Stopping stream due to consume error that has not been cleared since {} seconds, streamId: {}",
                 failedStateWaitThresholdSeconds, streamId);
             shouldStopStream = true;
+            message = String.format(ERROR_MESSAGE_FORMAT, streamId, " (CONSUME)");
         }
         if(errorCounts.containsKey(StreamRuntimeError.INGEST_ERROR)
                 && errorCounts.get(StreamRuntimeError.INGEST_ERROR).getCount() >= ingestFailureThresholdCountThreshold) {
@@ -280,12 +286,14 @@ public class StreamManagerImpl implements StreamManager {
             // A ingest failure can be cleared by a subsequent successful ingest
             logger.error("Stopping stream due more than {} Ingest errors, streamId: {}", ingestFailureThresholdCountThreshold, streamId );
             shouldStopStream = true;
-
-            String message = String.format("Something went wrong with Stream %s, and we are looking into what happened. Please try starting the stream again as that may resolve the issue.", streamId);
-            setAndReportError(stream, message);
+            message = String.format(ERROR_MESSAGE_FORMAT, streamId, "");
         }
 
         if(shouldStopStream){
+            if(message != null && message.length() > 0) {
+                setAndReportError(stream, message);
+            }
+
             try {
                 this.stopStream(stream.getId(), StreamStatus.STATE.ERROR);
             } catch (InvalidConfigException invalidConfigException) {
