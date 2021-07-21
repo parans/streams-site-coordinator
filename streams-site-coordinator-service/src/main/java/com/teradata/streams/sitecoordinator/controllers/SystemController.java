@@ -1,0 +1,61 @@
+package com.teradata.streams.sitecoordinator.controllers;
+
+import com.teradata.streams.api.common.external.annotations.IsStreamServiceUser;
+import com.teradata.streams.common.dto.ErrorDTO;
+import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
+import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(
+        name = "SystemOps",
+        value = "/api/v1/systems",
+        consumes = MediaType.APPLICATION_JSON_VALUE,
+        produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = "Control Plane Operations", description = "APIs to get system details" +
+        "<br/><strong>Consumer: Control Plane</strong>")
+public class SystemController {
+    private static final Logger logger = LoggerFactory.getLogger(SystemController.class);
+
+    @Autowired
+    private SystemMetadataService systemMetadataService;
+
+    @IsStreamServiceUser
+    @GetMapping(value = "/sqle/databases/{database_name}/tables", consumes = MediaType.ALL_VALUE)
+    @Operation(summary = "Get all tables in a Teradata SQLE database",
+            security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200"),
+            @ApiResponse(responseCode = "404",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(description = "Unauthorized", responseCode = "401",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+    })
+    public ResponseEntity<List<String>> getTables(
+            @PathVariable("database_name") String databaseName) {
+        logger.info("getTables() databaseName: {}", databaseName);
+        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
+        List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO, databaseName);
+
+        return new ResponseEntity<>(tables, HttpStatus.OK);
+    }
+}

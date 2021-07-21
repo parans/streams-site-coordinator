@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.advices;
 
 import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
+import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -41,6 +42,17 @@ public class ExceptionAdvices {
         ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorDto);
+    }
+
+    @ExceptionHandler(UnsupportedOperationException.class)
+    public ResponseEntity<ErrorDTO> handleUnsupportedOperationException(UnsupportedOperationException ex) {
+        logger.warn("handleUnsupportedOperationException() - reason: {}",ex.getMessage());
+        logger.debug("Operation is not currently supported.",ex);
+
+        ErrorDTO errorResponseDTO = new ErrorDTO();
+        errorResponseDTO.setMessage(ex.getMessage());
+
+        return new ResponseEntity<>(errorResponseDTO, HttpStatus.NOT_IMPLEMENTED);
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)

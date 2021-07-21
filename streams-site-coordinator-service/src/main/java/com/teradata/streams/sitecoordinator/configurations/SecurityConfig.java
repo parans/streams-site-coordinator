@@ -77,12 +77,17 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
          */
         @Override
         protected void configure(HttpSecurity http) throws Exception {
+            // URIs that match this pattern will use BasicAuthSecurityConfig
+            String requestMatcher="^((?!start|stop|systems).)*$";
+            // This list contains URIs that need to be authenticated. Any request that matches the request matcher
+            // but is not in this list will be denied access.
             String[] allowList = {"/api/v1/streams/**"};
+
 
             http
                     .csrf().disable()
                     .requestMatchers()
-                    .regexMatchers("^((?!start|stop).)*$")
+                    .regexMatchers(requestMatcher)
                     .and()
                     .authorizeRequests()
                     .mvcMatchers(allowList).authenticated()
@@ -120,12 +125,16 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
         @Override
         protected void configure(HttpSecurity http) throws Exception {
-            String[] allowList = {"/api/v1/streams/start", "/api/v1/streams/**/stop" };
+            // List of Mvc matchers that will use JwtAuthSecurityConfig
+            String[] requestMatchers = {"/api/v1/streams/**", "/api/v1/systems/**"};
+            // This list contains mvc matchers that need to be authenticated. Any request that matches the request
+            // matcher but is not in this list will be denied access.
+            String[] allowList = {"/api/v1/streams/start", "/api/v1/streams/**/stop", "/api/v1/systems/**"};
 
             http
                     .csrf().disable()
                     .requestMatchers()
-                    .mvcMatchers("/api/v1/streams/**")
+                    .mvcMatchers(requestMatchers)
                     .and()
                     .exceptionHandling()
                     .authenticationEntryPoint(restAuthenticationEntryPoint)
