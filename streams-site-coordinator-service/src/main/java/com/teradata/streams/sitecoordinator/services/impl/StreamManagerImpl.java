@@ -247,6 +247,7 @@ public class StreamManagerImpl implements StreamManager {
         Map<StreamRuntimeError, StreamErrorCount> errorCounts = stream.getStreamStatus().getErrorCounts();
         boolean shouldStopStream = false;
         String streamId = stream.getId();
+
         if(errorCounts.containsKey(StreamRuntimeError.UNCHECKED_ERROR)){
             // Stop stream on an unchecked runtime error
             logger.error("Stopping stream due to an unchecked runtime exception, streamId: {}", streamId);
@@ -274,11 +275,14 @@ public class StreamManagerImpl implements StreamManager {
             shouldStopStream = true;
         }
         if(errorCounts.containsKey(StreamRuntimeError.INGEST_ERROR)
-                && errorCounts.get(StreamRuntimeError.INGEST_ERROR).getCount() > ingestFailureThresholdCountThreshold) {
+                && errorCounts.get(StreamRuntimeError.INGEST_ERROR).getCount() >= ingestFailureThresholdCountThreshold) {
             // Stop stream if the ingest error has not be cleared within a threshold period
             // A ingest failure can be cleared by a subsequent successful ingest
             logger.error("Stopping stream due more than {} Ingest errors, streamId: {}", ingestFailureThresholdCountThreshold, streamId );
             shouldStopStream = true;
+
+            String message = String.format("Something went wrong with Stream %s, and we are looking into what happened. Please try starting the stream again as that may resolve the issue.", streamId);
+            setAndReportError(stream, message);
         }
 
         if(shouldStopStream){

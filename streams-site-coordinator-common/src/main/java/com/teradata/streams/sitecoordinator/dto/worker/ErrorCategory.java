@@ -4,7 +4,7 @@ public enum ErrorCategory {
     
     STREAM_CONSUME_ERROR("StreamConsumeError"),
     STREAM_SHRED_ERROR("StreamShredError"),
-    STREAM_INGEST_ERROR("StreamShredError"),
+    STREAM_INGEST_ERROR("StreamIngestError"),
     SYSTEM_ERROR("SystemError"),
     STREAM_CONFIG_ERROR("StreamConfigError");
     

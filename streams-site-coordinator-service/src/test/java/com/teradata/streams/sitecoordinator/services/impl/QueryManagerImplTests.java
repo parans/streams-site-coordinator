@@ -94,7 +94,7 @@ public class QueryManagerImplTests {
         when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
         when(preparedStatement.executeUpdate()).thenThrow(new SQLException("Invalid character in data"));
         dataIngestQueryManager.executeIngestQuery(stream, connection);
-        assertEquals(StreamStatus.STATE.ACTIVE, stream.getStreamStatus().getCurrentState().get());
+        assertEquals(StreamStatus.STATE.ERROR, stream.getStreamStatus().getCurrentState().get());
         assertEquals(1, stream.getStreamStatus().getIngestRetryFailureCount().get());
     }
 
@@ -108,7 +108,7 @@ public class QueryManagerImplTests {
         when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
         when(preparedStatement.executeUpdate()).thenThrow(new SQLException("Invalid character in data"));
         errorIngestQueryManager.executeIngestQuery(stream, connection);
-        assertEquals(StreamStatus.STATE.ACTIVE, stream.getStreamStatus().getCurrentState().get());
+        assertEquals(StreamStatus.STATE.ERROR, stream.getStreamStatus().getCurrentState().get());
         assertEquals(1, stream.getStreamStatus().getIngestRetryFailureCount().get());
     }
 }
