@@ -27,7 +27,7 @@ public class StreamManagerImpl implements StreamManager {
     @Value("${site-coordinator.stream.failedStateWaitThresholdSeconds:120}")
     private long failedStateWaitThresholdSeconds;
 
-    @Value("${site-coordinator.stream.ingest.interval.ms:10000}")
+    @Value("${site-coordinator.stream.ingest.interval.ms:500}")
     private long ingestInterval;
 
     @Value("${site-coordinator.stream.ingestFailureThresholdCountThreshold:1}")

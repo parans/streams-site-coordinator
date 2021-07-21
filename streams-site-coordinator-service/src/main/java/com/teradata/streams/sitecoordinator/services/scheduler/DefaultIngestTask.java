@@ -29,7 +29,7 @@ import com.teradata.streams.sitecoordinator.services.DataIngestQueryManager;
 public class DefaultIngestTask extends AbstractIngestTask {
     private static Logger logger = LoggerFactory.getLogger(DefaultIngestTask.class);
     
-    private static long DEFAULT_INGEST_INTERVAL_MS = 10000L;
+    private static long DEFAULT_INGEST_INTERVAL_MS = 500L;
     private long periodInMs;
     private long deadline;
     private CoordinatorManagerService coordinatorManagerService;

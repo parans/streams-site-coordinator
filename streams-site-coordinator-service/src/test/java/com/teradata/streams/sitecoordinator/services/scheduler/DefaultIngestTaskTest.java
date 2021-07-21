@@ -72,7 +72,7 @@ public class DefaultIngestTaskTest {
         assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
         
         ingestTask.adjustSchedulingCriteria();
-        assertTrue(ingestTask.schedulingCriteria()>=(System.currentTimeMillis() + 10000));
+        assertTrue(ingestTask.schedulingCriteria()>=(System.currentTimeMillis() + 500));
         
         ingestTask.setTaskStatus(IngestTaskStatus.READY);
         assertEquals(IngestTaskStatus.READY, ingestTask.getIngestTaskStatus());
