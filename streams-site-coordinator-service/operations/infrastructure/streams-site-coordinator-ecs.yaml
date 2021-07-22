@@ -41,9 +41,9 @@ Parameters:
     Description: Choose which VPC this ECS cluster should be deployed to
     Type: AWS::EC2::VPC::Id
 
-  Subnets:
-    Description: Choose which subnets this ECS cluster should be deployed to
-    Type: CommaDelimitedList
+  EcosystemSubnetId:
+    Description: Choose which subnet which is attached to DB
+    Type: AWS::EC2::Subnet::Id
 
   SiteCoordinatorSecurityGroup:
     Description: Select the Security Group to use for the ECS cluster hosts
@@ -198,7 +198,8 @@ Resources:
   StreamingAutoScalingGroup:
     Type: AWS::AutoScaling::AutoScalingGroup
     Properties:
-      VPCZoneIdentifier: !Ref 'Subnets'
+      VPCZoneIdentifier:
+        - !Ref 'EcosystemSubnetId'
       LaunchConfigurationName: !Ref 'StreamingInstanceLaunchConfiguration'
       MinSize: !Ref 'ClusterMinSize'
       MaxSize: !Ref 'ClusterMaxSize'

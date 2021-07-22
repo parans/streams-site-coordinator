@@ -42,9 +42,13 @@ Parameters:
     Type: AWS::EC2::VPC::Id
     Description: Choose in which VPC, Application will be deployed
 
-  Subnets:
-    Type: List<AWS::EC2::Subnet::Id>
-    Description: Choose public subnet ids
+  EcosystemSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Choose subnet which is attached to DB
+
+  PrivateSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Choose subnet from other availability zone
 
   SSHKey:
     Type: AWS::EC2::KeyPair::KeyName
@@ -140,7 +144,8 @@ Resources:
         SiteId: !Ref 'SiteIdLowerCase'
         Subnets: !Join
           - ","
-          - !Ref 'Subnets'
+          - - !Ref 'EcosystemSubnetId'
+            - !Ref 'PrivateSubnetId'
         SiteCoordinatorALBSecurityGroup: !GetAtt SiteCoordinatorSecurityGroups.Outputs.SiteCoordinatorALBSecurityGroupOutput
 
   SiteCoordinatorECS:
@@ -170,9 +175,7 @@ Resources:
           - !Ref 'Environment'
           - 'HostPort'
         VPC: !Ref 'VPC'
-        Subnets: !Join
-          - ","
-          - !Ref 'Subnets'
+        EcosystemSubnetId: !Ref 'EcosystemSubnetId'
         SiteCoordinatorSecurityGroup: !GetAtt SiteCoordinatorSecurityGroups.Outputs.SiteCoordinatorECSHostSecurityGroupOutput
         SiteCoordinatorEC2Role: !Ref 'EC2ExecutionRole'
         EcosystemSecurityGroupId: !Ref 'EcosystemSecurityGroup'
