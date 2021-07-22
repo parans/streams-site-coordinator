@@ -9,6 +9,7 @@ import java.util.List;
 
 import com.amazonaws.services.ecs.model.*;
 import org.apache.http.HttpStatus;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -163,9 +164,130 @@ public class AwsWorkerOrchestratorServiceTest {
         assertEquals(StreamStatus.STATE.CREATED, internalStatus.getCurrentState().get());
     }
 
+    @Test
+    public void testSpawnWorkers_registerTaskDefinitionThrowsServerException_shouldThrowWorkerOrchestratorException() {
+        StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
+                new DefaultStreamAllocationStrategy(1));
+
+        when(stream.getId()).thenReturn("demostream");
+
+        when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
+
+        when(amazonEcs.registerTaskDefinition(any(RegisterTaskDefinitionRequest.class))).thenThrow(ServerException.class);
+
+        Assertions.assertThrows(WorkerOrchestratorException.class,
+                () -> orchestrator.spawnWorkers(stream));
+    }
 
     @Test
-    public void testSpawnWorkersThrowsOnFailure()  throws WorkerOrchestratorException, WorkerTimedWaitException {
+    public void testSpawnWorkers_createServiceReturnsBadRequest_shouldThrowWorkerOrchestratorException() {
+        SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        SdkHttpMetadata clientServiceHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
+
+        StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
+                new DefaultStreamAllocationStrategy(1));
+        RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
+        CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
+
+        when(stream.getId()).thenReturn("demostream");
+
+        when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
+
+        when(amazonEcs.registerTaskDefinition(any(RegisterTaskDefinitionRequest.class))).thenReturn(taskDefResult);
+
+        when(taskDefResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
+
+        when(httpMetadata.getHttpStatusCode()).thenReturn(200);
+
+        when(taskDefResult.getTaskDefinition()).thenReturn(taskDef);
+
+        when(taskDef.getFamily()).thenReturn("task");
+
+        when(amazonEcs.createService(any(CreateServiceRequest.class))).thenReturn(createServiceResult);
+
+        when(createServiceResult.getSdkHttpMetadata()).thenReturn(clientServiceHttpMetadata);
+        when(clientServiceHttpMetadata.getHttpStatusCode()).thenReturn(400);
+
+        Assertions.assertThrows(WorkerOrchestratorException.class,
+                () -> orchestrator.spawnWorkers(stream));
+    }
+
+    @Test
+    public void testSpawnWorkers_createServiceThrowsServiceNotFoundException_shouldThrowWorkerOrchestratorException() {
+        SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
+
+        StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
+                new DefaultStreamAllocationStrategy(1));
+        RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
+
+        when(stream.getId()).thenReturn("demostream");
+
+        when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
+
+        when(amazonEcs.registerTaskDefinition(any(RegisterTaskDefinitionRequest.class))).thenReturn(taskDefResult);
+
+        when(taskDefResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
+
+        when(httpMetadata.getHttpStatusCode()).thenReturn(200);
+
+        when(taskDefResult.getTaskDefinition()).thenReturn(taskDef);
+
+        when(taskDef.getFamily()).thenReturn("lol");
+
+        when(amazonEcs.createService(any(CreateServiceRequest.class))).thenThrow(ServerException.class);
+
+        Assertions.assertThrows(WorkerOrchestratorException.class,
+                () -> orchestrator.spawnWorkers(stream));
+    }
+
+    @Test
+    public void testSpawnWorkers_listTasksReturnsBadRequest_shouldThrowWorkerTimedWaitException() {
+        SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        SdkHttpMetadata listTasksHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
+        Service service = Mockito.mock(Service.class);
+        StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
+                new DefaultStreamAllocationStrategy(1));
+        RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
+        CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
+        ListTasksResult listTasksResult = mock(ListTasksResult.class);
+
+        when(stream.getId()).thenReturn("demostream");
+
+        when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
+
+        when(amazonEcs.registerTaskDefinition(any(RegisterTaskDefinitionRequest.class))).thenReturn(taskDefResult);
+
+        when(taskDefResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
+
+        when(httpMetadata.getHttpStatusCode()).thenReturn(200);
+
+        when(taskDefResult.getTaskDefinition()).thenReturn(taskDef);
+
+        when(taskDef.getFamily()).thenReturn("lol");
+
+        when(amazonEcs.createService(any(CreateServiceRequest.class))).thenReturn(createServiceResult);
+
+        when(createServiceResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
+
+        when(createServiceResult.getService()).thenReturn(service);
+
+        when(service.getDesiredCount()).thenReturn(streamAllocationPlan.numberOfWorkers());
+
+        when(amazonEcs.listTasks(any(ListTasksRequest.class))).thenReturn(listTasksResult);
+
+        when(listTasksResult.getSdkHttpMetadata()).thenReturn(listTasksHttpMetadata);
+
+        when(listTasksHttpMetadata.getHttpStatusCode()).thenReturn(400);
+
+        Assertions.assertThrows(WorkerTimedWaitException.class,
+                () -> orchestrator.spawnWorkers(stream));
+    }
+
+    @Test
+    public void testSpawnWorkersThrowsOnFailure() {
 
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         RegisterTaskDefinitionResult registerTaskDefinitionResult = Mockito.mock(RegisterTaskDefinitionResult.class);
