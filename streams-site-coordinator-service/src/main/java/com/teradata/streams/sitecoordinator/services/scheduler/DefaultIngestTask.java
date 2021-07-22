@@ -161,7 +161,7 @@ public class DefaultIngestTask extends AbstractIngestTask {
             coordinatorManagerService.reportStreamOffsets(stream);
         } catch(CoordinatorManagerException e) {
             logger.error("Error committing offsets for stream, streamId: {}, {}", streamId, e);
-            streamManager.handleStreamError(stream, StreamRuntimeError.OFFSET_COMMIT_ERROR);
+            // Stream should not be stopped for failure to set offsets. No errors to be handled.
         } catch (Throwable e) {
             logger.error("Failed to execute ingest for stream, streamId: {}, {}", streamId, e);
             streamManager.handleStreamError(stream, StreamRuntimeError.UNCHECKED_ERROR);
