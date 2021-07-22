@@ -286,7 +286,7 @@ public class StreamManagerImpl implements StreamManager {
             // A ingest failure can be cleared by a subsequent successful ingest
             logger.error("Stopping stream due more than {} Ingest errors, streamId: {}", ingestFailureThresholdCountThreshold, streamId );
             shouldStopStream = true;
-            message = String.format(ERROR_MESSAGE_FORMAT, streamId, "");
+            message = String.format(ERROR_MESSAGE_FORMAT, streamId, " (INGEST)");
         }
 
         if(shouldStopStream){
