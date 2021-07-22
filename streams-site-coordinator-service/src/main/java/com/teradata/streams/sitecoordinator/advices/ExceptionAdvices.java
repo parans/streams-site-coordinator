@@ -30,7 +30,7 @@ public class ExceptionAdvices {
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<ErrorDTO> handleValidationExceptions(InvalidRequestException ex) {
         logger.warn("handleValidationExceptions() - reason: {}",ex.getMessage());
-        logger.debug("controller exception",ex);
+        logger.trace("controller exception",ex);
         ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDto);
@@ -39,6 +39,8 @@ public class ExceptionAdvices {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorDTO> handleResourceNotFoundException(ResourceNotFoundException ex) {
         logger.warn("handleResourceNotFoundException() - reason: {}",ex.getMessage());
+        logger.trace("handleResourceNotFoundException ",ex);
+
         ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorDto);
@@ -59,7 +61,7 @@ public class ExceptionAdvices {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorDTO> handleExceptions(Exception ex) {
         logger.warn("handleExceptions() - reason: {}",ex.getMessage());
-        logger.debug("controller exception",ex);
+        logger.trace("controller exception",ex);
         ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return new ResponseEntity<>(errorDto, HttpStatus.INTERNAL_SERVER_ERROR);
@@ -71,7 +73,7 @@ public class ExceptionAdvices {
     @ExceptionHandler(value = {MethodArgumentNotValidException.class})
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex) {
         logger.warn("handleMethodArgumentNotValid() - reason: {}",ex.getMessage());
-        logger.debug("controller exception",ex);
+        logger.trace("controller exception",ex);
         // @TODO Add this error to metrics monitoring
         ErrorDTO errorDto = new ErrorDTO();
         StringBuilder errorMessageString = new StringBuilder();
@@ -107,7 +109,7 @@ public class ExceptionAdvices {
     protected ResponseEntity<Object> handleApplicationErrors(
             Throwable ex, WebRequest request) {
         logger.warn("handleApplicationErrors() - reason: {}",ex.getMessage());
-        logger.debug("controller exception",ex);
+        logger.trace("controller exception",ex);
 
         // @TODO Add this error to metrics monitoring
         ErrorDTO errorDto = new ErrorDTO();
@@ -132,10 +134,10 @@ public class ExceptionAdvices {
     public ResponseEntity<ErrorDTO> handleAuthenticationException(
             Throwable ex) {
         logger.warn("handleAuthenticationException() - reason: {}",ex.getMessage());
-        logger.debug("security filter exception",ex);
+        logger.trace("security filter exception",ex);
 
         String errorMessage = "Access denied for the given credentials";
-        logger.error(errorMessage, ex);
+        logger.trace(errorMessage, ex);
         ErrorDTO errorResponseDTO = new ErrorDTO();
         errorResponseDTO.setMessage(errorMessage);
 
@@ -146,7 +148,7 @@ public class ExceptionAdvices {
     @ResponseStatus(HttpStatus.FORBIDDEN)
     public ResponseEntity<ErrorDTO> handleAccessDeniedException(AccessDeniedException ex) {
         logger.warn("handleAccessDeniedException() - reason: {}",ex.getMessage());
-        logger.debug("security filter exception",ex);
+        logger.trace("security filter exception",ex);
 
         ErrorDTO errorResponseDTO = new ErrorDTO();
         errorResponseDTO.setMessage(ex.getMessage());
