@@ -8,33 +8,40 @@ pipeline {
         )
         string(
                 name: 'SITE_ID',
-                description: 'Specify the site id(In lower case)'
+                description: 'Specify the site id(In lower case)',
+                trim: true
         )
         string(
                 name: 'SC_RELEASE_VERSION',
-                description: 'Specify the Site-Coordinator version to release. e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-site-coordinator/tags'
+                description: 'Specify the Site-Coordinator version to release. e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-site-coordinator/tags',
+                trim: true
         )
         string(
                 name: 'WORKER_RELEASE_VERSION',
-                description: 'Specify the Ingest-Worker version to release, e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-ingest-worker/tags'
+                description: 'Specify the Ingest-Worker version to release, e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-ingest-worker/tags',
+                trim: true
         )
         string(
                 defaultValue: 'streams-ecs-execution-role-{site-id}',
                 name: 'TASK_EXECUTION_ROLE',
-                description: 'Specify the execution role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}'
+                description: 'Specify the execution role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}',
+                trim: true
         )
         string(
                 defaultValue: 'streams-ecs-task-role-{site-id}',
                 name: 'TASK_ROLE',
-                description: 'Specify the task role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}'
+                description: 'Specify the task role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}',
+                trim: true
         )
         string(
                 name: 'INTERNAL_LOAD_BALANCER_DNS',
-                description: 'Specify the DNS for the internal loadbalancer URL. This is passed to the worker for communication to SC. e.g. internal-streams-internal-tdicam3090dev22-1602414397.us-west-2.elb.amazonaws.com'
+                description: 'Specify the DNS for the internal loadbalancer URL. This is passed to the worker for communication to SC. e.g. internal-streams-internal-tdicam3090dev22-1602414397.us-west-2.elb.amazonaws.com',
+                trim: true
         )
         string(
                 name: 'EXTERNAL_LOAD_BALANCER_DNS',
-                description: 'Specify the DNS for the external loadbalancer URL. This is typically the Site Gateway DNS e.g. site-gateway-alb-79t5427w-1518332722.us-west-2.elb.amazonaws.com'
+                description: 'Specify the DNS for the external loadbalancer URL. This is typically the Site Gateway DNS e.g. site-gateway-alb-79t5427w-1518332722.us-west-2.elb.amazonaws.com',
+                trim: true
         )
         choice(
                 name: 'REGION',
@@ -131,7 +138,8 @@ pipeline {
                                 aws cloudformation create-stack --stack-name  ${completeStackName}\
                                     --template-body file://${templateName} --parameters \
                                     ParameterKey=Environment,ParameterValue=${params.STAGE} \
-                                    ParameterKey=SiteId,ParameterValue=${params.SITE_ID} \
+                                    ParameterKey=SiteIdLowerCase,ParameterValue=${params.SITE_ID} \
+                                    ParameterKey=SiteIdUpperCase,ParameterValue=${params.SITE_ID}.toUpperCase() \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
@@ -148,7 +156,8 @@ pipeline {
                                 aws cloudformation update-stack --stack-name  ${completeStackName}\
                                     --template-body file://${templateName} --parameters \
                                     ParameterKey=Environment,ParameterValue=${params.STAGE} \
-                                    ParameterKey=SiteId,ParameterValue=${params.SITE_ID} \
+                                    ParameterKey=SiteIdLowerCase,ParameterValue=${params.SITE_ID} \
+                                    ParameterKey=SiteIdUpperCase,ParameterValue=${params.SITE_ID}.toUpperCase() \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
@@ -184,7 +193,8 @@ pipeline {
                                 aws cloudformation create-stack --stack-name  ${completeStackName}\
                                     --template-body file://${templateName} --parameters \
                                     ParameterKey=Environment,ParameterValue=${params.STAGE} \
-                                    ParameterKey=SiteId,ParameterValue=${params.SITE_ID} \
+                                    ParameterKey=SiteIdLowerCase,ParameterValue=${params.SITE_ID} \
+                                    ParameterKey=SiteIdUpperCase,ParameterValue=${params.SITE_ID}.toUpperCase() \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
@@ -201,7 +211,8 @@ pipeline {
                                 aws cloudformation update-stack --stack-name  ${completeStackName} \
                                     --template-body file://${templateName} --parameters \
                                     ParameterKey=Environment,ParameterValue=${params.STAGE} \
-                                    ParameterKey=SiteId,ParameterValue=${params.SITE_ID} \
+                                    ParameterKey=SiteIdLowerCase,ParameterValue=${params.SITE_ID} \
+                                    ParameterKey=SiteIdUpperCase,ParameterValue=${params.SITE_ID}.toUpperCase() \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
@@ -225,7 +236,7 @@ pipeline {
             steps {
                 sh """
                     export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision-${params.SITE_ID} | \
-                        jq '.Stacks[] | .Outputs[] | .OutputValue' | tr -d '"')
+                        jq -r '.Stacks[] | .Outputs[] | .OutputValue')
 
                     echo "\$TASK_DEFINITION"
                     set +x                       
@@ -234,7 +245,7 @@ pipeline {
                         --task-definition \$TASK_DEFINITION --force-new-deployment
                         
                     export TASK_ID=\$(aws ecs list-tasks --cluster Streams-${params.SITE_ID} --service StreamsSiteCoordinator-Service-${params.SITE_ID} \
-                        | jq '.taskArns[]' | tr -d '"')
+                        | jq -r '.taskArns[]')
                         
                     aws ecs stop-task --task \$TASK_ID --cluster Streams-${params.SITE_ID}
                 """
@@ -252,7 +263,7 @@ pipeline {
             steps {
                 sh """
                     export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision-${params.SITE_ID} | \
-                        jq '.Stacks[] | .Outputs[] | .OutputValue' | tr -d '"')
+                        jq -r '.Stacks[] | .Outputs[] | .OutputValue')
 
                     echo "\$TASK_DEFINITION"
                     set +x                       
@@ -261,7 +272,7 @@ pipeline {
                         --task-definition \$TASK_DEFINITION --force-new-deployment
                         
                     export TASK_ID=\$(aws ecs list-tasks --cluster Streams-${params.SITE_ID} --service StreamsSiteCoordinator-Service-${params.SITE_ID} \\
-                        | jq '.taskArns[]' | tr -d '"')
+                        | jq -r '.taskArns[]')
                         
                     aws ecs stop-task --task \$TASK_ID --cluster Streams-${params.SITE_ID}
                 """
