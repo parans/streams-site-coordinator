@@ -53,7 +53,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     @Autowired
     private SiteManager siteManager;
 
-    @Value("${query-grid.transferTimeoutMs:25000}")
+    @Value("${query-grid.transferTimeoutMs:45000}")
     private long executeTransferTimeoutMs;
     
     private final MeterRegistry meterRegistry;

@@ -93,7 +93,7 @@ public class DatabaseIngestSchedulerTest {
         IntStream.range(0, 5).forEach(i -> {
             StreamResource sr = new StreamResource();
             sr.setId("stream" + i);
-            IngestTask st = new DefaultTestStreamTask(sr, 5000L);
+            IngestTask st = new DefaultTestStreamTask(sr, 3000L);
             try {
                 dbis.submit(st);
             } catch (IngestSchedulerException e1) {
@@ -129,7 +129,7 @@ public class DatabaseIngestSchedulerTest {
         IntStream.range(0, 5).forEach(i -> {
             StreamResource sr = new StreamResource();
             sr.setId("stream" + i);
-            IngestTask st = new DefaultTestStreamTask(sr, 5000L);
+            IngestTask st = new DefaultTestStreamTask(sr, 3000L);
             try {
                 dbis.submit(st);
             } catch (IngestSchedulerException e1) {
@@ -162,5 +162,65 @@ public class DatabaseIngestSchedulerTest {
         dbis.shutDown();
         Collections.sort(data);
         assertTrue(data.size() > 5);
+    }
+
+    @Test
+    public void testTerminateWhileTaskIsRunning() throws InterruptedException, IngestSchedulerException {
+        StreamResource stream = new StreamResource();
+        stream.setId("stream4");
+        IngestTask t = new DefaultTestStreamTask(stream, 500L);
+        dbis.submit(t);
+        IntStream.range(0, 4).forEach(i -> {
+            StreamResource sr = new StreamResource();
+            sr.setId("stream" + i);
+            IngestTask st = new DefaultTestStreamTask(sr, 500L);
+            try {
+                dbis.submit(st);
+            } catch (IngestSchedulerException e1) {
+                // TODO Auto-generated catch block
+                e1.printStackTrace();
+            }
+            try {
+                Thread.sleep(500L);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        });
+
+        IntStream.range(0, 10).forEach(i -> {
+            dbis.signalReady("stream" + i%5);
+        });
+
+        t.setTaskStatus(IngestTask.IngestTaskStatus.WAITING);
+
+        Thread.sleep(3000);
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.signalTerminate("stream" + i);
+        });
+
+        Thread.sleep(5000);
+        dbis.shutDown();
+        Collections.sort(data);
+        assertTrue(data.size() == 4);
+    }
+
+    @Test
+    public void testQueueSnapShot() throws InterruptedException, IngestSchedulerException {
+        TaskQueue taskQueue = new TaskQueue();
+        taskQueue.init();
+        String str = taskQueue.snapshotQueue();
+        System.out.println(str);
+        IntStream.range(0, 5).forEach(i -> {
+            StreamResource sr = new StreamResource();
+            sr.setId("stream" + i);
+            IngestTask st = new DefaultTestStreamTask(sr, 500L);
+            taskQueue.offer(st);
+        });
+
+        str = taskQueue.snapshotQueue();
+        System.out.println(str);
+        assertTrue(taskQueue.size() == 5);
+        taskQueue.destroy();
     }
 }

@@ -81,11 +81,12 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
                 break;
             }
 
-            logger.debug("scheduleLoop() - streamId: {}, ready: {}", streamTask.getStream().getId(),
-                    streamTask.isRunnable());
+            logger.debug("scheduleLoop() - streamId: {}, status: {}, ready: {}", streamTask.getStream().getId(),
+                    streamTask.getIngestTaskStatus(), streamTask.isRunnable());
             if (!streamTask.isRunnable()) {
-                if (streamTask.getIngestTaskStatus() == IngestTaskStatus.TERMINATE) {
-                    ingestTaskQueue.poll();
+                if (streamTask.getIngestTaskStatus() != IngestTaskStatus.READY) {
+                    IngestTask task = ingestTaskQueue.poll();
+                    logger.warn("Task was not ready:{}", task.getStream().getId());
                     continue;
                 }
                 break;
@@ -148,6 +149,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
                 new TaskQueue(), TaskQueue::size);
         this.taskExecutor = Executors.newFixedThreadPool(maxThreadPoolSize);
         this.schedule = Executors.newSingleThreadScheduledExecutor();
+        this.ingestTaskQueue.init();
     }
 
     @Override
@@ -259,6 +261,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         }
         if (updated) {
             ingestTaskQueue.offer(ingestTask);
+            logger.debug("Task added to queue:{}, {}", ingestTask.getStream().getId(), ingestTask.getIngestTaskStatus());
         }
     }
 
@@ -278,5 +281,6 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
     public void shutDown() {
         stop = true;
         schedule.shutdown();
+        ingestTaskQueue.destroy();
     }
 }

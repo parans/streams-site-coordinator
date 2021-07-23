@@ -89,6 +89,7 @@ public class DefaultIngestTask extends AbstractIngestTask {
         }
         if (updated) {
             consumer.accept(this);
+            logger.debug("Task added to queue:{}, {}", this.getStream().getId(), getIngestTaskStatus());
         }
     }
     
@@ -168,5 +169,12 @@ public class DefaultIngestTask extends AbstractIngestTask {
         }
         long endTime = System.currentTimeMillis();
         logger.info("execute() - streamId: {}, time(ms):{}", streamId, endTime - startTime);
+    }
+
+    @Override
+    public String toString() {
+        return "{ \"streamId\":\"" + this.getStream().getId()
+                +"\", \"status\":\"" + this.getIngestTaskStatus()
+                +"\"}";
     }
 }
