@@ -75,7 +75,7 @@ Mappings:
       "InstanceType": "c5n.xlarge"
       "DockerImageAccountId": "839396675571"
       "MaxCapacity": 5
-      "MinCapacity": 1
+      "MinCapacity": 2
       "ContainerPort": 8443
       "HostPort": 443
       "LogRetentionInDays": 30
@@ -87,7 +87,7 @@ Mappings:
       "InstanceType": "c5n.xlarge"
       "DockerImageAccountId": "839396675571"
       "MaxCapacity": 5
-      "MinCapacity": 1
+      "MinCapacity": 2
       "ContainerPort": 8443
       "HostPort": 443
       "LogRetentionInDays": 30
@@ -99,7 +99,7 @@ Mappings:
       "InstanceType": "c5n.2xlarge"
       "DockerImageAccountId": "323454339580"
       "MaxCapacity": 100
-      "MinCapacity": 1
+      "MinCapacity": 2
       "ContainerPort": 8443
       "HostPort": 443
       "LogRetentionInDays": 30
@@ -111,7 +111,7 @@ Mappings:
       "InstanceType": "c5n.2xlarge"
       "DockerImageAccountId": "<ProdAccId>"
       "MaxCapacity": 100
-      "MinCapacity": 1
+      "MinCapacity": 2
       "ContainerPort": 8443
       "HostPort": 443
       "LogRetentionInDays": 30
@@ -158,11 +158,11 @@ Resources:
           - 'EnvProperties'
           - !Ref 'Environment'
           - 'InstanceType'
-        ClusterMaxSize: !FindInMap
+        ASGMaxSize: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
           - 'MaxCapacity'
-        ClusterMinSize: !FindInMap
+        ASGMinSize: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
           - 'MinCapacity'

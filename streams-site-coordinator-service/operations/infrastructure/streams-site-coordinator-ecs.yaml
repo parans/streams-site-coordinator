@@ -22,15 +22,15 @@ Parameters:
     Type: String
     Default: c4.large
 
-  ClusterMaxSize:
+  ASGMaxSize:
     Description: How many max ECS hosts do you want to initially deploy?
     Type: Number
-    Default: 2
+    Default: 5
 
-  ClusterMinSize:
+  ASGMinSize:
     Description: How many min ECS hosts do you want to initially deploy?
     Type: Number
-    Default: 1
+    Default: 2
 
   DesiredCount:
     Description: How many no of tasks should be running?
@@ -201,8 +201,8 @@ Resources:
       VPCZoneIdentifier:
         - !Ref 'EcosystemSubnetId'
       LaunchConfigurationName: !Ref 'StreamingInstanceLaunchConfiguration'
-      MinSize: !Ref 'ClusterMinSize'
-      MaxSize: !Ref 'ClusterMaxSize'
+      MinSize: !Ref 'ASGMinSize'
+      MaxSize: !Ref 'ASGMaxSize'
       DesiredCapacity: !Ref 'DesiredCount'
       NewInstancesProtectedFromScaleIn: true
       TerminationPolicies:
@@ -229,7 +229,7 @@ Resources:
         Timeout: !Ref 'ASGCreationTimeout'
     UpdatePolicy:
       AutoScalingRollingUpdate:
-        MinInstancesInService: 1
+        MinInstancesInService: !Ref 'ASGMinSize'
         MaxBatchSize: 1
         PauseTime: !Ref 'PauseTimeForRollout'
         SuspendProcesses:
