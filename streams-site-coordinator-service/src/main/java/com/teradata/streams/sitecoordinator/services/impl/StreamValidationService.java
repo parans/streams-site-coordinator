@@ -524,9 +524,9 @@ public class StreamValidationService {
                 return 6;
             case "TIMESTAMP":
                 return 10;
-            case "TIME WITH TIMEZONE":
+            case "TIME WITH TIME ZONE":
                 return 8;
-            case "TIMESTAMP WITH TIMEZONE":
+            case "TIMESTAMP WITH TIME ZONE":
                 return 12;
 
             /* Numeric category */
