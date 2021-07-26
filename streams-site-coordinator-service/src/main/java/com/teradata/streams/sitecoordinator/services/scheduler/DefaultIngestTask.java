@@ -66,8 +66,7 @@ public class DefaultIngestTask extends AbstractIngestTask {
 
     @Override
     public boolean isRunnable() {
-        return this.getIngestTaskStatus() == IngestTask.IngestTaskStatus.READY
-                && System.currentTimeMillis() >= deadline;
+        return this.getIngestTaskStatus() == IngestTask.IngestTaskStatus.READY;
     }
 
     @Override

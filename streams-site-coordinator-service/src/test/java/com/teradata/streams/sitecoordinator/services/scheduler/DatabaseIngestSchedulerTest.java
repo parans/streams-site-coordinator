@@ -7,9 +7,13 @@ import static org.mockito.Mockito.mock;
 import java.sql.Connection;
 import java.util.Collections;
 import java.util.LinkedList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -66,7 +70,7 @@ public class DatabaseIngestSchedulerTest {
             @Override
             public Connection getJDBCConnection(Stream stream) throws Exception {
                 if (size == 0)
-                    return null;
+                    throw new DBPoolConnectionLimitException("No more connections");
                 size--;
                 return connection;
             }
@@ -193,7 +197,7 @@ public class DatabaseIngestSchedulerTest {
 
         t.setTaskStatus(IngestTask.IngestTaskStatus.WAITING);
 
-        Thread.sleep(3000);
+        Thread.sleep(4000);
 
         IntStream.range(0, 5).forEach(i -> {
             dbis.signalTerminate("stream" + i);
@@ -222,5 +226,74 @@ public class DatabaseIngestSchedulerTest {
         System.out.println(str);
         assertTrue(taskQueue.size() == 5);
         taskQueue.destroy();
+    }
+
+    @Test
+    public void testSporadicTaskArrival() throws InterruptedException {
+        Mockito.when(meterRegistry.gauge(Mockito.eq("ingest.task.queue.size"),
+                Mockito.any(), Mockito.any(), Mockito.any()))
+                .thenReturn(new TaskQueue());
+
+        DatabaseIngestSchedulerImpl dupSched = new DatabaseIngestSchedulerImpl(new DBConnectionPool() {
+            int cap = 5;
+            int size = 5;
+            Connection connection = mock(Connection.class);
+
+            @Override
+            public Connection getJDBCConnection(Stream stream) throws Exception {
+                if (size == 0)
+                    throw new DBPoolConnectionLimitException("No more connections");
+                size--;
+                return connection;
+            }
+
+            @Override
+            public void release(Stream stream, Connection connection) {
+                // TODO Auto-generated method stub
+                if (size == cap)
+                    return;
+                size++;
+            }
+
+            @Override
+            public Connection getFreshJDBCConnection(String streamId, TeradataConnectionConfDTO teradataConnectionConfDTO) throws Exception {
+                return null;
+            }
+        }, 5, meterRegistry);
+        dupSched.startUp();
+
+        IntStream.range(0, 10).forEach(i -> {
+            StreamResource sr = new StreamResource();
+            sr.setId("stream" + i);
+            IngestTask st = new DefaultTestStreamTask(sr, 500L);
+            try {
+                dupSched.submit(st);
+            } catch (IngestSchedulerException e1) {
+                // TODO Auto-generated catch block
+                e1.printStackTrace();
+            }
+            try {
+                Thread.sleep(500L);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        });
+
+        Thread.sleep(5000);
+
+        IntStream.range(0, 6).forEach(i -> {
+            dupSched.signalReady("stream" + i);
+        });
+
+        Thread.sleep(100);
+        IntStream.range(6, 10).forEach(i -> {
+            dupSched.signalReady("stream" + i);
+        });
+
+        Thread.sleep(7000L);
+        dupSched.shutDown();
+
+        assertTrue(data.size() == 10);
+        assertTrue(data.indexOf("stream0") < data.indexOf("stream5"));
     }
 }

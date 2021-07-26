@@ -9,6 +9,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import javax.annotation.PostConstruct;
+import javax.validation.constraints.AssertTrue;
 
 import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -76,7 +77,8 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
     void executeIngestTasks() {
         while (!stop) {
             logger.debug("scheduleLoop() - queue size : {}", ingestTaskQueue.size());
-            IngestTask streamTask = ingestTaskQueue.peek();
+            IngestTask streamTask = ingestTaskQueue.poll();
+
             if (streamTask == null) {
                 break;
             }
@@ -84,12 +86,8 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
             logger.debug("scheduleLoop() - streamId: {}, status: {}, ready: {}", streamTask.getStream().getId(),
                     streamTask.getIngestTaskStatus(), streamTask.isRunnable());
             if (!streamTask.isRunnable()) {
-                if (streamTask.getIngestTaskStatus() != IngestTaskStatus.READY) {
-                    IngestTask task = ingestTaskQueue.poll();
-                    logger.warn("Task was not ready:{}", task.getStream().getId());
-                    continue;
-                }
-                break;
+                logger.warn("Task was not ready:{}", streamTask.getStream().getId());
+                continue;
             }
 
             Connection connection = null;
@@ -100,16 +98,21 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
                 logger.error("scheduleLoop() - acquire connection error: {}", ice);
                 // bump the scheduling criteria to so that this task is moved to later
                 streamTask.adjustSchedulingCriteria();
+                //put the task back into the queue
+                ingestTaskQueue.offer(streamTask);
                 // continue picking the next task
                 continue;
             } catch (DBPoolConnectionLimitException cle) {
                 logger.warn("scheduleLoop() - connection limit:{}, {}", cle.getMessage(), streamTask.getStream().getId());
                 //Connection limit has reached, do not schedule anymore tasks at this time
+                ingestTaskQueue.offer(streamTask);
                 //break out of this loop and schedule in the next interval
                 break;
             } catch (Exception e) {
                 //This exception happens when a connection could not be opened
                 logger.error("scheduleLoop() - connection error: {}", e);
+                //put the task back into the queue
+                ingestTaskQueue.offer(streamTask);
                 //No need to continue, coz a connection could not be acquired at this time
                 break;
             }
@@ -133,12 +136,8 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
             taskExecutor.submit(() -> {
                 this.work(streamTask, dbConnection);
             });
-
-            logger.debug("scheduleLoop() - poll, stream : {}", streamTask.getStream().getId());
-            ingestTaskQueue.poll();
         }
     }
-    
     
     @PostConstruct
     void init() {
@@ -202,8 +201,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         connectionPool.release(ingestTask.getStream(), connection);
 
         logger.debug("work() - end execution, streamId: {}", ingestTask.getStream().getId());
-        
-        
+
          //Set the status of the task to WAITING after execute, Do not put back into the
          //ready queue yet
         try {
@@ -223,7 +221,6 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         // Adjust the scheduling criteria for this task for consecutive run
         ingestTask.adjustSchedulingCriteria();
 
-        
          //New ready signals while task was running, add back into the readyQueue
         ingestTask.processPendingReadySignals(st -> ingestTaskQueue.offer(st));
     }
@@ -260,6 +257,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
             logger.warn("Task status invalid, streamId: {}, error: {}", streamId, e);
         }
         if (updated) {
+            ingestTask.adjustSchedulingCriteria();
             ingestTaskQueue.offer(ingestTask);
             logger.debug("Task added to queue:{}, {}", ingestTask.getStream().getId(), ingestTask.getIngestTaskStatus());
         }
