@@ -35,7 +35,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     @Value("${site-coordinator.managementplane.url.state:internal/api/v1/streams/}")
     private String stateUrl;
 
-    @Value("${site-coordinator.managementplane.url.state:internal/api/v1/metrics}")
+    @Value("${site-coordinator.managementplane.url.metrics:internal/api/v1/metrics}")
     private String metricsUrl;
 
     @Value("${site-coordinator.managementplane.url.bootstrap:internal/api/v1/%s/init}")

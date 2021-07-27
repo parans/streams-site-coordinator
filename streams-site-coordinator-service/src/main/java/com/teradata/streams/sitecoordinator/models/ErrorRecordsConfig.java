@@ -5,8 +5,6 @@ import java.util.List;
 
 import com.teradata.streams.sitecoordinator.dto.stream.RecordErrorHandlingConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
-import com.teradata.streams.sitecoordinator.util.SqlTypeUtil;
 
 public class ErrorRecordsConfig {
     

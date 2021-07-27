@@ -57,10 +57,10 @@ import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
 public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private static final Logger logger = LoggerFactory.getLogger(AwsWorkerOrchestratorService.class);
 
-    @Value("${site-coordinator.site.region:us-west-1}")
+    @Value("${site-coordinator.site.region:}")
     private String region;
     
-    @Value("${site-coordinator.site.cluster:streams-temp}")
+    @Value("${site-coordinator.site.cluster:}")
     private String ecsCluster;
     
     @Value("${site-coordinator.site.launchType:EC2}")
@@ -78,13 +78,13 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.worker.task.role:workerTaskExecutionRole}")
     private String taskRoleArn;
     
-    @Value("${site-coordinator.site.worker.image:839396675571.dkr.ecr.us-west-1.amazonaws.com/streams-ingest-worker}")
+    @Value("${site-coordinator.site.worker.image:}")
     private String ingestWorkerImageName;
     
-    @Value("${site-coordinator.site.worker.tag:ecsv0}")
+    @Value("${site-coordinator.site.worker.tag:}")
     private String ingestWorkerImageTag;
     
-    @Value("${site-coordinator.site.url:http://ec2-54-183-192-237.us-west-1.compute.amazonaws.com/}")
+    @Value("${site-coordinator.site.url:}")
     private String siteUrl;
     
     @Value("${site-coordinator.site.ecsTaskWaitMs:5000}")
@@ -150,8 +150,6 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     public static final String TYPE = "type";
 
     public static final String WORKER_JAVA_OPTIONS = "JDK_JAVA_OPTIONS";
-
-    public static final String CLOUDWATCH_ENABLED = "CLOUDWATCH_ENABLED";
 
     private static final Tag INGEST_WORKER_TAG = new Tag().withKey(TYPE).withValue(IW_TASK);
     
@@ -225,11 +223,6 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             .withValue(ingestWorkerJavaFlags);
         kValuePairs.add(kvPair);
 
-        kvPair = new KeyValuePair()
-            .withName(CLOUDWATCH_ENABLED)
-            .withValue(Boolean.toString(cloudWatchEnabled));
-        kValuePairs.add(kvPair);
-            
        List<MountPoint> mountPoints = new LinkedList<>();
         
         MountPoint mp = new MountPoint()
