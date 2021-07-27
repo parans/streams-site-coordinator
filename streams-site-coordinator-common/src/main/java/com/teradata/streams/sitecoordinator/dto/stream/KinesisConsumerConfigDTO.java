@@ -18,4 +18,9 @@ public class KinesisConsumerConfigDTO {
     public void setShardOffsets(Map<String, Long> shardOffsets) {
         this.shardOffsets = shardOffsets;
     }
+    
+    public Map<String, Long> getShardOffsets() {
+        return shardOffsets;
+    }
+
 }

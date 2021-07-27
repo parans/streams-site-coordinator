@@ -20,6 +20,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -575,6 +580,138 @@ class StreamValidationServiceTest {
 				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
 
 		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
+	}
+	
+	@Test
+	void testValidateErrorTableColumnConfigAcceptsValidStream() throws Exception {
+		Stream stream = MockModels.getInstance().getStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("RecordTimestamp", "TIMESTAMP", 0, 
+				false, null, null, 0);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("Contents", "BLOB", 0, 
+				false, null, null, 1024);
+		DBTableColumnMetadata column3 = new DBTableColumnMetadata("Topic", "VARCHAR", 0, 
+				false, null, null, 36);
+		DBTableColumnMetadata column4 = new DBTableColumnMetadata("Partition", "VARCHAR", 0,
+				false, null, null, 16);
+		DBTableColumnMetadata column5 = new DBTableColumnMetadata("Offset", "VARCHAR", 0, 
+				false, null, null, 36);
+		DBTableColumnMetadata column6 = new DBTableColumnMetadata("StreamId", "VARCHAR", 0, 
+				false, null, null, 64);
+		DBTableColumnMetadata column7 = new DBTableColumnMetadata("ErrorType", "VARCHAR", 0,
+				false, null, null, 64);
+		DBTableColumnMetadata column8 = new DBTableColumnMetadata("ErrorMessage", "VARCHAR", 0, 
+				false, null, null, 255);
+		
+		dbColumns.addAll(List.of(column1, column2, column3, column4, column5, column6, column7, column8));
+		
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("ERROR_RECORDS_TABLE"));
+		
+		assertDoesNotThrow(() -> validationService.validateErrorTableColumnConfig(stream));
+	}
+	
+	@Test
+	void testValidateErrorTableColumnIsOkWhenStreamDoesNotHaveErrorConfig() throws Exception {
+		Stream stream = MockModels.getInstance().getStreamWithPlanAndNoErrorConfig();
+		StreamValidationService validationService = spy(streamValidationService);
+		assertDoesNotThrow(() -> validationService.validateErrorTableColumnConfig(stream));
+	}
+	
+	@Test
+	void testValidateErrorTableColumnThrowsInvalidConfigExceptionWhenErrorTableIsWrong() throws Exception {
+		Stream stream = MockModels.getInstance().getStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("ERROR_RECORDS_TABLE"));
+
+		assertThrows(InvalidConfigException.class, 
+				() -> validationService.validateErrorTableColumnConfig(stream));
+	}
+	
+	@Test
+	void testGetTableColumnMetadataThrowsInvalidConfigExceptionWhenSqlExceptionIsThrown() throws Exception {
+		Stream stream = MockModels.getInstance().getStreamWithPlan();
+		String tableName = "table";
+		when(databaseConnectionPool.getFreshJDBCConnection(any(), any()))
+				.thenThrow(SQLException.class);
+
+		assertThrows(InvalidConfigException.class, 
+				() -> streamValidationService.getTableColumnMetadata(stream, tableName));
+	}
+	
+	@Test
+	void testGetTableColumnMetadataReturnsColumnMetadata() throws Exception {
+		Stream stream = MockModels.getInstance().getStreamWithPlan();
+		String user = "\"user1\"";
+		String tableName = "\"table\"";
+		String selectQuery = String.format("Select * from %s.%s", user, tableName);
+		String helpQuery = String.format("help table %s.%s", user, tableName);
+		String primaryIndexQuery = String.format("select ColumnName from DBC.IndicesV where uniqueflag='Y' " +
+				"and DatabaseName='%s' and TableName='%s'", "user1", "table");
+		
+		Connection mockConnection = mock(Connection.class);
+		
+		PreparedStatement tableStatement = mock(PreparedStatement.class);
+		ResultSet selectStarResultSet = mock(ResultSet.class);
+		ResultSetMetaData rsMetadata = mock(ResultSetMetaData.class);
+		
+		PreparedStatement helpStatement = mock(PreparedStatement.class);
+		ResultSet helpTableResultSet = mock(ResultSet.class);
+		
+		PreparedStatement indexStatement = mock(PreparedStatement.class);
+		ResultSet primaryIndexResultSet = mock(ResultSet.class);
+		
+		when(databaseConnectionPool.getFreshJDBCConnection(any(), any()))
+				.thenReturn(mockConnection);
+		when(mockConnection.prepareStatement(selectQuery))
+				.thenReturn(tableStatement);
+		when(mockConnection.prepareStatement(helpQuery))
+				.thenReturn(helpStatement);
+		when(mockConnection.prepareStatement(primaryIndexQuery))
+				.thenReturn(indexStatement);
+		when(tableStatement.executeQuery())
+				.thenReturn(selectStarResultSet);
+		when(helpStatement.executeQuery())
+				.thenReturn(helpTableResultSet);
+		when(indexStatement.executeQuery())
+				.thenReturn(primaryIndexResultSet);
+		
+		when(selectStarResultSet.getMetaData())
+				.thenReturn(rsMetadata);
+		when(rsMetadata.getColumnCount())
+				.thenReturn(2);
+		when(rsMetadata.getColumnName(1))
+				.thenReturn("column");
+		when(rsMetadata.getColumnTypeName(1))
+				.thenReturn("VARCHAR");
+		when(rsMetadata.getColumnType(1))
+				.thenReturn(0);
+		when(rsMetadata.getPrecision(1))
+				.thenReturn(1024);
+		when(rsMetadata.getScale(1))
+				.thenReturn(0);
+		when(rsMetadata.isNullable(1))
+				.thenReturn(ResultSetMetaData.columnNullable);
+		when(rsMetadata.getColumnName(2))
+				.thenReturn("column2");
+		when(rsMetadata.getColumnTypeName(2))
+				.thenReturn("TIMESTAMP");
+		when(rsMetadata.getColumnType(2))
+				.thenReturn(0);
+		when(rsMetadata.getPrecision(2))
+				.thenReturn(0);
+		when(rsMetadata.getScale(2))
+				.thenReturn(0);
+		when(rsMetadata.isNullable(2))
+				.thenReturn(ResultSetMetaData.columnNoNulls);
+		
+		List<DBTableColumnMetadata> columnMetadata 
+				= streamValidationService.getTableColumnMetadata(stream, "table");
+		assertEquals(2, columnMetadata.size());
 	}
 
 }

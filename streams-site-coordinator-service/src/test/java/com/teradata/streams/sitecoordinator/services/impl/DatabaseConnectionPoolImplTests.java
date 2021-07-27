@@ -7,8 +7,8 @@ import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
+
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
-import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.services.scheduler.DatabaseIngestSchedulerImpl;
 import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
@@ -16,8 +16,8 @@ import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask;
 import com.teradata.streams.sitecoordinator.services.scheduler.TaskQueue;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.apache.commons.lang3.NotImplementedException;
 import org.apache.commons.lang3.tuple.Pair;
-import org.junit.Ignore;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -31,12 +31,10 @@ import org.springframework.test.context.ActiveProfiles;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.time.Clock;
-import java.time.Duration;
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Random;
-import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -51,7 +49,7 @@ import static org.mockito.Mockito.*;
 @ActiveProfiles("test")
 @SpringBootTest(classes = ApplicationLauncher.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-public class DatabaseConnectionPoolImplTests {
+class DatabaseConnectionPoolImplTests {
 
     @Autowired
     DatabaseConnectionPoolImpl dbConnectionPool;
@@ -92,7 +90,7 @@ public class DatabaseConnectionPoolImplTests {
     }
 
     @Test
-    public void testGetJdbcConnectionUptoLimit() throws SQLException, IOException, DBPoolConnectionLimitException, InvalidConnectionStateException {
+    void testGetJdbcConnectionUptoLimit() throws SQLException, IOException, DBPoolConnectionLimitException, InvalidConnectionStateException {
         Connection connection = mock(Connection.class);
         IntStream.range(0, 20).forEach(i -> {
             try {
@@ -116,7 +114,7 @@ public class DatabaseConnectionPoolImplTests {
     }
 
     @Test
-    public void testGetJdbcConnectionReleaseConnection() throws SQLException, IOException, DBPoolConnectionLimitException, InvalidConnectionStateException {
+    void testGetJdbcConnectionReleaseConnection() throws SQLException, IOException, DBPoolConnectionLimitException, InvalidConnectionStateException {
         Connection connection = mock(Connection.class);
         List<Pair<Stream, Connection>> queue = new LinkedList<>();
         IntStream.range(0, 20).forEach(i -> {
@@ -146,6 +144,29 @@ public class DatabaseConnectionPoolImplTests {
 
         Connection conn = spyDbConnectionPool.getJDBCConnection(stream);
         Assertions.assertEquals(connection, conn);
+    }
+    
+    @Test
+    void testGetFreshJDBCConnectionThrowsExceptionDuringTest() {
+        String streamId = "stream123";
+        TeradataConnectionConfDTO dto = new TeradataConnectionConfDTO();
+        dto.setExtraConnectionProperties(Collections.emptyMap());
+        dto.setHost("host");
+        dto.setLogmech("td2");
+        
+        assertThrows(SQLException.class, 
+                () -> spyDbConnectionPool.getFreshJDBCConnection(streamId, dto));
+    }
+    
+    @Test
+    void testGetFreshJDBCConnectionOnlySupportstd2() {
+        String streamId = "stream123";
+        TeradataConnectionConfDTO dto = new TeradataConnectionConfDTO();
+        dto.setExtraConnectionProperties(Collections.emptyMap());
+        dto.setLogmech("ldap");
+        
+        assertThrows(NotImplementedException.class, 
+                () -> spyDbConnectionPool.getFreshJDBCConnection(streamId, dto));
     }
 
     @Test

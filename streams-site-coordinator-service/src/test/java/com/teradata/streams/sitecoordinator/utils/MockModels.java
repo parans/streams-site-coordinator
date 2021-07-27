@@ -74,6 +74,15 @@ public class MockModels {
 		stream.setStreamAllocationPlan(getPlan(stream.getId()));
 		return stream;
 	}
+	
+	public StreamResource getStreamWithPlanAndNoErrorConfig() throws IOException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		startStreamRequestDTO.setRecordErrorHandlingConfig(null);
+		StreamResource stream = new StreamResource(startStreamRequestDTO);
+		stream.setStreamAllocationPlan(getPlan(stream.getId()));
+		return stream;
+	}
+	
 	public StreamAllocationPlan getPlan(String streamId){
 		StreamAllocationPlan sap = new StreamAllocationPlan(
 				streamId,

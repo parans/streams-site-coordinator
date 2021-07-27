@@ -101,7 +101,14 @@
                             interceptors/CustomJwtAuthenticationConverter.class</exclude>
                         
                         <!-- Excluding Configuration class -->
-                        <exclude>**/*AppConfig.class</exclude>
+                        <exclude>**/AppConfig*.class</exclude>
+                        <exclude>**/ApplicationLauncher.class</exclude>
+                        
+                        <!-- Excluding examples -->
+                        <exclude>**/sitecoordinator/examples/*.class</exclude>
+                        
+                        <!-- Excluding ErrorAggregatorServiceImpl (may be removed later) -->
+                        <exclude>**/ErrorAggregatorServiceImpl.class</exclude>
 
                     </excludes>
                 </configuration>

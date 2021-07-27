@@ -5,11 +5,13 @@ import com.teradata.streams.api.common.external.constants.StreamAuthorities;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventType;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
+import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
+import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,9 +39,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @SpringBootTest(classes = ApplicationLauncher.class)
 @AutoConfigureMockMvc
-public class StreamControllerTest {
+class StreamControllerTest {
     public static final String METRIC_API_ENDPOINT = "/api/v1/streams/metrics";
     public static final String STOP_STREAM_API_ENDPOINT = "/api/v1/streams/{streamId}/stop";
+    public static final String START_STREAM_API_ENDPOINT = "/api/v1/streams/start";
 
     @MockBean
     private MetricService metricService;
@@ -65,7 +68,7 @@ public class StreamControllerTest {
     }
 
     @Test
-    public void testReportMetric_success_shouldReturn200() throws Exception {
+    void testReportMetric_success_shouldReturn200() throws Exception {
         // Setup
         MetricEventDto dummyMetricEventDto = getDummyMetricEventDto();
         String requestBody = objectMapper.writeValueAsString(dummyMetricEventDto);
@@ -83,7 +86,7 @@ public class StreamControllerTest {
     }
 
     @Test
-    public void testReportMetric_serviceThrowsInvalidRequestException_shouldReturnBadRequest() throws Exception {
+    void testReportMetric_serviceThrowsInvalidRequestException_shouldReturnBadRequest() throws Exception {
         // Setup
         MetricEventDto dummyMetricEventDto = getDummyMetricEventDto();
         String requestBody = objectMapper.writeValueAsString(dummyMetricEventDto);
@@ -114,6 +117,25 @@ public class StreamControllerTest {
         
         verify(streamManager)
                 .stopStream("stream123", StreamStatus.STATE.STOPPED);
+    }
+    
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    void testStartStreamCallsStreamManagerAndReturns202_OnValidStream() throws Exception {
+        StartStreamRequestDTO validStream = MockModels.getInstance().getValidStartStreamDTO();
+        
+        String requestBody = objectMapper.writeValueAsString(validStream);
+        MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders
+                .post(START_STREAM_API_ENDPOINT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody);
+        
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isAccepted())
+                .andReturn();
+        
+        verify(streamManager)
+                .startStream(any());
     }
 
     private MetricEventDto getDummyMetricEventDto() {
