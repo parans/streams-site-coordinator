@@ -5,6 +5,7 @@ import com.amazonaws.services.ecs.model.StopTaskRequest;
 import com.amazonaws.services.ecs.model.StopTaskResult;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
+import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.IngestWorkerAction;
@@ -31,6 +32,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -45,7 +47,7 @@ import static org.mockito.Mockito.when;
 		properties = { "site-coordinator.stream.orchestrator.platform=dummy",
                         "site-coordinator.site.bootstrap.enabled:false" })
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-public class WorkerManagerImplTest {
+class WorkerManagerImplTest {
 	private final static Logger logger = LoggerFactory.getLogger(WorkerManagerImplTest.class);
 
 	@Autowired
@@ -53,8 +55,6 @@ public class WorkerManagerImplTest {
 
 	@Autowired
 	SiteManager siteManager;
-
-
 
 	String SITE_ID = UUID.randomUUID().toString();
 
@@ -64,7 +64,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testFetchConfig() throws InvalidConfigException, IOException {
+	void testFetchConfig() throws InvalidConfigException, IOException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 
@@ -75,7 +75,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testFetchInvalidConfig() throws IOException, InvalidConfigException {
+	void testFetchInvalidConfig() throws IOException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 
@@ -87,7 +87,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testBindException() throws IOException, InvalidConfigException {
+	void testBindException() throws IOException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		assertThrows(InvalidConfigException.class, () -> workerManager.getUnboundedWorker("random"));
@@ -106,7 +106,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testCheckWorkerHealth() throws IOException, InvalidConfigException {
+	void testCheckWorkerHealth() throws IOException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		Worker w = workerManager.getUnboundedWorker(stream.getId());
@@ -120,13 +120,13 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testIngestWorkerStopActionBuilder() {
+	void testIngestWorkerStopActionBuilder() {
 		IngestWorkerStopAction ingestWorkerStopAction = new IngestWorkerStopAction(SITE_ID,"worker0");
 		assertEquals("stop",ingestWorkerStopAction.getAction());
 	}
 
 	@Test
-	public void testIngestWorkerReportConsumeNoErrorCount() throws InvalidConfigException, IOException, InvalidStreamStateException {
+	void testIngestWorkerReportConsumeNoErrorCount() throws InvalidConfigException, IOException, InvalidStreamStateException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
@@ -143,7 +143,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testIngestWorkerReportConsumeWithErrorCount() throws InvalidConfigException, IOException, InvalidStreamStateException {
+	void testIngestWorkerReportConsumeWithErrorCount() throws InvalidConfigException, IOException, InvalidStreamStateException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
@@ -160,7 +160,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testIngestWorkerReportConsumeNoDataCount() throws InvalidConfigException, IOException, InvalidStreamStateException {
+	void testIngestWorkerReportConsumeNoDataCount() throws InvalidConfigException, IOException, InvalidStreamStateException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
@@ -177,7 +177,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testIngestWorkerReportConsumeNoDataNoError() throws InvalidConfigException, IOException, InvalidStreamStateException {
+	void testIngestWorkerReportConsumeNoDataNoError() throws InvalidConfigException, IOException, InvalidStreamStateException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
@@ -194,7 +194,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testIngestWorkerReportConsumeError() throws InvalidConfigException, IOException, InvalidStreamStateException {
+	void testIngestWorkerReportConsumeError() throws InvalidConfigException, IOException, InvalidStreamStateException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
@@ -209,9 +209,31 @@ public class WorkerManagerImplTest {
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
 		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
 	}
+	
+	@Test
+	void testReportStatus() throws Exception {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		
+		String streamId = "demostream";
+		String workerId = "worker0";
+		
+		ConsumeTaskStatusDTO consumeTaskStatus = new ConsumeTaskStatusDTO();
+		consumeTaskStatus.setStreamId(stream.getId());
+		consumeTaskStatus.setConsumeStatus(ConsumeTaskStatusDTO.Status.ERROR);
+		consumeTaskStatus.setIngestReadyCount(0);
+		consumeTaskStatus.setErrorCount(0);
+		TaskRequestDTO dto = new TaskRequestDTO();
+		dto.setIngestWorkerId(workerId);
+		dto.setConsumeTaskStatus(consumeTaskStatus);
+		
+		assertDoesNotThrow(() -> workerManager.reportStatus(dto));
+		
+		siteManager.unregisterStream(streamId);
+	}
 
 	@Test
-	public void testCheckWorkerHealth_destroy_inactive_worker_success() throws IOException, InvalidConfigException {
+	void testCheckWorkerHealth_destroy_inactive_worker_success() throws IOException, InvalidConfigException {
 		// Implement mock for stopTask
 
 		SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
@@ -237,7 +259,7 @@ public class WorkerManagerImplTest {
 	}
 
 	@Test
-	public void testCheckWorkerHealth_destroy_inactive_worker_failure() throws IOException, InvalidConfigException {
+	void testCheckWorkerHealth_destroy_inactive_worker_failure() throws IOException, InvalidConfigException {
 		// Implement mock for stopTask
 
 		SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
@@ -258,4 +280,57 @@ public class WorkerManagerImplTest {
 		workerManager.checkWorkerHealth();
 		verify(AwsWorkerOrchestratorServiceTest.amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
 	}
+	
+	@Test
+	void testSubmitActionThrowsInvalidStreamStateExceptionWhenWorkerIsNotFound() throws Exception {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		
+		String streamId = "demostream";
+		String workerId = "workerId";
+		IngestWorkerAction action = new IngestWorkerStopAction(streamId, workerId);
+		assertThrows(InvalidStreamStateException.class, () -> workerManager.submitAction(action));
+		
+		siteManager.unregisterStream(streamId);
+	}
+	
+	@Test
+	void testFetchActionsThrowsInvalidStreamStateExceptionWhenWorkerIsNotFound() throws Exception {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+
+		String streamId = "demostream";
+		String workerId = "workerId";
+		assertThrows(InvalidStreamStateException.class, () -> workerManager.fetchActions(streamId, workerId));
+
+		siteManager.unregisterStream(streamId);
+	}
+	
+	@Test
+	void testGetActiveWorkersReturnsRegisteredWorkers() throws Exception {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		String streamId = "demostream";
+		
+		List<Worker> workers = workerManager.getActiveWorkers(streamId);
+		assertTrue(workers.isEmpty());
+		
+		siteManager.unregisterStream(streamId);
+	}
+	
+	@Test
+	void testGetStreamIfValidThrowsInvalidStreamStateExceptionWhenStreamIsStopped() throws Exception {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.STOPPED);
+		String streamId = "demostream";
+		String workerId = "workerId";
+		IngestWorkerAction action = new IngestWorkerStopAction(streamId, workerId);
+		
+		assertThrows(InvalidStreamStateException.class, () -> workerManager.submitAction(action));
+
+		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
+		siteManager.unregisterStream(streamId);
+	}
+	
 }
