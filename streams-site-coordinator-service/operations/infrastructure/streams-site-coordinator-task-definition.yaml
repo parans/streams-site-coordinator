@@ -108,30 +108,22 @@ Resources:
               Value: !Ref 'AWS::Region'
             - Name: SITE-COORDINATOR.SITE.WORKER.IMAGE
               Value: !Sub '${DockerImageAccountId}.dkr.ecr.${DockerRepoRegion}.amazonaws.com/${Environment}/${WorkerImage}'
-            - Name: SITE-COORDINATOR.STREAM.ORCHESTRATOR.PLATFORM
-              Value: 'AWS'
             - Name: SPRING_PROFILES_ACTIVE
               Value: !Ref 'Environment'
             - Name: AWS.SECRETSMANAGER.ENABLED
               Value: 'true'
             - Name: SITE-COORDINATOR_SITE_WORKER_TAG
               Value: !Ref 'WorkerImageVersion'
-            - Name: SITE-COORDINATOR_SITE_WORKER_MEMORY
-              Value: 1024
             - Name: CONTROL-PLANE.URL
               Value: !Sub 'https://coordinator-manager.${Environment}.streams.teradatacloud.io/'
             - Name: SITE-COORDINATOR.MANAGEMENTPLANE.URL
               Value: !Sub 'https://coordinator-manager.${Environment}.streams.teradatacloud.io/'
-            - Name: SITE-COORDINATOR.SITE.ECSTASKCREATIONWAITCOUNT
-              Value: 12
             - Name: SITE-COORDINATOR.SITE.URL
               Value: !Sub 'https://${LoadBalancerUrl}'
             - Name: SITE-COORDINATOR.SITE.WORKER.EXECUTION.ROLE
               Value: !Ref 'SiteCoordinatorExecutionRole'
             - Name: SITE-COORDINATOR.SITE.WORKER.TASK.ROLE
               Value: !Ref 'SiteCoordinatorTaskRole'
-            - Name: SITE-COORDINATOR.STREAM.WORKER.WORKERACTIVECHECKINTERVALSECONDS
-              Value: 300
             - Name: SITE-COORDINATOR.SITE.WORKER.CAPACITY-PROVIDER
               Value: !Sub 'streams-capacity-provider-${SiteIdLowerCase}'
             - Name: SITE-COORDINATOR.SITE.ID

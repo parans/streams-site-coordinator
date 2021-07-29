@@ -66,10 +66,10 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.launchType:EC2}")
     private String ecsLaunchType;
     
-    @Value("${site-coordinator.site.worker.cpus:1024}")
+    @Value("${site-coordinator.site.worker.cpus:2048}")
     private String cpus;
     
-    @Value("${site-coordinator.site.worker.memory:256}")
+    @Value("${site-coordinator.site.worker.memory:2048}")
     private String memory;
     
     @Value("${site-coordinator.site.worker.execution.role:workerTaskExecutionRole}")
@@ -125,9 +125,6 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     @Value("${site-coordinator.site.worker.buffer.sizing.factor:1}")
     private int workerBufferSizingFactor;
-
-    @Value("${site-coordinator.stream.cloudwatch.enabled:false}")
-    private boolean cloudWatchEnabled;
     
     public static final String IW_TASK = "ingest-worker";
     
