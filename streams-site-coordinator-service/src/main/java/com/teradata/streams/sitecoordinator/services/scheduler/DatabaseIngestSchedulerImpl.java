@@ -192,23 +192,24 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
      * @return
      */
     private void work(final IngestTask ingestTask, final Connection connection) {
-        logger.debug("work() - begin execution, streamId: {}", ingestTask.getStream().getId());
-        
-         //This call does the actual work
-        ingestTask.execute(connection);
-
-         //Release the resource back into the pool
-        connectionPool.release(ingestTask.getStream(), connection);
-
-        logger.debug("work() - end execution, streamId: {}", ingestTask.getStream().getId());
-
-         //Set the status of the task to WAITING after execute, Do not put back into the
-         //ready queue yet
         try {
+            logger.debug("work() - begin execution, streamId: {}", ingestTask.getStream().getId());
+
+            //This call does the actual work
+            ingestTask.execute(connection);
+
+            logger.debug("work() - end execution, streamId: {}", ingestTask.getStream().getId());
+
+            //Set the status of the task to WAITING after execute, Do not put back into the
+            //ready queue yet
             ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
         } catch (InvalidStateException e) {
-            logger.error("Invalid state, streamId: {}, error: {}", ingestTask.getStream().getId(), e);
-            return;
+            logger.error("Invalid state, streamId: {}, error: {}", ingestTask.getStream().getId(), e.getMessage());
+        } catch (Throwable t) {
+            logger.error("Error in work for stream: {}:{}", ingestTask.getStream().getId(), t);
+        } finally {
+            //Release the resource back into the pool
+            connectionPool.release(ingestTask.getStream(), connection);
         }
 
         if (ingestTask.isTerminated()) {
