@@ -130,7 +130,7 @@ pipeline {
                     docker login -u $STREAMS_SERVICE_CRED_USR -p $ARTIFACTORY_API_KEY sdartifact.td.teradata.com:7002
                     
                     set +x
-                    mvn -Dartifactory.username=$ARTIFACTORY_API_USER -Dartifactory.password=$ARTIFACTORY_API_KEY clean install
+                    mvn -Dartifactory.username=$ARTIFACTORY_API_USER -Dartifactory.password=$ARTIFACTORY_API_KEY -P jenkins clean install
                     
                     docker images | grep "streams-site-coordinator-service" | grep "SNAPSHOT" | sort -k2
                     
