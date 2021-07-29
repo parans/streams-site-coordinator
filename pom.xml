@@ -16,6 +16,23 @@
         <module>streams-site-coordinator-client</module>
         <module>streams-site-coordinator-service</module>
     </modules>
+    <profiles>
+        <profile>
+            <id>localBuild</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <properties>
+                <streams.s3.phase>none</streams.s3.phase>
+            </properties>
+        </profile>
+        <profile>
+            <id>jenkins</id>
+            <properties>
+                <streams.s3.phase>package</streams.s3.phase>
+            </properties>
+        </profile>
+    </profiles>
 
     <scm>
         <url>https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git</url>
