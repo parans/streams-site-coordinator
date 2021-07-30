@@ -150,13 +150,16 @@ public class StreamManagerImpl implements StreamManager {
         logger.info("stopStream() begin - streamId: {}", streamId);
         // Get validated stream
         final Stream stream = siteManager.getStream(streamId);
+
+        // 1. Terminate the ingest task for this stream (scheduler will no longer schedule an ingest task for this stream)
+        this.dataIngestScheduler.signalTerminate(streamId);
         
-        // Async - Start Stream
+        // Async - Stop Stream
         Runnable stopStreamTask = () -> {
             try {
                 stopStreamSequence(stream, state);
             } catch (Exception e) {
-                // Stop Stream Task is async.Just log the error here.
+                // Stop Stream Task is async.  Just log the error here.
                 // We are not checking the status of stopStreamTask as of now.
                 // There is no use of rethrowing this error
                 logger.error("stopStream() - FAILED to stop stream streamId: {}, error: {}", streamId, e);
@@ -178,9 +181,7 @@ public class StreamManagerImpl implements StreamManager {
             throw new InvalidStreamStateException("Cannot stop a stream using status: " + state.name() + ", streamId: " + streamId);
         }
         
-        logger.info("stopStreamAction() begin - streamId: {}", streamId);
-        // 1. Remove scheduled tasks for the worker
-        this.dataIngestScheduler.signalTerminate(streamId);
+        logger.info("stopStreamAction() begin the stop stream sequence - streamId: {}", streamId);
         // 2. Invalidate Stream with Site Manager - this invalidates workers too
         this.siteManager.unregisterStream(streamId);
         // 3. Deallocate Provisioned Containers for the Stream
