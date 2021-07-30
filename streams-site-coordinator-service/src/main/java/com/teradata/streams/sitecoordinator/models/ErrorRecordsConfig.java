@@ -16,15 +16,14 @@ public class ErrorRecordsConfig {
         this.recordErrorHandlingConfigDTO = recordErrorHandlingConfigDTO;
 
         List<RecordFieldTranslationRuleDTO> transformationRules = new ArrayList<>();
-        transformationRules.add(new RecordFieldTranslationRuleDTO("RecordTimestamp", "TIMESTAMP", true, 0));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("Contents", "BLOB", true, 1024_000));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("Topic", "VARCHAR", true, 36));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("Partition", "VARCHAR", true, 16));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("Offset", "VARCHAR", true, 36));
-        transformationRules.add(new RecordFieldTranslationRuleDTO("StreamId", "VARCHAR", true, 64));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("RecordTimestamp", "TIMESTAMP", true, 10));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("Contents", "BLOB", true, 2097088000));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("Topic", "VARCHAR", true, 255));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("Partition", "VARCHAR", true, 128));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("Offset", "VARCHAR", true, 128));
+        transformationRules.add(new RecordFieldTranslationRuleDTO("StreamId", "VARCHAR", true, 36));
         transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorType", "VARCHAR", true, 64));
         transformationRules.add(new RecordFieldTranslationRuleDTO("ErrorMessage", "VARCHAR", true, 255));
-        //transformationRules.add(new RecordFieldTranslationRuleDTO("BatchId", "VARCHAR", true, 36));
         this.transformationRules = transformationRules;
     }
 

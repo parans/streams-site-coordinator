@@ -587,17 +587,17 @@ class StreamValidationServiceTest {
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
 		DBTableColumnMetadata column1 = new DBTableColumnMetadata("RecordTimestamp", "TIMESTAMP", 0, 
-				false, null, null, 0);
+				false, null, null, 10);
 		DBTableColumnMetadata column2 = new DBTableColumnMetadata("Contents", "BLOB", 0, 
-				false, null, null, 1024);
+				false, null, null, 2097088000);
 		DBTableColumnMetadata column3 = new DBTableColumnMetadata("Topic", "VARCHAR", 0, 
-				false, null, null, 36);
+				false, null, null, 255);
 		DBTableColumnMetadata column4 = new DBTableColumnMetadata("Partition", "VARCHAR", 0,
-				false, null, null, 16);
+				false, null, null, 128);
 		DBTableColumnMetadata column5 = new DBTableColumnMetadata("Offset", "VARCHAR", 0, 
-				false, null, null, 36);
+				false, null, null, 128);
 		DBTableColumnMetadata column6 = new DBTableColumnMetadata("StreamId", "VARCHAR", 0, 
-				false, null, null, 64);
+				false, null, null, 36);
 		DBTableColumnMetadata column7 = new DBTableColumnMetadata("ErrorType", "VARCHAR", 0,
 				false, null, null, 64);
 		DBTableColumnMetadata column8 = new DBTableColumnMetadata("ErrorMessage", "VARCHAR", 0, 
