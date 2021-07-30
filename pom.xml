@@ -24,12 +24,16 @@
             </activation>
             <properties>
                 <streams.s3.phase>none</streams.s3.phase>
+                <skipDownloadLicenses>true</skipDownloadLicenses>
+                <dockerfile.skip>true</dockerfile.skip>
             </properties>
         </profile>
         <profile>
             <id>jenkins</id>
             <properties>
                 <streams.s3.phase>package</streams.s3.phase>
+                <skipDownloadLicenses>false</skipDownloadLicenses>
+                <dockerfile.skip>false</dockerfile.skip>
             </properties>
         </profile>
     </profiles>
