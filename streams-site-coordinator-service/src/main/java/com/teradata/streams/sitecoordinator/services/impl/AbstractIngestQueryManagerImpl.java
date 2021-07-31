@@ -4,15 +4,12 @@ import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.teradata.streams.sitecoordinator.exceptions.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
-import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
-import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DataIngestQueryManager;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
@@ -58,7 +55,9 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
             streamRuntimeError = StreamRuntimeError.CONNECTION_ERROR;
         } catch (IngestExecutionException ingestExecutionException) {
             logger.warn("Ingest task failed - streamId: {}, error: {}", streamId, ingestExecutionException);
-            streamRuntimeError = StreamRuntimeError.INGEST_ERROR;
+            streamRuntimeError = ingestExecutionException.getSqlErrorCode() == SQLEErrorCodes.ERROR_CODE_9134.getValue() ?
+                    StreamRuntimeError.RETRYABLE_INGEST_ERROR :
+                    StreamRuntimeError.INGEST_ERROR;
         } catch (Throwable throwable) {
             logger.warn("Ingest task failed with unchecked exception - streamId: {}, error: {}", streamId, throwable);
             streamRuntimeError = StreamRuntimeError.UNCHECKED_ERROR;

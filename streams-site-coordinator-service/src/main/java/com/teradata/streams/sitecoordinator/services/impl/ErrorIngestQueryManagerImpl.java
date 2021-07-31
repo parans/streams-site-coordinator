@@ -60,7 +60,7 @@ public class ErrorIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl 
             return rowsUpdated;
         } catch (SQLException sqlException) {
             throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s",
-                    sqlException.getErrorCode(),sqlException.getSQLState()), sqlException);
+                    sqlException.getErrorCode(),sqlException.getSQLState()), sqlException.getErrorCode(), sqlException);
         }
     }
 

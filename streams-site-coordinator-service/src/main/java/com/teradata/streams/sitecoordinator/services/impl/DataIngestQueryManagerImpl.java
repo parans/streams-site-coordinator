@@ -82,7 +82,7 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
         } catch (SQLException sqlException) {
             logger.error("Failed to execute Ingest - INSERT SELECT, streamId: {}, errorCode: {} error: {}", streamId, sqlException.getErrorCode(),sqlException.getSQLState(), sqlException);
             throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s",
-                    sqlException.getErrorCode(),sqlException.getSQLState()), sqlException);
+                    sqlException.getErrorCode(),sqlException.getSQLState()), sqlException.getErrorCode(), sqlException);
         } catch (Exception ex) {
             // This is unlikely to be reached. In order to time the execution of the prepared statement with Micrometer,
             // Micrometer requires executeUpdate() to be wrapped in a Callable and Callable may throw an Exception.
