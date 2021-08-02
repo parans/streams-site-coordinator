@@ -85,6 +85,11 @@ Parameters:
     Type: Number
     Default: 443
 
+  DefaultVolumeSize:
+    Description: The default volume size, in GiBs.
+    Type: Number
+    Default: 60
+
   SSHKey:
     Description: Key pair to connect with EC2 instance
     Type: String
@@ -132,6 +137,11 @@ Resources:
         - !Ref 'IntraComSecurityGroupId'
         - !Ref 'ICSecurityGroupId'
       IamInstanceProfile: !Ref 'SiteCoordinatorInstanceProfile'
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: !Ref 'DefaultVolumeSize'
+            VolumeType: "gp3"
       UserData: !Base64
         'Fn::Join':
           - ''
