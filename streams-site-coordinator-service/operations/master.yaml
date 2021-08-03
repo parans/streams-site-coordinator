@@ -70,7 +70,7 @@ Parameters:
 Mappings:
   EnvProperties:
     "dev":
-      "DesiredSCTaskCapacity": 1,
+      "DesiredSCTaskCapacity": 1
       "DesiredHostCount": 2
       "MaxSize": 2
       "InstanceType": "c5n.xlarge"
@@ -83,7 +83,7 @@ Mappings:
       "CPU": 4096
       "Memory": 8192
     "stable":
-      "DesiredSCTaskCapacity": 1,
+      "DesiredSCTaskCapacity": 1
       "DesiredHostCount": 2
       "MaxSize": 2
       "InstanceType": "c5n.xlarge"
@@ -96,7 +96,7 @@ Mappings:
       "CPU": 4096
       "Memory": 8192
     "preprod":
-      "DesiredSCTaskCapacity": 1,
+      "DesiredSCTaskCapacity": 1
       "DesiredHostCount": 2
       "MaxSize": 2
       "InstanceType": "c5n.2xlarge"
@@ -109,7 +109,7 @@ Mappings:
       "CPU": 8192
       "Memory": 16384
     "prod":
-      "DesiredSCTaskCapacity": 1,
+      "DesiredSCTaskCapacity": 1
       "DesiredHostCount": 2
       "MaxSize": 2
       "InstanceType": "c5n.2xlarge"
