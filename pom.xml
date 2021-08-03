@@ -26,6 +26,7 @@
                 <streams.s3.phase>none</streams.s3.phase>
                 <skipDownloadLicenses>true</skipDownloadLicenses>
                 <dockerfile.skip>true</dockerfile.skip>
+                <license.skip>none</license.skip>
             </properties>
         </profile>
         <profile>
@@ -34,6 +35,7 @@
                 <streams.s3.phase>package</streams.s3.phase>
                 <skipDownloadLicenses>false</skipDownloadLicenses>
                 <dockerfile.skip>false</dockerfile.skip>
+                <license.skip>process-sources</license.skip>
             </properties>
         </profile>
     </profiles>
@@ -73,6 +75,7 @@
         <unit-tests.min-method-coverage>0.0</unit-tests.min-method-coverage>
         <unit-tests.min-class-coverage>0.0</unit-tests.min-class-coverage>
         <streams.s3.phase>package</streams.s3.phase>
+        <license.skip>process-sources</license.skip>
     </properties>
 
     <dependencies>
@@ -242,6 +245,7 @@
                 <executions>
                     <execution>
                         <id>aggregate-download-licenses</id>
+                        <phase>${license.skip}</phase>
                         <goals>
                             <goal>aggregate-download-licenses</goal>
                         </goals>
