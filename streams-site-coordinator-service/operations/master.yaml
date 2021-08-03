@@ -70,7 +70,8 @@ Parameters:
 Mappings:
   EnvProperties:
     "dev":
-      "DesiredCapacity": 1
+      "DesiredSCTaskCapacity": 1,
+      "DesiredHostCount": 2
       "MaxSize": 2
       "InstanceType": "c5n.xlarge"
       "DockerImageAccountId": "839396675571"
@@ -82,7 +83,8 @@ Mappings:
       "CPU": 4096
       "Memory": 8192
     "stable":
-      "DesiredCapacity": 1
+      "DesiredSCTaskCapacity": 1,
+      "DesiredHostCount": 2
       "MaxSize": 2
       "InstanceType": "c5n.xlarge"
       "DockerImageAccountId": "839396675571"
@@ -94,7 +96,8 @@ Mappings:
       "CPU": 4096
       "Memory": 8192
     "preprod":
-      "DesiredCapacity": 1
+      "DesiredSCTaskCapacity": 1,
+      "DesiredHostCount": 2
       "MaxSize": 2
       "InstanceType": "c5n.2xlarge"
       "DockerImageAccountId": "323454339580"
@@ -106,7 +109,8 @@ Mappings:
       "CPU": 8192
       "Memory": 16384
     "prod":
-      "DesiredCapacity": 1
+      "DesiredSCTaskCapacity": 1,
+      "DesiredHostCount": 2
       "MaxSize": 2
       "InstanceType": "c5n.2xlarge"
       "DockerImageAccountId": "<ProdAccId>"
@@ -169,7 +173,7 @@ Resources:
         DesiredCount: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
-          - 'DesiredCapacity'
+          - 'DesiredHostCount'
         SiteCoordinatorHostPort: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
@@ -237,7 +241,7 @@ Resources:
         DesiredCount: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
-          - 'DesiredCapacity'
+          - 'DesiredSCTaskCapacity'
         SiteCoordinatorContainerPort: !FindInMap
           - 'EnvProperties'
           - !Ref 'Environment'
