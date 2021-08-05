@@ -53,9 +53,8 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     @Override
     public void reportStreamStatus(Stream stream) throws CoordinatorManagerException {
         PostStreamStatusDto postStreamStatusDto = new PostStreamStatusDto();
-
+        StreamStatus streamStatus = stream.getStreamStatus().getCurrentState().get().externalStatus();
         try {
-            StreamStatus streamStatus = stream.getStreamStatus().getCurrentState().get().externalStatus();
             postStreamStatusDto.setStatus(streamStatus);
         } catch (IllegalArgumentException ex) {
             String errorMessage = "Invalid Stream status " + stream.getId();
@@ -71,7 +70,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             String requestBody = JsonUtil.serializeAsString(postStreamStatusDto);
             String url = managementPlaneBaseUrl.concat(stateUrl).concat(stream.getId());
             httpUtil.updateState(requestBody, url);
-            logger.debug("Status updated for stream - {}", stream.getId());
+            logger.debug("Status updated for stream - {}, {}", stream.getId(), streamStatus);
         } catch (URISyntaxException | InterruptedException | IOException e) {
             logger.error("Status not reported for streamId {} due to {} ", stream.getId(), e.getMessage());
             //This is to satisfy sonar, doing as recommended

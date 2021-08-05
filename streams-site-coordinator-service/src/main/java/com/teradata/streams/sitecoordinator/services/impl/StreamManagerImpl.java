@@ -239,6 +239,7 @@ public class StreamManagerImpl implements StreamManager {
                     
             clearStreamError(stream,StreamRuntimeError.CONNECTION_ERROR);
             clearStreamError(stream,StreamRuntimeError.INGEST_ERROR);
+            clearStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
         } else {
             streamStatus.getIngestRetryFailureCount().addAndGet(1);
             handleStreamError(stream,streamRuntimeError);
