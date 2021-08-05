@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.amazonaws.services.ecs.model.*;
+import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
 import org.apache.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -125,7 +126,9 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     @Value("${site-coordinator.site.worker.buffer.sizing.factor:1}")
     private int workerBufferSizingFactor;
-    
+
+    private static String IDEMPOTENCY_ERROR = "idempotent";
+
     public static final String IW_TASK = "ingest-worker";
     
     private static final String SITE_COORDINATOR_URL_ENV = "SITE_COORDINATOR_URL"; 
@@ -320,7 +323,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     }
     
     private Service spawnIngestWorkerTasks(Stream stream,
-            TaskDefinition taskDefinition) throws WorkerOrchestratorException {
+            TaskDefinition taskDefinition) throws WorkerOrchestratorException, StreamIdempotencyException {
 
         String streamId = stream.getId();
         CapacityProviderStrategyItem capacityProviderStrategyItem =
@@ -349,7 +352,13 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             }
             logger.debug("Created ECS service, service/streamId: {}", streamId);
             ecsService = result.getService();
-        } catch (ServerException | ClientException | InvalidParameterException e) {
+        } catch (InvalidParameterException e) {
+            logger.error("Service creation failed, streamId: {}, error: {}", streamId, e);
+            if(e.getMessage().trim().contains(IDEMPOTENCY_ERROR)) {
+                throw new StreamIdempotencyException(e.getErrorMessage(), e);
+            }
+            throw new WorkerOrchestratorException(e.getErrorMessage(), e);
+        } catch (ServerException | ClientException e) {
             logger.error("Service creation failed, streamId: {}, error: {}", streamId, e);
             throw new WorkerOrchestratorException(e.getErrorMessage(), e);
         }
@@ -408,7 +417,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     }
     
     @Override
-    public void spawnWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException {
+    public void spawnWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
         /**
          * At the end of orchestrate step update the status of the task in the control
          * plane to CREATED

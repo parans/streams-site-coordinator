@@ -8,6 +8,7 @@ import java.util.LinkedList;
 import java.util.List;
 
 import com.amazonaws.services.ecs.model.*;
+import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
 import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,7 +67,7 @@ public class AwsWorkerOrchestratorServiceTest {
     }
 
     @Test
-    public void testSpawnWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException {
+    public void testSpawnWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
         
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
@@ -116,7 +117,7 @@ public class AwsWorkerOrchestratorServiceTest {
     }
 
     @Test
-    public void testSpawnWorkers_listTasksThrowsServiceNotFoundException_shouldRetry() throws WorkerOrchestratorException, WorkerTimedWaitException {
+    public void testSpawnWorkers_listTasksThrowsServiceNotFoundException_shouldRetry() throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
         Service service = Mockito.mock(Service.class);

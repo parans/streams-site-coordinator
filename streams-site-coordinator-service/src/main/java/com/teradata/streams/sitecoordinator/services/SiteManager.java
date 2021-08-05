@@ -41,4 +41,11 @@ public interface SiteManager {
      */
     Stream getStream(String streamId) throws  InvalidConfigException;
 
+    /**
+     * Check if a stream with the same id exists
+     * @param streamId
+     * @return
+     */
+    boolean isStreamExists(String streamId);
+
 }

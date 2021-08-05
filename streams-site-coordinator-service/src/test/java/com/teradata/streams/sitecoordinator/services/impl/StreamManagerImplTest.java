@@ -46,7 +46,7 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testStartStream() throws InvalidConfigException, IOException, IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+	void testStartStream() throws InvalidConfigException, IOException, IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -54,7 +54,7 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testStartStreamSequence() throws IOException, InvalidConfigException, IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+	void testStartStreamSequence() throws IOException, InvalidConfigException, IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -62,7 +62,7 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testStopStream()throws IOException, InvalidConfigException, IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+	void testStopStream() throws IOException, InvalidConfigException, IngestSchedulerException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -76,7 +76,7 @@ class StreamManagerImplTest {
 
 	@Test
 	void testStopStreamSequence() throws IOException, InvalidConfigException, IngestSchedulerException, InvalidStreamStateException,
-	WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+			WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException, StreamIdempotencyException {
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
@@ -89,8 +89,8 @@ class StreamManagerImplTest {
 	}
 	
 	@Test
-	void testStopStreamSequenceWithInvalidStreamState() throws IOException, InvalidConfigException, IngestSchedulerException, 
-			InvalidStreamStateException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+	void testStopStreamSequenceWithInvalidStreamState() throws IOException, InvalidConfigException, IngestSchedulerException,
+			InvalidStreamStateException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -100,7 +100,7 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testStreamRuntimeError_unchecked() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, WorkerTimedWaitException {
+	void testStreamRuntimeError_unchecked() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -112,7 +112,7 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testStreamRuntimeError_consume() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException {
+	void testStreamRuntimeError_consume() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -131,7 +131,7 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testStreamRuntimeError_ingest() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException {
+	void testStreamRuntimeError_ingest() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -151,7 +151,7 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testStreamRuntimeError_connection() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException {
+	void testStreamRuntimeError_connection() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());

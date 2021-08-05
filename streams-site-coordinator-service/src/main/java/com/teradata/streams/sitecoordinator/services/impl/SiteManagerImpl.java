@@ -81,5 +81,14 @@ public class SiteManagerImpl implements SiteManager {
         return streamByStreamIdMap.get(streamId);
     }
 
-
+    @Override
+    public boolean isStreamExists(String streamId) {
+        boolean streamExists = true;
+        try {
+            getStream(streamId);
+        } catch (ResourceNotFoundException | InvalidConfigException e) {
+            streamExists = false;
+        }
+        return streamExists;
+    }
 }

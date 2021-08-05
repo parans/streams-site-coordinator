@@ -97,6 +97,10 @@ public class StreamManagerImpl implements StreamManager {
         logger.info("startStream() Begin streamId: {}", streamId);
 
         Stream stream = new StreamResource(startStreamRequestDTO);
+
+        if(siteManager.isStreamExists(stream.getId())) {
+            return;
+        }
         // Validate Stream
         logger.debug("startStream() Begin Validation streamId: {}", streamId);
         validateConfiguration(stream);
@@ -111,6 +115,11 @@ public class StreamManagerImpl implements StreamManager {
                 logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}",streamId, e);
                 handleWorkerTimedWaitException(stream);
                 setAndReportError(stream, e.getMessage());
+            } catch (StreamIdempotencyException e) {
+                // Start Stream Task is async.Just log the error here.
+                // Do not set the stream to error in case of idempotency error
+                // There is no use of rethrowing this error
+                logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}",streamId, e);
             } catch (Exception e) {
                 // Start Stream Task is async.Just log the error here.
                 // We are not checking the status of startStreamTask as of now.
@@ -128,7 +137,7 @@ public class StreamManagerImpl implements StreamManager {
 
     }
     void startStreamSequence(Stream stream) throws InvalidConfigException,
-            IngestSchedulerException, WorkerOrchestratorException, WorkerTimedWaitException, CoordinatorManagerException {
+            IngestSchedulerException, WorkerOrchestratorException, WorkerTimedWaitException, CoordinatorManagerException, StreamIdempotencyException {
         String streamId = stream.getId();
         logger.info("startStreamSequence() begin - streamId: {}", streamId);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
