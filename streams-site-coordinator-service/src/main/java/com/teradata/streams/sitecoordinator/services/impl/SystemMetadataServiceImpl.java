@@ -1,17 +1,102 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.constants.QueryConstants;
+import com.teradata.streams.sitecoordinator.constants.TDSqleDataSourceErrors;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
-import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
+import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
+import com.teradata.streams.sitecoordinator.services.TDSqleDataSource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class SystemMetadataServiceImpl implements SystemMetadataService {
+    private static final Logger logger = LoggerFactory.getLogger(SystemMetadataServiceImpl.class);
+
+    @Autowired
+    TDSqleDataSource tdSqleDataSource;
 
     @Override
     public List<String> getSqleTables(TeradataConnectionConfDTO connectionConf, String databaseName) {
-        throw new UnsupportedOperationException("Operation not supported");
+        logger.debug("getSqleTables() - begin");
+        List<String> tables = new ArrayList<>();
+
+        // TODO: check if DB exists once getSqleDatabases() is implemented
+        logger.trace("getSqleTables() - getting db connection");
+        try (Connection connection = tdSqleDataSource.getFreshConnection(connectionConf)) {
+            executeGetTablesQuery(connection, connectionConf, databaseName, tables);
+
+        } catch (SQLException ex) {
+            logger.warn("getSqleTables() - reason: {}", ex.getMessage());
+            logger.debug("getSqleTables() - ", ex);
+
+            handleConnectionErrors(ex.getMessage(), ex);
+        }
+
+        return tables;
     }
+
+    private void executeGetTablesQuery(Connection connection, TeradataConnectionConfDTO connectionConf,
+                                       String databaseName, List<String> tables) throws SQLException {
+
+        try (PreparedStatement statement = connection.prepareStatement(QueryConstants.GET_TABLES_BTEQ_QUERY)) {
+            String userName = connectionConf.getUsername();
+
+            statement.setString(1, userName);
+            statement.setString(2, databaseName);
+            statement.setString(3, databaseName);
+            statement.setString(4, databaseName);
+            statement.setString(5, userName);
+            statement.setString(6, userName);
+            statement.setString(7, databaseName);
+
+            logger.trace("executeGetTablesQuery() - executing query");
+            try (ResultSet resultSet = statement.executeQuery()) {
+                logger.trace("executeGetTablesQuery() - got result set");
+
+                logger.trace("executeGetTablesQuery() - Reading table names");
+                while (resultSet.next()) {
+                    tables.add(resultSet.getString(1).trim());
+                }
+            }
+
+            logger.info("Found {} tables in the database: {} for the user", tables.size(), databaseName);
+        } catch (SQLException ex) {
+            String errorMessage = MessageFormat.format("An error occurred while fetching list of tables in " +
+                    "database {0}.", databaseName);
+            logger.warn("executeGetTablesQuery() - reason: {}", ex.getMessage());
+            logger.debug("executeGetTablesQuery() - ", ex);
+
+            throw new ServiceException(errorMessage);
+
+        }
+    }
+
+    private void handleConnectionErrors(String teraJDBCErrorMessage, Throwable ex) {
+        if (teraJDBCErrorMessage.contains(TDSqleDataSourceErrors.INVALID_LOGIN_CREDENTIALS.errorCode())) {
+            throw new BadCredentialsException("The UserId, Password or Account is invalid.");
+        }
+
+        if (teraJDBCErrorMessage.contains(TDSqleDataSourceErrors.HOST_UNREACHABLE.errorCode()) ||
+                teraJDBCErrorMessage.contains(TDSqleDataSourceErrors.LOGIN_TIMEOUT.errorCode())) {
+            throw new InvalidRequestException("Could not connect to Teradata SQLE database. Invalid server/port.", ex);
+        }
+
+        throw new ServiceException("Error occurred while connecting to Teradata SQLE database. Please check the " +
+                "connection details provided in the request");
+
+    }
+
 }

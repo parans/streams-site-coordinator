@@ -58,7 +58,7 @@ public class ExceptionAdvices {
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    @ExceptionHandler(Exception.class)
+    @ExceptionHandler(value = { ServiceException.class, Exception.class})
     public ResponseEntity<ErrorDTO> handleExceptions(Exception ex) {
         logger.warn("handleExceptions() - reason: {}",ex.getMessage());
         logger.trace("controller exception",ex);
@@ -102,7 +102,6 @@ public class ExceptionAdvices {
         return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
     }
 
-
     @ExceptionHandler(value
             = {InvalidConfigException.class, CapacityException.class, IngestExecutionException.class,
             InvalidWorkerStateException.class, InvalidStreamStateException.class})
@@ -125,11 +124,22 @@ public class ExceptionAdvices {
         return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(BadCredentialsException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ResponseEntity<ErrorDTO> handleBadCredentialsException(
+            Throwable ex) {
+        logger.warn("handleBadCredentialsException() - reason: {}", ex.getMessage());
+        logger.debug("security filter/Controller exception - ", ex);
+        ErrorDTO errorResponseDTO = new ErrorDTO();
+        errorResponseDTO.setMessage(ex.getMessage());
+
+        return new ResponseEntity<>(errorResponseDTO, HttpStatus.UNAUTHORIZED);
+    }
+
     /**
      * Exception Handler for Security
      */
-    @ExceptionHandler({InsufficientAuthenticationException.class, BadCredentialsException.class,
-            AuthenticationException.class })
+    @ExceptionHandler({InsufficientAuthenticationException.class, AuthenticationException.class })
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public ResponseEntity<ErrorDTO> handleAuthenticationException(
             Throwable ex) {
@@ -153,6 +163,6 @@ public class ExceptionAdvices {
         ErrorDTO errorResponseDTO = new ErrorDTO();
         errorResponseDTO.setMessage(ex.getMessage());
 
-        return new ResponseEntity<>(errorResponseDTO, HttpStatus.UNAUTHORIZED);
+        return new ResponseEntity<>(errorResponseDTO, HttpStatus.FORBIDDEN);
     }
 }

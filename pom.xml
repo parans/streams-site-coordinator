@@ -113,6 +113,10 @@
                         <!-- Excluding it as it does not have service logic -->
                         <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
                             interceptors/LoggingContextInterceptor.class</exclude>
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
+                            services/impl/TDSqleDataSourceImpl.class</exclude>
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
+                            services/TDSqleDataSource.class</exclude>
 
                         <!-- Security config exclusion -->
                         <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator

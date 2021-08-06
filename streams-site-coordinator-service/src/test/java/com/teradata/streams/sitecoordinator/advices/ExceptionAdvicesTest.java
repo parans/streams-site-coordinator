@@ -181,7 +181,7 @@ class ExceptionAdvicesTest {
 
         // Execute and Verify
         mockMvc.perform(requestBuilder)
-                .andExpect(status().isUnauthorized())
+                .andExpect(status().isForbidden())
                 .andReturn();
     }
 
