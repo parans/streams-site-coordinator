@@ -4,6 +4,9 @@ public class ServiceConstants {
     public static final String APPLICATION_JSON = "application/json";
     public static final String BEARER_AUTH_SECURITY_SCHEME_NAME = "bearerAuth";
     public static final String BASIC_AUTH_SECURITY_SCHEME_NAME = "basicAuth";
+    public static final String BOOTSTRAP_SERVERS = "bootstrap_servers";
+    public static final String SYSTEM_NAME = "system_name";
+    public static final String TYPE = "type";
 
     private ServiceConstants() {
     }

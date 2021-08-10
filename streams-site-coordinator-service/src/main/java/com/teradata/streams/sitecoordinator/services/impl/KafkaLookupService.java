@@ -4,6 +4,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidKafkaConfigException;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.KafkaException;
@@ -85,7 +86,7 @@ public class KafkaLookupService {
 			if (partitions == null) {
 				throw new InvalidConfigException("Topic lookup failed due to null partitions");
 			}
-			return partitions.size();	
+			return partitions.size();
 		} catch (AuthenticationException | AuthorizationException e) {
             logger.error("Kafka error " + e);
 			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
@@ -211,6 +212,40 @@ public class KafkaLookupService {
 		} catch (IllegalArgumentException e) {
 			logger.info("updateOffsets()  - Illegal argument, topicName: {} ", topicName);
 			throw new InvalidConfigException("illegal argument", e);
+		}
+	}
+
+	/**
+	 * Returns list of topics from kafka system given connection properties
+	 *
+	 * @param connectionProperties kafka connection properties
+	 * @return List of topics
+	 * @throws InvalidConfigException kafka errors
+	 */
+	public List<String> getTopics(KafkaConnectionConfigDTO connectionProperties) throws InvalidConfigException {
+		logger.info("getTopics() begin");
+
+		Properties kafkaConnectionProperties = getConnectionProperties(connectionProperties);
+
+		try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
+			Map<String, List<PartitionInfo>> topicPartitionMap = consumer.listTopics();
+			List<String> topics = new ArrayList<>(topicPartitionMap.keySet());
+			Collections.sort(topics);
+			return topics;
+		} catch (AuthenticationException | AuthorizationException ex) {
+			String errorMessage = "Get topics failed due to security error. Please check the credentials " +
+					"provided in the request";
+			logger.error(errorMessage);
+			logger.trace("getTopics() - get topics failed", ex);
+			logger.info("getTopics() - get topics failed");
+			throw new InvalidKafkaConfigException(errorMessage);
+		} catch (KafkaException ex) {
+			String errorMessage = "Get topics failed due to Kafka error. Please check the connection details " +
+					"provided in the request";
+			logger.error(errorMessage);
+			logger.trace("getTopics() - get topics failed", ex);
+			logger.info("getTopics() - get topics failed");
+			throw new InvalidKafkaConfigException(errorMessage);
 		}
 	}
 }

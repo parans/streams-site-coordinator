@@ -57,6 +57,17 @@ public class ExceptionAdvices {
         return new ResponseEntity<>(errorResponseDTO, HttpStatus.NOT_IMPLEMENTED);
     }
 
+    @ExceptionHandler(InvalidKafkaConfigException.class)
+    public ResponseEntity<ErrorDTO> handleInvalidKafkaConfigException(InvalidKafkaConfigException ex) {
+        logger.warn("handleInvalidKafkaConfigException() - reason: {}",ex.getMessage());
+        logger.trace("handleInvalidKafkaConfigException ",ex);
+
+        ErrorDTO errorResponseDTO = new ErrorDTO();
+        errorResponseDTO.setMessage(ex.getMessage());
+
+        return new ResponseEntity<>(errorResponseDTO, HttpStatus.BAD_REQUEST);
+    }
+
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(value = { ServiceException.class, Exception.class})
     public ResponseEntity<ErrorDTO> handleExceptions(Exception ex) {

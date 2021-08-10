@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -18,10 +19,13 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.util.ArrayList;
+import java.util.List;
 
+import static org.hamcrest.core.Is.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ActiveProfiles("test")
@@ -29,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class SystemControllerTest {
     private static final String SYSTEMS_GET_TABLES_ENDPOINT = "/api/v1/systems/sqle/databases/%s/tables";
+    private static final String SYSTEMS_GET_TOPICS_ENDPOINT = "/api/v1/systems/topics";
 
     @Autowired
     private MockMvc mockMvc;
@@ -63,6 +68,43 @@ class SystemControllerTest {
 
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    public void testGetTopics_kafkaSystem_shouldReturnOk() throws Exception {
+        //Setup
+        when(systemMetadataService.getTopics(any(), any())).thenReturn(getDummyListOfTopics());
+
+        MockHttpServletRequestBuilder requestBuilder = get(SYSTEMS_GET_TOPICS_ENDPOINT)
+                .headers(getDummyHeaders())
+                .queryParams(getQueryParamsForGetTopicsKafkaSystem())
+                .contentType(MediaType.APPLICATION_JSON);
+
+        //Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$[0]", is("topic1")))
+                .andExpect(jsonPath("$[1]", is("topic2")))
+                .andReturn();
+    }
+
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    public void testGetTopics_notKafkaSystem_shouldReturnOk() throws Exception {
+        //Setup
+        when(systemMetadataService.getTopics(any(), any())).thenThrow(new UnsupportedOperationException("not " +
+                "supported"));
+        MockHttpServletRequestBuilder requestBuilder = get(SYSTEMS_GET_TOPICS_ENDPOINT)
+                .headers(getDummyHeaders())
+                .param("bootstrap_servers", "kafka1.com:8081")
+                .param("system_name", "kafka1")
+                .param("type", "KINESIS");
+
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isBadRequest())
+                .andReturn();
+    }
+
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
     public void testGetTables_invalidXAuthHeader_shouldThrowAccessDenied() throws Exception {
         //Setup
         String xAuthCredentialsHeader = "eyJ1c2VyoiZGJjIiwicGFzc3dvcmQiOiJkYmMifQ==";
@@ -80,5 +122,40 @@ class SystemControllerTest {
         mockMvc.perform(requestBuilder)
                 .andExpect(status().isUnauthorized())
                 .andReturn();
+    }
+
+    private HttpHeaders getDummyHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.add("X-Auth-Credentials", "Xzxv==");
+
+        return headers;
+    }
+
+    private MultiValueMap<String, String> getQueryParamsForGetTopicsKafkaSystem() {
+
+        MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+        queryParams.add("bootstrap_servers", "kafka1.com:8081");
+        queryParams.add("system_name", "kafka1");
+        queryParams.add("type", "KAFKA");
+
+        return queryParams;
+    }
+
+    private MultiValueMap<String, String> getQueryParamsForGetTopicsKinesesSystem() {
+        MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+        queryParams.add("bootstrap_servers", "kafka1.com:8081");
+        queryParams.add("system_name", "kafka1");
+        queryParams.add("type", "KINESIS");
+
+        return queryParams;
+    }
+
+    private List<String> getDummyListOfTopics() {
+        List<String> topics = new ArrayList<>();
+        topics.add("topic1");
+        topics.add("topic2");
+
+        return topics;
+
     }
 }

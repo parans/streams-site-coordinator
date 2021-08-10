@@ -128,15 +128,15 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
             String url = managementPlaneBaseUrl + String.format(bootstrapUrl, siteURLSuffix);
 
             httpUtil.postMessage(requestBody, url);
-            
+
             logger.info("Sent Bootstrap request to management plane");
 
         } catch (URISyntaxException | IOException | InterruptedException e) {
             logger.error("BootStrap is not sent during startup: {}", e.getMessage());
-            
+
             //This is to satisfy sonar, doing as recommended
             Thread.currentThread().interrupt();
-            
+
             throw new CoordinatorManagerException(e.getMessage(), e);
         }
 

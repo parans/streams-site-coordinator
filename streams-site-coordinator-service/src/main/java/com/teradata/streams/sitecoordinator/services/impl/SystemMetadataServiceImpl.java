@@ -3,16 +3,20 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.teradata.streams.sitecoordinator.constants.QueryConstants;
 import com.teradata.streams.sitecoordinator.constants.TDSqleDataSourceErrors;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import com.teradata.streams.sitecoordinator.services.TDSqleDataSource;
+import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataFactory;
+import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -20,10 +24,14 @@ import java.sql.SQLException;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class SystemMetadataServiceImpl implements SystemMetadataService {
     private static final Logger logger = LoggerFactory.getLogger(SystemMetadataServiceImpl.class);
+
+    @Autowired
+    SourceSystemMetadataFactory sourceSystemMetadataFactory;
 
     @Autowired
     TDSqleDataSource tdSqleDataSource;
@@ -99,4 +107,17 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
 
     }
 
+    public List<String> getTopics(String credentials, Map<String, String> queryParamsMap)
+            throws InvalidConfigException, IOException {
+        String type = queryParamsMap.get("type");
+
+        if(type == null) {
+            String errorMessage = "System type is missing";
+            logger.error(errorMessage);
+            throw new InvalidRequestException(errorMessage, null);
+        }
+
+        SourceSystemMetadataService sourceSystemMetadataService = sourceSystemMetadataFactory.getMetadataService(type);
+        return sourceSystemMetadataService.getTopics(credentials, queryParamsMap);
+    }
 }

@@ -2,27 +2,38 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
-
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
+import com.teradata.streams.sitecoordinator.services.impl.metadata.KafkaMetadataService;
+import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataFactory;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.Assert.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
@@ -31,19 +42,28 @@ import static org.mockito.Mockito.when;
 
 @ActiveProfiles("test")
 @SpringBootTest(classes = ApplicationLauncher.class)
+@ExtendWith(MockitoExtension.class)
 class SystemMetadataServiceImplTest {
 
+    @Spy
     @InjectMocks
     private SystemMetadataServiceImpl systemMetadataService;
+
+    @Mock
+    private KafkaMetadataService kafkaMetadataService;
+
+    @Mock
+    private SourceSystemMetadataFactory systemMetadataFactory;
 
     @MockBean
     private TDSqleDataSourceImpl tdSqleDataSource;
 
+    String base64EncodedCreds;
     @BeforeEach
     public void setup() {
+        base64EncodedCreds = "eyJ1c2VybmFtZSI6IjVZWkwyVEVTTEtKV0o0SUkiLCJwYXNzd29yZCI6InpHZlBJcThxd1NkbU96ZEpERXB1UnRDNnBtYmJEYXU1M253akJWeG9peEt1U0trV0FXVGQwMHZucTlRRlp0eFQifQ==";
         MockitoAnnotations.openMocks(this);
     }
-
 
     @Test
     public void testGetTables_resultSetContainsRows_shouldReturnListOfTables() throws Exception {
@@ -67,13 +87,32 @@ class SystemMetadataServiceImplTest {
 
         // Execute
         List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO, "test_database");
-
         Assertions.assertEquals("table1", tables.get(0));
         Assertions.assertEquals("table2", tables.get(1));
         verify(mockPreparedStatement, times(1)).close();
         verify(mockResultSet, times(1)).close();
         verify(mockConnection, times(1)).close();
+    }
 
+    @Test
+    public void testGetTopics_shouldReturnListOfTopics() throws InvalidConfigException, IOException {
+        // Setup
+        when(systemMetadataFactory.getMetadataService("KAFKA")).thenReturn(kafkaMetadataService);
+        when(kafkaMetadataService.getTopics(anyString(), any())).thenReturn(getDummyListOfTopics());
+
+        // Execute
+        List<String> topics = systemMetadataService.getTopics(base64EncodedCreds, getDummyQueryParams());
+
+        // Verify
+        Assertions.assertEquals(2, topics.size());
+    }
+
+    @Test
+    public void testGetTopics_missingType_shouldThrowBadRequest() throws InvalidConfigException, IOException {
+        // Execute and Verify
+        Map<String, String> map = getDummyQueryParams();
+        map.put("type", null);
+        assertThrows(InvalidRequestException.class, ()->systemMetadataService.getTopics(base64EncodedCreds, map));
     }
 
     @Test
@@ -239,5 +278,22 @@ class SystemMetadataServiceImplTest {
         verify(mockResultSet, times(1)).close();
         verify(mockConnection, times(1)).close();
 
+    }
+
+    private List<String> getDummyListOfTopics() {
+        List<String> topics = new ArrayList<>();
+        topics.add("topic1");
+        topics.add("topic2");
+
+        return topics;
+    }
+
+    private Map<String, String> getDummyQueryParams() {
+        Map<String, String> queryParamsMap = new HashMap<>();
+        queryParamsMap.put("bootstrap_servers", "example.com:9092");
+        queryParamsMap.put("system_name", "kafka-system");
+        queryParamsMap.put("type", "KAFKA");
+
+        return queryParamsMap;
     }
 }

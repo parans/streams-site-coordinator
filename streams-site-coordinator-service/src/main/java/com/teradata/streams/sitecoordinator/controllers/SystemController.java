@@ -6,6 +6,7 @@ import com.teradata.streams.api.common.external.credentials.details.TdDatabaseCr
 import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import com.teradata.streams.sitecoordinator.util.HeaderUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,8 +29,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping(
@@ -44,6 +47,37 @@ public class SystemController {
 
     @Autowired
     private SystemMetadataService systemMetadataService;
+
+    @IsStreamServiceUser
+    @GetMapping(value = "/topics", consumes = MediaType.ALL_VALUE)
+    @Operation(summary = "Get all topics from a streaming event system",
+            security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
+    @ApiResponses(value = {
+            @ApiResponse(description = "Successfully returned topics", responseCode = "200"),
+            @ApiResponse(description = "Unauthorized", responseCode = "401",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(description = "Not Found", responseCode = "404",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    })
+
+    public ResponseEntity<List<String>> getTopics(
+            @RequestHeader("X-Auth-Credentials") String base64EncodedAuthCredentialsJson,
+            @RequestParam(value = "type", required = false) String type,
+            @RequestParam(value = "bootstrap_servers", required = false) String bootstrapServers,
+            @RequestParam(value = "system_name", required = false) String systemName) throws InvalidConfigException,
+            IOException {
+        logger.info("Received request from management plane to get topics");
+
+        Map<String, String> queryParamsMap = new HashMap<>();
+        queryParamsMap.put(ServiceConstants.BOOTSTRAP_SERVERS, bootstrapServers);
+        queryParamsMap.put(ServiceConstants.SYSTEM_NAME, systemName);
+        queryParamsMap.put(ServiceConstants.TYPE, type);
+
+        List<String> topics = systemMetadataService.getTopics(base64EncodedAuthCredentialsJson, queryParamsMap);
+
+        logger.info("Topic List sent from SC to management plane");
+        return new ResponseEntity<>(topics, HttpStatus.OK);
+    }
 
     @IsStreamServiceUser
     @GetMapping(value = "/sqle/databases/{database_name}/tables", consumes = MediaType.ALL_VALUE)
