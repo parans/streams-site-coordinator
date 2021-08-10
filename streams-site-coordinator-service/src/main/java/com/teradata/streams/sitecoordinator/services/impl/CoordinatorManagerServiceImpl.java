@@ -85,6 +85,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
         metricEventDto.setResourceId(stream.getId());
         metricEventDto.setTimestamp(System.currentTimeMillis());
         metricEventDto.setResourceType("Stream");
+        metricEventDto.setSiteId(siteId);
         metricEventDto.setType(MetricEventType.STREAM_OFFSETS);
 
         MetricEventDto.MetricStatistic metricStatistic = new MetricEventDto.MetricStatistic();

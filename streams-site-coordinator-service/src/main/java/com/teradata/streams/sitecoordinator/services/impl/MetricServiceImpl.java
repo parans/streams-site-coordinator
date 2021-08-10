@@ -31,6 +31,9 @@ public class MetricServiceImpl implements MetricService {
     @Value("${site-coordinator.managementplane.enabled:true}")
     private boolean isManagementPlaneEnabled;
 
+    @Value("${site-coordinator.site.id:TEST123}")
+    private String siteId;
+
     @Async
     public void postMetric(MetricEventDto metricEvent) {
 
@@ -51,17 +54,11 @@ public class MetricServiceImpl implements MetricService {
         metricEventDto.setType(MetricEventType.STREAM_STATS);
         metricEventDto.setResourceId(streamId);
         metricEventDto.setResourceType(DEFAULT_RESOURCE_TYPE);
+        metricEventDto.setSiteId(siteId);
         metricEventDto.setTimestamp(Instant.now().toEpochMilli());
 
         if (null != statistic) {
             metricEventDto.addStatistic(statistic);
-        }
-
-        if (null != workerId) {
-            MetricEventDto.MetricTag tag1 = new MetricEventDto.MetricTag();
-            tag1.setKey(WORKER_ID_TAG_KEY);
-            tag1.setValue(workerId);
-            metricEventDto.addTag(tag1);
         }
 
         return metricEventDto;

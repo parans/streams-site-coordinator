@@ -35,6 +35,7 @@ public class MetricServiceImplTest {
     public void setUp() {
         ReflectionTestUtils.setField(metricService, "metricClient", metricClient);
         ReflectionTestUtils.setField(metricService, "isManagementPlaneEnabled", true);
+        ReflectionTestUtils.setField(metricService, "siteId", "TEST123");
     }
 
     @Test
@@ -75,8 +76,7 @@ public class MetricServiceImplTest {
         assertEquals(streamId, metricEventDto.getResourceId());
         assertEquals(MetricServiceImpl.DEFAULT_RESOURCE_TYPE, metricEventDto.getResourceType());
         assertEquals(MetricEventType.STREAM_STATS, metricEventDto.getType());
-        assertEquals(MetricServiceImpl.WORKER_ID_TAG_KEY, metricEventDto.getTags().get(0).getKey());
-        assertEquals(workerId, metricEventDto.getTags().get(0).getValue());
+        assertEquals("TEST123", metricEventDto.getSiteId());
         assertEquals(MetricServiceImpl.RECORDS_READ_STATISTICS_KEY, metricEventDto.getStats().get(0).getKey());
         assertEquals(300, metricEventDto.getStats().get(0).getValue());
     }
@@ -93,8 +93,7 @@ public class MetricServiceImplTest {
         assertEquals(streamId, metricEventDto.getResourceId());
         assertEquals(MetricServiceImpl.DEFAULT_RESOURCE_TYPE, metricEventDto.getResourceType());
         assertEquals(MetricEventType.STREAM_STATS, metricEventDto.getType());
-        assertEquals(MetricServiceImpl.WORKER_ID_TAG_KEY, metricEventDto.getTags().get(0).getKey());
-        assertEquals(workerId, metricEventDto.getTags().get(0).getValue());
+        assertEquals("TEST123", metricEventDto.getSiteId());
         assertTrue(metricEventDto.getStats().isEmpty());
     }
 

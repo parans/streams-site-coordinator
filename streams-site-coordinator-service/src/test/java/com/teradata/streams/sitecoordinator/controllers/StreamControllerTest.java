@@ -142,6 +142,7 @@ class StreamControllerTest {
         MetricEventDto metricEvent = new MetricEventDto();
 
         metricEvent.setResourceId("abcde-1234");
+        metricEvent.setSiteId("TEST123");
         metricEvent.setResourceType("Stream");
         metricEvent.setTimestamp(new Date().getTime());
         for (MetricEventDto.MetricTag metricTag : getDummyMetricTags()) {
