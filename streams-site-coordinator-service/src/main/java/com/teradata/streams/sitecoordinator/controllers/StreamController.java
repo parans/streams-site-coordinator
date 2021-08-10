@@ -4,6 +4,7 @@ import com.teradata.streams.api.common.external.annotations.IsStreamServiceUser;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
+import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
@@ -50,6 +51,22 @@ public class StreamController {
 
     @Autowired
     private ErrorAggregatorService errorAggregatorService;
+
+    @IsStreamServiceUser
+    @Operation(summary = "Get Stream Status", security = @SecurityRequirement(name =
+            ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
+    @ApiResponses(value = {
+            @ApiResponse(description = "Get stream status", responseCode = "202"),
+            @ApiResponse(description = "Unauthorized", responseCode = "401",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+    })
+    @GetMapping(value = "/status", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<List<GetStreamStatusDTO>> getStreams() {
+        logger.info("getStreams()");
+
+        List<GetStreamStatusDTO> streamStatusDTOS = streamManager.getStreams();
+        return new ResponseEntity<>(streamStatusDTOS, HttpStatus.OK);
+    }
 
     @IsStreamServiceUser
     @Operation(summary = "Start Stream", security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))

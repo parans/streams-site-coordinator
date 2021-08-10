@@ -3,8 +3,8 @@ package com.teradata.streams.sitecoordinator.services;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
-import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
-import com.teradata.streams.sitecoordinator.models.StreamSchedule;
+
+import java.util.Collection;
 
 /**
  * Provides interface for APIs to interact with Streams
@@ -40,6 +40,8 @@ public interface SiteManager {
      * @throws InvalidConfigException if Stream is not Found
      */
     Stream getStream(String streamId) throws  InvalidConfigException;
+
+    Collection<Stream> getStreams();
 
     /**
      * Check if a stream with the same id exists

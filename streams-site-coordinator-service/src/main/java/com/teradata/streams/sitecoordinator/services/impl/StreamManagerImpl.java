@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
@@ -14,7 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class StreamManagerImpl implements StreamManager {
@@ -317,5 +320,20 @@ public class StreamManagerImpl implements StreamManager {
                 logger.error("handleStreamError() - failed to stop stream, streamId: {}, error: {}", streamId, invalidConfigException);
             }
         }
+    }
+
+    @Override
+    public List<GetStreamStatusDTO> getStreams() {
+        return siteManager.getStreams().stream().map(this::streamToStreamStatusDTO).collect(Collectors.toList());
+    }
+
+    private GetStreamStatusDTO streamToStreamStatusDTO(Stream stream) {
+        GetStreamStatusDTO getStreamStatusDTO = new GetStreamStatusDTO();
+        getStreamStatusDTO.setStatus(stream.getStreamStatus().getCurrentState().get().externalStatus().toString());
+        if (stream.getStreamStatus().getCurrentState().toString().equals(StreamStatus.STATE.ERROR.name())) {
+            // TODO: Populate error type.
+            getStreamStatusDTO.setMessage(stream.getStreamStatus().getReason());
+        }
+        return getStreamStatusDTO;
     }
 }

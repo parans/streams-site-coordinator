@@ -34,6 +34,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ActiveProfiles("test")
@@ -41,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class StreamControllerTest {
     public static final String METRIC_API_ENDPOINT = "/api/v1/streams/metrics";
+    public static final String GET_STREAM_STATUS_ENDPOINT = "/api/v1/streams/status";
     public static final String STOP_STREAM_API_ENDPOINT = "/api/v1/streams/{streamId}/stop";
     public static final String START_STREAM_API_ENDPOINT = "/api/v1/streams/start";
 
@@ -65,6 +67,21 @@ class StreamControllerTest {
     @BeforeEach
     public void setup() {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+    }
+
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    public void testGetStatus_success_shouldReturn200AndStreamStatusArray() throws Exception {
+        // Setup
+        MockHttpServletRequestBuilder requestBuilder =
+                MockMvcRequestBuilders.get(GET_STREAM_STATUS_ENDPOINT)
+                        .contentType(MediaType.APPLICATION_JSON);
+
+        // Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isOk())
+                .andExpect(content().string("[]"))
+                .andReturn();
     }
 
     @Test
@@ -118,22 +135,22 @@ class StreamControllerTest {
         verify(streamManager)
                 .stopStream("stream123", StreamStatus.STATE.STOPPED);
     }
-    
+
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
     void testStartStreamCallsStreamManagerAndReturns202_OnValidStream() throws Exception {
         StartStreamRequestDTO validStream = MockModels.getInstance().getValidStartStreamDTO();
-        
+
         String requestBody = objectMapper.writeValueAsString(validStream);
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders
                 .post(START_STREAM_API_ENDPOINT)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(requestBody);
-        
+
         mockMvc.perform(requestBuilder)
                 .andExpect(status().isAccepted())
                 .andReturn();
-        
+
         verify(streamManager)
                 .startStream(any());
     }

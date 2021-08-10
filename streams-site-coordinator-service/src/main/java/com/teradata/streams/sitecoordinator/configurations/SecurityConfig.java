@@ -78,7 +78,10 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         @Override
         protected void configure(HttpSecurity http) throws Exception {
             // URIs that match this pattern will use BasicAuthSecurityConfig
-            String requestMatcher="^((?!start|stop|systems).)*$";
+            String[] requestMatcher={"/api/v1/streams/**/errors", "/api/v1/streams/metrics",
+                    "/api/v1/streams/**/ingest-task","/api/v1/streams/**/column-metadata",
+                    "/api/v1/streams/**/workers/**"};
+
             // This list contains URIs that need to be authenticated. Any request that matches the request matcher
             // but is not in this list will be denied access.
             String[] allowList = {"/api/v1/streams/**"};
@@ -87,7 +90,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             http
                     .csrf().disable()
                     .requestMatchers()
-                    .regexMatchers(requestMatcher)
+                    .mvcMatchers(requestMatcher)
                     .and()
                     .authorizeRequests()
                     .mvcMatchers(allowList).authenticated()
@@ -129,7 +132,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             String[] requestMatchers = {"/api/v1/streams/**", "/api/v1/systems/**"};
             // This list contains mvc matchers that need to be authenticated. Any request that matches the request
             // matcher but is not in this list will be denied access.
-            String[] allowList = {"/api/v1/streams/start", "/api/v1/streams/**/stop", "/api/v1/systems/**"};
+            String[] allowList = {"/api/v1/streams/status","/api/v1/streams/start",
+                    "/api/v1/streams/**/stop", "/api/v1/systems/**"};
 
             http
                     .csrf().disable()

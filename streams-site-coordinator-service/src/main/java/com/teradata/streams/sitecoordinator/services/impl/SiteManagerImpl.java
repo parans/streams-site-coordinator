@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ScheduledExecutorService;
@@ -79,6 +80,11 @@ public class SiteManagerImpl implements SiteManager {
             throw new ResourceNotFoundException("Stream not found, streamId: " + streamId);
         }
         return streamByStreamIdMap.get(streamId);
+    }
+
+    @Override
+    public Collection<Stream> getStreams() {
+        return streamByStreamIdMap.values();
     }
 
     @Override

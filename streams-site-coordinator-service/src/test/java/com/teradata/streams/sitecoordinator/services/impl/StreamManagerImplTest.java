@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
+import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,10 +22,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.when;
 
 @ActiveProfiles("test")
 @SpringBootTest(classes = ApplicationLauncher.class)
@@ -175,5 +182,70 @@ class StreamManagerImplTest {
 		assertDoesNotThrow(()->{
 			streamManager.destroyIngestWorkerInstance("dummyStream","dummySystemId");
 		});
+	}
+
+	@Test
+	void testGetStreams() throws WorkerTimedWaitException, CoordinatorManagerException, InvalidConfigException,
+			WorkerOrchestratorException, IngestSchedulerException, IOException, StreamIdempotencyException {
+
+		// Setup
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
+		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
+		assertNotNull(stream);
+
+		// Execute
+		List<GetStreamStatusDTO> streamStatusDTOS =  streamManager.getStreams();
+
+		// Verify
+		assertEquals(1, streamStatusDTOS.size());
+		assertEquals("STARTED", streamStatusDTOS.get(0).getStatus());
+	}
+
+	@Test
+	void testGetStreams_statusError() throws WorkerTimedWaitException, CoordinatorManagerException,
+			InvalidConfigException,
+			WorkerOrchestratorException, IngestSchedulerException, IOException, StreamIdempotencyException {
+
+		// Setup
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
+		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), -1, -1, StreamRuntimeError.INGEST_ERROR);
+
+		assertNotNull(stream);
+
+		// Execute
+		List<GetStreamStatusDTO> streamStatusDTOS =  streamManager.getStreams();
+
+		// Verify
+		assertEquals(0, streamStatusDTOS.size());
+	}
+
+	@Test
+	void testGetStreams_statusError2() throws IOException {
+
+		// Setup
+		SiteManager mockedSiteManager = Mockito.mock(SiteManagerImpl.class);
+		ReflectionTestUtils.setField(streamManager, "siteManager", mockedSiteManager);
+
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		Stream stream = new StreamResource(startStreamRequestDTO);
+		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
+		stream.getStreamStatus().setReason("Dummy error");
+		Collection<Stream> dummyStreamMap = new ArrayList<>();
+		dummyStreamMap.add(stream);
+
+		when(mockedSiteManager.getStreams()).thenReturn(dummyStreamMap);
+
+		assertNotNull(stream);
+
+		// Execute
+		List<GetStreamStatusDTO> streamStatusDTOS =  streamManager.getStreams();
+
+		// Verify
+		assertEquals(1, streamStatusDTOS.size());
+		assertEquals(StreamStatus.STATE.ERROR.toString(), streamStatusDTOS.get(0).getStatus());
+		assertEquals("Dummy error", streamStatusDTOS.get(0).getMessage());
 	}
 }
