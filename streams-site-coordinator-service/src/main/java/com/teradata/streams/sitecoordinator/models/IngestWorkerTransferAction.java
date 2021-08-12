@@ -1,6 +1,5 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskDTO;
 
 /**

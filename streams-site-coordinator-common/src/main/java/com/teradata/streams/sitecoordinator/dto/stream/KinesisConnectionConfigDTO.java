@@ -2,7 +2,6 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.util.Map;
 // @TODO Convert properties to explicit attributes [https://jira.td.teradata.com/jira/browse/STREAMING-247]

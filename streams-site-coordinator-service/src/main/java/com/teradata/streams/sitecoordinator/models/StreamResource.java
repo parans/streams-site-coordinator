@@ -3,7 +3,6 @@ package com.teradata.streams.sitecoordinator.models;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.ThroughputConfigDTO;
 
 public class StreamResource implements Stream {
     public static final String ERROR_STREAM_PREFIX = "err-";

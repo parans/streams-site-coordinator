@@ -1,7 +1,5 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import java.time.Duration;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**

@@ -1,6 +1,5 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrategy;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import org.junit.jupiter.api.Test;

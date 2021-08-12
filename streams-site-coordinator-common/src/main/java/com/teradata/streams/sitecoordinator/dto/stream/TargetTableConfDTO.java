@@ -3,8 +3,7 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
-import javax.validation.constraints.NotNull;
-import java.util.List;
+
 @Schema(
         name = "TargetTableConf",
         description = "Details of target database table and its data schema/rules")

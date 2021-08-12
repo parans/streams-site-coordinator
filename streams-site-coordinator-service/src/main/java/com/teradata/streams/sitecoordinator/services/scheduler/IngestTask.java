@@ -3,7 +3,6 @@ package com.teradata.streams.sitecoordinator.services.scheduler;
 import java.sql.Connection;
 import java.util.function.Consumer;
 
-import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 
 /**

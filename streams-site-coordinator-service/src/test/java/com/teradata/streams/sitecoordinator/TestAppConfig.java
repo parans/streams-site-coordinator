@@ -8,7 +8,6 @@ import com.teradata.streams.sitecoordinator.services.impl.StreamValidationServic
 import com.teradata.streams.sitecoordinator.services.scheduler.DatabaseIngestSchedulerImpl;
 import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;

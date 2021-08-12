@@ -1,6 +1,5 @@
 package com.teradata.streams.sitecoordinator.util;
 
-import com.amazonaws.ResponseMetadata;
 import com.teradata.streams.api.client.JwtClient;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import org.apache.http.HttpStatus;

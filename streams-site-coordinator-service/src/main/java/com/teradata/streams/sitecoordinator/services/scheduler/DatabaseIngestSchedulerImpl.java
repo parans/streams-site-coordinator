@@ -9,7 +9,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 import javax.annotation.PostConstruct;
-import javax.validation.constraints.AssertTrue;
 
 import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
 import io.micrometer.core.instrument.MeterRegistry;
