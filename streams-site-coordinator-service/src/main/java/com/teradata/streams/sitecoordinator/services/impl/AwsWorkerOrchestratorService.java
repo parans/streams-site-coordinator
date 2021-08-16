@@ -127,7 +127,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.worker.buffer.sizing.factor:1}")
     private int workerBufferSizingFactor;
 
-    private static String IDEMPOTENCY_ERROR = "idempotent";
+    private static final String IDEMPOTENCY_ERROR = "idempotent";
 
     public static final String IW_TASK = "ingest-worker";
     
@@ -153,12 +153,12 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     private static final Tag INGEST_WORKER_TAG = new Tag().withKey(TYPE).withValue(IW_TASK);
     
-    private static String ETC_TDQG = "etc-tdqg";
-    private static String OPT_TDQG = "opt-tdqg";
-    private static String VAR_TDQG = "var-tdqg";
-    private static String SHARED_MEMORY = "shared-memory";
+    private static final String ETC_TDQG = "etc-tdqg";
+    private static final String OPT_TDQG = "opt-tdqg";
+    private static final String VAR_TDQG = "var-tdqg";
+    private static final String SHARED_MEMORY = "shared-memory";
     
-    private AmazonECS ecs;
+    private final AmazonECS ecs;
     
     public AwsWorkerOrchestratorService() {
         this.ecs = AmazonECSClientBuilder.standard().build();
@@ -223,7 +223,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             .withValue(ingestWorkerJavaFlags);
         kValuePairs.add(kvPair);
 
-       List<MountPoint> mountPoints = new LinkedList<>();
+        List<MountPoint> mountPoints = new LinkedList<>();
         
         MountPoint mp = new MountPoint()
                 .withContainerPath(volumeMap.get(ETC_TDQG))
@@ -463,6 +463,15 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         } catch (ServerException | ClientException e) {
             logger.error("Service could not be updated, streamId: {}, error: {}", streamId, e);
             throw new WorkerOrchestratorException(e.getMessage(), e);
+        } catch (ServiceNotActiveException ex) {
+            // Just log and continue, the task/service deletion should still be attempted
+            logger.warn("Failed to update the ecs service since it is not active. Continuing with the " +
+                    "cleanup anyway. streamId: {}, error: {}", streamId, ex);
+        } catch (ServiceNotFoundException ex) {
+            // Stop here, we can't delete the service at this point or retrieve the task definition
+            logger.warn("Failed to update the ecs service since it was not found. Stopping ecs cleanup. " +
+                    "streamId: {}, error: {}", streamId, ex);
+            return;
         }
     
         // since the number of services has been updated we can now safely force delete 
@@ -486,6 +495,11 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         } catch (ServerException | ClientException e) {
             logger.error("Service could not be deleted ", e);
             throw new WorkerOrchestratorException(e.getMessage(), e);
+        } catch (ServiceNotFoundException ex) {
+            // Log and return, the task definition isn't available in this case
+            logger.warn("Failed to delete the ecs service since it doesn't exist. Stopping ecs cleanup. " +
+                    "streamId: {}, error: {}", streamId, ex);
+            return;
         }
 
         DeregisterTaskDefinitionRequest request = new DeregisterTaskDefinitionRequest()

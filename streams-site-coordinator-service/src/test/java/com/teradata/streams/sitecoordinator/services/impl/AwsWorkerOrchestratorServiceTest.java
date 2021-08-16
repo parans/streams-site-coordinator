@@ -1,11 +1,13 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import static org.junit.Assert.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.amazonaws.services.ecs.model.*;
 import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
@@ -710,5 +712,91 @@ public class AwsWorkerOrchestratorServiceTest {
         when(amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
         orchestrator.destroyWorkerInstance("dummy","dummySystemId");
         verify(amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
+    }
+    
+    @Test
+    void testServiceIsStillDeletedIfServiceNotActiveExceptionOccurs() throws WorkerOrchestratorException {
+        Stream stream = Mockito.mock(Stream.class);
+        when(stream.getId()).thenReturn("stream12345");
+        
+        UpdateServiceRequest updateServiceRequest = new UpdateServiceRequest().withCluster("")
+                .withDesiredCount(0).withService("stream12345");
+        when(amazonEcs.updateService(updateServiceRequest))
+                .thenThrow(ServiceNotActiveException.class);
+        
+        SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        DeleteServiceResult result = Mockito.mock(DeleteServiceResult.class);
+        Service mockService = Mockito.mock(Service.class);
+        DeregisterTaskDefinitionResult taskDefinitionResult = Mockito.mock(DeregisterTaskDefinitionResult.class);
+        
+        when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_OK);
+        when(result.getService()).thenReturn(mockService);
+        when(result.getSdkHttpMetadata()).thenReturn(sdkHttpMetadata);
+        when(mockService.getTaskDefinition()).thenReturn("taskDefinition");
+        when(taskDefinitionResult.getSdkHttpMetadata()).thenReturn(sdkHttpMetadata);
+        when(amazonEcs.deleteService(any())).thenReturn(result);
+        
+        StreamStatus status = Mockito.mock(StreamStatus.class);
+        AtomicReference<StreamStatus.STATE> state = Mockito.mock(AtomicReference.class);
+        when(stream.getStreamStatus()).thenReturn(status);
+        when(status.getCurrentState()).thenReturn(state);
+        
+        orchestrator.destroyWorkers(stream);
+        verify(amazonEcs)
+                .deleteService(any());
+        verify(amazonEcs)
+                .deregisterTaskDefinition(any());
+    }
+    
+    @Test
+    void testServiceNotFoundExceptionWhenUpdatingServiceStopsGracefully() throws WorkerOrchestratorException {
+        Stream stream = Mockito.mock(Stream.class);
+        when(stream.getId()).thenReturn("notFound");
+
+        UpdateServiceRequest updateServiceRequest = new UpdateServiceRequest().withCluster("")
+                .withDesiredCount(0).withService("notFound");
+        when(amazonEcs.updateService(updateServiceRequest))
+                .thenThrow(ServiceNotFoundException.class);
+
+        StreamStatus status = Mockito.mock(StreamStatus.class);
+        AtomicReference<StreamStatus.STATE> state = Mockito.mock(AtomicReference.class);
+        when(stream.getStreamStatus()).thenReturn(status);
+        when(status.getCurrentState()).thenReturn(state);
+
+        orchestrator.destroyWorkers(stream);
+        
+        DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest().withService("notFound")
+                .withCluster("").withForce(true);
+        verify(amazonEcs, times(0))
+                .deleteService(deleteServiceRequest);
+    }
+    
+    @Test
+    void testServiceNotFoundExceptionWhenDeletingServiceStopsGracefully() {
+        Stream stream = Mockito.mock(Stream.class);
+        when(stream.getId()).thenReturn("doesNotExist");
+
+        UpdateServiceRequest updateServiceRequest = new UpdateServiceRequest().withCluster("")
+                .withDesiredCount(0).withService("doesNotExist");
+        UpdateServiceResult updateServiceResult = Mockito.mock(UpdateServiceResult.class);
+
+        SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
+
+        when(updateServiceResult.getSdkHttpMetadata()).thenReturn(sdkHttpMetadata);
+        when(amazonEcs.updateService(updateServiceRequest)).thenReturn(updateServiceResult);
+        
+        when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_OK);
+        
+        DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest().withService("doesNotExist")
+                .withCluster("").withForce(true);
+        when(amazonEcs.deleteService(deleteServiceRequest))
+                .thenThrow(ServiceNotFoundException.class);
+
+        StreamStatus status = Mockito.mock(StreamStatus.class);
+        AtomicReference<StreamStatus.STATE> state = Mockito.mock(AtomicReference.class);
+        when(stream.getStreamStatus()).thenReturn(status);
+        when(status.getCurrentState()).thenReturn(state);
+
+        assertDoesNotThrow(() -> orchestrator.destroyWorkers(stream));
     }
 }
