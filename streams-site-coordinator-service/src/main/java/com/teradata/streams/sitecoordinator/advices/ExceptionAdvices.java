@@ -125,12 +125,7 @@ public class ExceptionAdvices {
         ErrorDTO errorDto = new ErrorDTO();
         StringBuilder errorMessageString = new StringBuilder();
         errorMessageString.append(ex.getClass().getSimpleName()).append(" - ")
-                .append(ex.getMessage()).append("; ");
-        if(ex.getStackTrace()!=null){
-            StackTraceElement stackTraceElement = ex.getStackTrace()[0];
-            errorMessageString.append(String.format("Code location: %s -> %s() [ line - %s ]",
-                    stackTraceElement.getClassName(),stackTraceElement.getMethodName(),stackTraceElement.getLineNumber()));
-        }
+                .append(ex.getMessage());
         errorDto.setMessage(errorMessageString.toString());
         return new ResponseEntity<>(errorDto, HttpStatus.BAD_REQUEST);
     }
