@@ -51,18 +51,21 @@ cd streams-site-coordinator
 mvn clean install && \
 mvn  spring-boot:run -pl streams-site-coordinator-service
 ```
+
+Swagger Test UI - [http://localhost:8443/swagger-ui.html](https://localhost:8443/swagger-ui.html)
+
 Note: The following is only for the Jenkins profile as localBuild profile skips the following phases.
 The project is configured to pull the base docker image of openjdk 11 from
 sdartifact.td.teradata.com:7002 while building the docker image of the current project build. We can
 either do a docker login using the following command:
 
-```
+```bash
 docker login -u {quick_look_id} -p {password} sdartifact.td.teradata.com:7002
 ```
 
 Or skip the docker image build step using the following command:
 
-```
+```bash
 mvn -P jenkins -Ddockerfile.skip=true clean install
 ```
 
@@ -73,53 +76,43 @@ running the command to compile the project in our local system.
 Please note that the certificate is required for the Docker build
 Alternatively, you can skip that by adding the following parameters:
 
-```
+```bash
 mvn -p Jenkins -Ddockerfile.skip=true -Dstreams.s3.phase=none clean install
 ```
 
-Swagger Test UI - [http://localhost:8443/swagger-ui.html](https://localhost:8443/swagger-ui.html)
+Or skip unit tests and build the docker image using the following command:
 
-## Docker build
-
-Login to artifactory
-
-``` 
-docker login sdartifact.td.teradata.com:7002
+```bash
+mvn clean install -DskipTests -P jenkins
 ```
 
-use your quicklook id and password
-build the docker image using
+To push your image to your ECR repo:
 
-```
-docker build -t streams-site-coordinator-service  .
-```
+prerequisite: Docker CLI and AWS CLI is required
 
-and run the project
+1. set your AWS credentials
+1. authenticate docker client to target ECR (see example below)
 
-```
-docker compose down && docker compose up -d --remove-orphans
-```
+   ```bash
+   aws ecr get-login-password --region us-west-2 | docker login --username AWS --password-stdin 839396675571.dkr.ecr.us-west-2.amazonaws.com
+   ```
 
-Swagger Test UI - [http://localhost:8443/swagger-ui.html](https://localhost:8443/swagger-ui.html)
+1. use the helper script in "./tools/ecr_image_push.sh" (see example below)
 
-###### NOTE:
-
-To disable TLS while running the server in localhost set the below property to false:
-
-```
-server.ssl.enabled=false
+```bash
+./tools/ecr_image_push.sh "1.21.1-SNAPSHOT" "developer/site-coordinator" "1.21.1-dev"
 ```
 
-## How to enable TLS in localhost:
+## How to enable TLS in localhost
 
 **Step 1**: If you want to run it with TLS enabled, then you need to generate the keystore certificate.
 You can generate the keystore certificate by running the shell script:
 
-```
+```bash
 streams-site-coordinator-service/operations/pkcs12-cert-generator.sh
 ```
 
-###### NOTE:
+### NOTE
 
 Export your AWS credentials before running the script as it fetches the pem encoded certificates
 stored in secrets manager.
@@ -128,7 +121,7 @@ stored in secrets manager.
 
 **Step 3**: Update the below properties in the **application.properties**:
 
-```
+```bash
 server.ssl.enabled=true
 server.ssl.key-store-password=copy_password_printed_by_bash_script
 ```
@@ -138,13 +131,13 @@ As TLS is enabled, site-coordinator has been configured to start on the port num
 
 ## How to build changes from streams-site-coordinator-common module
 
-```
+```bash
 cd to streams-site-coordinator-common folder
 run mvn clean install , installs the new changes to local maven repository(This should be done to pick up the changes)
 ```
 
 Change the version in the pom.xml file of streams-site-coordinator-service folder
-To build on jenking push the common jar to https://sdartifact.td.teradata.com/artifactory/list/dependencies-snapshot-sd/com/teradata/streams/streams-site-coordinator-common/ location
+To build on jenking push the common jar to `https://sdartifact.td.teradata.com/artifactory/list/dependencies-snapshot-sd/com/teradata/streams/streams-site-coordinator-common/` location
 
 Swagger Test UI - [https://localhost:8443/swagger-ui.html](http://localhost:8443/swagger-ui.html)
 
@@ -155,7 +148,7 @@ While deployment, in the task definition we can specify the profile by setting t
 (in our case: **dev** will map to _application-dev.properties_, **stable** will map it to _application-stable.properties_, so on.)
 While running in local, you can choose a particular profile by passing **_-Dspring.profiles.active_** while running the project, like this:
 
-```
+```bash
 mvn  -Dspring.profiles.active=dev spring-boot:run
 ```
 
@@ -167,7 +160,7 @@ and then run mvn clean install, to reflect that in the docker image that is buil
 - For APIs with `Basic Authentication`:
   use dummy service user credentials from the application.properties file.
 
-```
+```bash
 service.user.name = dummy-username
 service.user.password = dummy-password
 ```
@@ -176,7 +169,7 @@ If you want to test with actual service user credentials, update the above prope
 encode the service user password with [bcrpyt encoder](https://www.browserling.com/tools/bcrypt) and
 set the encoded value in
 
-```
+```bash
 service.user.password.encoded = <bcrypt-encoded-serviceuser-password>
 ```
 
