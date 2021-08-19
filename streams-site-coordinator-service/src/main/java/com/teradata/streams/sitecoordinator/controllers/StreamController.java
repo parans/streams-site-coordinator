@@ -60,7 +60,7 @@ public class StreamController {
             @ApiResponse(description = "Unauthorized", responseCode = "401",
                     content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
     })
-    @GetMapping(value = "/status", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(value = "/status", consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<GetStreamStatusDTO>> getStreams() {
         logger.info("getStreams()");
 

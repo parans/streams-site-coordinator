@@ -2,13 +2,20 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 
 @Schema(
-        name = "StreamStatus",
+        name = "GetStreamStatus",
         description = "Stream Status"
 )
 public class GetStreamStatusDTO {
+
+    @NotBlank
+    @Schema(description = "Unique Stream Id",
+            example = "3fa85f64-5717-4562-b3fc-2c963f66afa6")
+    private String streamId;
+
     @NotNull
     @Schema(
             description = "Current Status of the Stream",
@@ -27,6 +34,14 @@ public class GetStreamStatusDTO {
             example = "Error reading field version"
     )
     private String message;
+
+    public String getStreamId() {
+        return streamId;
+    }
+
+    public void setStreamId(String streamId) {
+        this.streamId = streamId;
+    }
 
     public String getStatus() {
         return this.status;

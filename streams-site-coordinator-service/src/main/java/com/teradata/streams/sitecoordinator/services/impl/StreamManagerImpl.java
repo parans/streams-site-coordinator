@@ -329,6 +329,7 @@ public class StreamManagerImpl implements StreamManager {
 
     private GetStreamStatusDTO streamToStreamStatusDTO(Stream stream) {
         GetStreamStatusDTO getStreamStatusDTO = new GetStreamStatusDTO();
+        getStreamStatusDTO.setStreamId(stream.getId());
         getStreamStatusDTO.setStatus(stream.getStreamStatus().getCurrentState().get().externalStatus().toString());
         if (stream.getStreamStatus().getCurrentState().toString().equals(StreamStatus.STATE.ERROR.name())) {
             // TODO: Populate error type.

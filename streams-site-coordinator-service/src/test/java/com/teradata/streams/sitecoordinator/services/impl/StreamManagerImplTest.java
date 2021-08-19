@@ -199,6 +199,7 @@ class StreamManagerImplTest {
 
 		// Verify
 		assertEquals(1, streamStatusDTOS.size());
+		assertEquals(startStreamRequestDTO.getStreamId(), streamStatusDTOS.get(0).getStreamId());
 		assertEquals("STARTED", streamStatusDTOS.get(0).getStatus());
 	}
 
@@ -245,6 +246,7 @@ class StreamManagerImplTest {
 
 		// Verify
 		assertEquals(1, streamStatusDTOS.size());
+		assertEquals(startStreamRequestDTO.getStreamId(), streamStatusDTOS.get(0).getStreamId());
 		assertEquals(StreamStatus.STATE.ERROR.toString(), streamStatusDTOS.get(0).getStatus());
 		assertEquals("Dummy error", streamStatusDTOS.get(0).getMessage());
 	}
