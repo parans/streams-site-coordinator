@@ -23,7 +23,7 @@ pipeline {
         )
         string(
                 defaultValue: 'streams-ecs-execution-role-{site-id}',
-                name: 'TASK_EXECUTION_ROLE',
+                name: 'EXECUTION_ROLE',
                 description: 'Specify the execution role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}',
                 trim: true
         )
