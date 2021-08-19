@@ -64,17 +64,6 @@ pipeline {
         AWS_DEFAULT_REGION="${params.REGION}"
     }
     stages {
-        stage('Validate public DNS'){
-            steps{
-                script {
-                    try {
-                        def serviceVersion = sh(script: """curl -X GET https://${params.EXTERNAL_LOAD_BALANCER_DNS}/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
-                    } catch (err) {
-                        println "Deploy failed due to incorrect DNS name"
-                    }
-                }
-            }
-        }
         stage("Checkout") {
             steps {
                 cloneGitRepo("https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git")
@@ -87,12 +76,12 @@ pipeline {
                         case "dev":
                             ACCOUNT_ID = "839396675571"
                             CPU = "4096"
-                            MEMORY = "8192"
+                            MEMORY = "6144"
                             break
                         case "stable":
                             ACCOUNT_ID = "839396675571"
                             CPU = "4096"
-                            MEMORY = "8192"
+                            MEMORY = "6144"
                             break
                         case "preprod":
                             ACCOUNT_ID = "323454339580"
@@ -143,6 +132,8 @@ pipeline {
                                     ParameterKey=SiteIdLowerCase,ParameterValue=${params.SITE_ID} \
                                     ParameterKey=SiteIdUpperCase,ParameterValue=\$SITE_ID_UPPER_CASE \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
+                                    ParameterKey=CPU,ParameterValue=${CPU} \
+                                    ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
@@ -164,6 +155,8 @@ pipeline {
                                     ParameterKey=SiteIdLowerCase,ParameterValue=${params.SITE_ID} \
                                     ParameterKey=SiteIdUpperCase,ParameterValue=\$SITE_ID_UPPER_CASE \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
+                                    ParameterKey=CPU,ParameterValue=${CPU} \
+                                    ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
@@ -204,6 +197,8 @@ pipeline {
                                     ParameterKey=SiteIdLowerCase,ParameterValue=${params.SITE_ID} \
                                     ParameterKey=SiteIdUpperCase,ParameterValue=\$SITE_ID_UPPER_CASE \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
+                                    ParameterKey=CPU,ParameterValue=${CPU} \
+                                    ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
@@ -224,6 +219,8 @@ pipeline {
                                     ParameterKey=SiteIdLowerCase,ParameterValue=${params.SITE_ID} \
                                     ParameterKey=SiteIdUpperCase,ParameterValue=\$SITE_ID_UPPER_CASE \
                                     ParameterKey=DockerImageAccountId,ParameterValue=${ACCOUNT_ID} \
+                                    ParameterKey=CPU,ParameterValue=${CPU} \
+                                    ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
