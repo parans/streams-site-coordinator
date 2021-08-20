@@ -13,6 +13,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.sql.*;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -24,8 +26,12 @@ public class StreamValidationService {
     private static final Set<String> SQL_TYPES_WITH_VAR_LENGTH = new HashSet<>(
             Arrays.asList("CHAR", "VARCHAR","LONGVARCHAR","VARBINARY","LONGVARBINARY"));
     
-    private static final Set<String> SQL_TYPES_WITH_PRECISION_SCALE = new HashSet<>(
+    private static final Set<String> NUMERIC_SQL_TYPES_WITH_PRECISION_SCALE = new HashSet<>(
         Arrays.asList("DECIMAL","DEC","NUMERIC","NUMBER"));
+
+    // this definition of NUMBER_MAXIMUM was copied from ingest-worker codebase - consider consolidating them
+    // approximate min/max value for NUMBER(*) columns. The lack of precision at numbers this large make
+    private static final BigDecimal NUMBER_MAXIMUM =  BigDecimal.TEN.pow(125).subtract(BigDecimal.ONE);
 
     @Autowired
     private DBConnectionPool databaseConnectionPool;
@@ -357,15 +363,14 @@ public class StreamValidationService {
             }
             
             // At this point the rule is valid.
-            // Matching the translation rule precision and scale to the one coming from Database table
-            // metadata
-            if (recordFieldTranslationRuleDTO.getPrecision() == null) {
+            // Assigning the translation rule precision and scale to the one coming from Database table metadata
+            if (tableColumnInfo.getPrecision() != null && tableColumnInfo.getPrecision() > 0) {
                 recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
+            } else {
+                recordFieldTranslationRuleDTO.setPrecision(null);
             }
-            if (recordFieldTranslationRuleDTO.getScale() == null) {
-                recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
-            }
-            
+            recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
+
             // Set the max length if one wasn't given. VARCHARs are treated a little differently when creating the 
             // column metadata for the QG connector, so the maxLengthInBytes field is set instead of maxLength.
             if (recordFieldTranslationRuleDTO.getDataType().equals("VARCHAR") 
@@ -417,56 +422,41 @@ public class StreamValidationService {
                 return;
             }
 
-            if(SQL_TYPES_WITH_PRECISION_SCALE.contains(recordFieldTranslationRuleDTO.getDataType())){
-                // precision validation 
-                if (tableColumnInfo.getPrecision() == null) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                            "DB Table column has no settable precision for this column, %s of type %s ",
-                            tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
-                    return;
+            if(NUMERIC_SQL_TYPES_WITH_PRECISION_SCALE.contains(recordFieldTranslationRuleDTO.getDataType())){
+
+                // The plan is:
+                // * ignore/disregard specified in mapping rules scale and precision values (if any)
+                // * if minimal/maximum values are specified (in the mapping rules)
+                //      - they should be checked against actual (pulled from DB) scale and precision
+                //        and fail if they (min/max values) allow values that will not fit into the DB.
+
+                // check max value
+                String strMaxValue = recordFieldTranslationRuleDTO.getMaxValue();
+                if (strMaxValue != null && !strMaxValue.isEmpty()){
+                    BigDecimal maxValueFromTranslationRule = new BigDecimal(strMaxValue);
+                    BigDecimal maximumPossible = getMaxValueForScaleAndPrecision(
+                            tableColumnInfo.getPrecision(), tableColumnInfo.getScale());
+                    if (maxValueFromTranslationRule.compareTo(maximumPossible) > 0) {    // returns: 1 as this BigDecimal is numerically greater than parameter.
+                        recordFieldTranslationRuleDTO.setRuleValid(false);
+                        recordFieldTranslationRuleDTO.setValidationError(String.format(
+                                "Specified maximum value (%f) exceeds maximum allowed value (%f) for column %s of type %s ",
+                                maxValueFromTranslationRule, maximumPossible, tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
+                        return;
+                    }
                 }
 
-                if (recordFieldTranslationRuleDTO.getPrecision() != null && recordFieldTranslationRuleDTO.getPrecision() > tableColumnInfo.getPrecision()) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                            "DB Table column precision less than mapping value precision, %s < %s ",
-                            tableColumnInfo.getPrecision(),recordFieldTranslationRuleDTO.getPrecision()));
-                    return;
-                }
-
-                if (recordFieldTranslationRuleDTO.getPrecision() == null) {
-                    recordFieldTranslationRuleDTO.setPrecision(tableColumnInfo.getPrecision());
-                }
-
-                // scale validation
-
-                if (tableColumnInfo.getScale() == null) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                            "DB Table column has no settable scale for this column, %s of type %s ",
-                            tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
-                    return;
-                }
-
-                if (recordFieldTranslationRuleDTO.getScale() != null && recordFieldTranslationRuleDTO.getScale() > tableColumnInfo.getScale()) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                            "DB Table column scale less than mapping value scale, %s < %s ",
-                            tableColumnInfo.getScale(),recordFieldTranslationRuleDTO.getScale()));
-                    return;
-                }
-
-                if (recordFieldTranslationRuleDTO.getScale() == null) {
-                    recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
-                }
-
-                if (recordFieldTranslationRuleDTO.getPrecision() < recordFieldTranslationRuleDTO.getScale()) {
-                    recordFieldTranslationRuleDTO.setRuleValid(false);
-                    recordFieldTranslationRuleDTO.setValidationError(String.format(
-                            "Data mapping column's precision less than mapping column's scale, %s < %s ",
-                            recordFieldTranslationRuleDTO.getPrecision(),recordFieldTranslationRuleDTO.getScale()));
-                    return;
+                // check min value
+                String strMinValue = recordFieldTranslationRuleDTO.getMinValue();
+                if (strMinValue != null && !strMinValue.isEmpty()){
+                    BigDecimal minValueFromTranslationRule = new BigDecimal(strMinValue);
+                    BigDecimal minimumPossible = getMaxValueForScaleAndPrecision(tableColumnInfo.getPrecision(), tableColumnInfo.getScale()).negate();
+                    if (minValueFromTranslationRule.compareTo(minimumPossible) < 0) {    // returns: -1 as this BigDecimal is numerically less than parameter.
+                        recordFieldTranslationRuleDTO.setRuleValid(false);
+                        recordFieldTranslationRuleDTO.setValidationError(String.format(
+                                "Specified minimum value (%f) is less than minimum allowed value (%f) for column %s of type %s ",
+                                minValueFromTranslationRule, minimumPossible, tableColumnInfo.getName(), tableColumnInfo.getSqlType()));
+                        return;
+                    }
                 }
             }
 
@@ -554,5 +544,25 @@ public class StreamValidationService {
             default:
                 return 0;
         }
+    }
+
+    /**
+     * Returns the maximum value for the given scale and precision
+     * @param scale Scale of a numeric DB column
+     * @param precision Precision of a numeric DB column
+     * @return Maximum value
+     */
+    private static BigDecimal getMaxValueForScaleAndPrecision(Integer precision, Integer scale) {
+        // this block deals with negative (or missing) precisions which are symptomatic to NUMBER SQL-type
+        if (precision == null || precision <= 0) {
+            return NUMBER_MAXIMUM;
+        }
+
+        // an example:
+        // DECIMAL(3,2) has the range is -9.99 through 9.99
+        // this func (given precision=3 and scale=2) will return 9.99
+        // the minimum value can be obtained by negating (* -1.0) the maximum value
+        return BigDecimal.TEN.pow(precision-scale, MathContext.DECIMAL128)
+                .subtract(BigDecimal.TEN.pow(-scale, MathContext.DECIMAL128));
     }
 }
