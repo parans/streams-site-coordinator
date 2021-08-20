@@ -29,7 +29,7 @@ public class ExceptionAdvices {
 
     @ExceptionHandler(InvalidRequestException.class)
     public ResponseEntity<ErrorDTO> handleValidationExceptions(InvalidRequestException ex) {
-        logger.warn("handleValidationExceptions() - reason: {}",ex.getMessage());
+        logger.warn("handleValidationExceptions() - reason: {}", ex.getMessage());
         logger.trace("controller exception",ex);
         ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
@@ -49,7 +49,7 @@ public class ExceptionAdvices {
     @ExceptionHandler(UnsupportedOperationException.class)
     public ResponseEntity<ErrorDTO> handleUnsupportedOperationException(UnsupportedOperationException ex) {
         logger.warn("handleUnsupportedOperationException() - reason: {}",ex.getMessage());
-        logger.debug("Operation is not currently supported.",ex);
+        logger.trace("Operation is not currently supported.",ex);
 
         ErrorDTO errorResponseDTO = new ErrorDTO();
         errorResponseDTO.setMessage(ex.getMessage());
@@ -60,7 +60,7 @@ public class ExceptionAdvices {
     @ExceptionHandler(InvalidKafkaConfigException.class)
     public ResponseEntity<ErrorDTO> handleInvalidKafkaConfigException(InvalidKafkaConfigException ex) {
         logger.warn("handleInvalidKafkaConfigException() - reason: {}",ex.getMessage());
-        logger.trace("handleInvalidKafkaConfigException ",ex);
+        logger.trace("handleInvalidKafkaConfigException.", ex);
 
         ErrorDTO errorResponseDTO = new ErrorDTO();
         errorResponseDTO.setMessage(ex.getMessage());
@@ -71,8 +71,8 @@ public class ExceptionAdvices {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(value = { ServiceException.class, Exception.class})
     public ResponseEntity<ErrorDTO> handleExceptions(Exception ex) {
-        logger.warn("handleExceptions() - reason: {}",ex.getMessage());
-        logger.trace("controller exception",ex);
+        logger.warn("handleExceptions() - reason: {}", ex.getMessage());
+        logger.trace("controller exception", ex);
         ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return new ResponseEntity<>(errorDto, HttpStatus.INTERNAL_SERVER_ERROR);
@@ -106,7 +106,7 @@ public class ExceptionAdvices {
     protected ResponseEntity<Object> handleRequestProcessingException(
             Throwable ex, WebRequest request) {
         logger.warn("handleRequestProcessingException() - reason: {}",ex.getMessage());
-        logger.debug("controller exception",ex);
+        logger.trace("controller exception",ex);
         // @TODO Add this error to metrics monitoring
         ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
@@ -135,7 +135,7 @@ public class ExceptionAdvices {
     public ResponseEntity<ErrorDTO> handleBadCredentialsException(
             Throwable ex) {
         logger.warn("handleBadCredentialsException() - reason: {}", ex.getMessage());
-        logger.debug("security filter/Controller exception - ", ex);
+        logger.trace("security filter/Controller exception - ", ex);
         ErrorDTO errorResponseDTO = new ErrorDTO();
         errorResponseDTO.setMessage(ex.getMessage());
 

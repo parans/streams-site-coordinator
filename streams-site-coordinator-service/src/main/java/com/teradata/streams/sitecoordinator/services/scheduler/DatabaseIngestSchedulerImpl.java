@@ -75,17 +75,16 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
      */
     void executeIngestTasks() {
         while (!stop) {
-            logger.debug("scheduleLoop() - queue size : {}", ingestTaskQueue.size());
             IngestTask streamTask = ingestTaskQueue.poll();
 
             if (streamTask == null) {
                 break;
             }
 
-            logger.debug("scheduleLoop() - streamId: {}, status: {}, ready: {}", streamTask.getStream().getId(),
-                    streamTask.getIngestTaskStatus(), streamTask.isRunnable());
+            logger.debug("schedule loop - streamId: {}, status: {}, ready: {}, queueSize", streamTask.getStream().getId(),
+                    streamTask.getIngestTaskStatus(), streamTask.isRunnable(), ingestTaskQueue.size());
             if (!streamTask.isRunnable()) {
-                logger.warn("Task was not ready:{}", streamTask.getStream().getId());
+                logger.warn("Task was not ready: {}", streamTask.getStream().getId());
                 continue;
             }
 
@@ -116,7 +115,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
                 break;
             }
 
-            logger.debug("scheduleLoop() - connection acquired:{}", connection);
+            logger.trace("scheduleLoop() - connection acquired: {}", connection);
             try {
                 // Set the status of the task to running, if the status was set to terminate
                 // before the task began running then handle the exception and do not start the
@@ -124,7 +123,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
                 streamTask.setTaskStatus(IngestTaskStatus.RUNNING);
             } catch (InvalidStateException e) {
                 // handle connection and handle task
-                logger.warn("Task is not in READY state, stream {} , {}", streamTask.getStream().getId(), e);
+                logger.trace("Task is not in READY state, stream {} , {}", streamTask.getStream().getId(), e);
                 // release the acquired connection back to the pool
                 connectionPool.release(streamTask.getStream(), connection);
                 // we can continue to pick the next task
@@ -148,6 +147,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         this.taskExecutor = Executors.newFixedThreadPool(maxThreadPoolSize);
         this.schedule = Executors.newSingleThreadScheduledExecutor();
         this.ingestTaskQueue.init();
+        logger.info("Scheduler initialization, maxThreadPoolSize: {}", maxThreadPoolSize);
     }
 
     @Override

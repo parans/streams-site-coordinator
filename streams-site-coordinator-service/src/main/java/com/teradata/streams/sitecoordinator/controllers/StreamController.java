@@ -62,6 +62,7 @@ public class StreamController {
     })
     @GetMapping(value = "/status", consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<List<GetStreamStatusDTO>> getStreams() {
+        // use built in logging interceptor from spring
         logger.info("getStreams()");
 
         List<GetStreamStatusDTO> streamStatusDTOS = streamManager.getStreams();

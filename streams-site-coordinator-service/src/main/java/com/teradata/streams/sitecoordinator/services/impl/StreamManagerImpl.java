@@ -212,7 +212,7 @@ public class StreamManagerImpl implements StreamManager {
     @Override
     public void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount,
             StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
-        logger.debug("updateConsumeStatus() Begin - readyForIngestCount :{}, streamRuntimeError: {}", readyForIngestCount, streamRuntimeError);
+        logger.info("Capture worker consume status - readyForIngestCount: {}, streamRuntimeError: {}", readyForIngestCount, streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
         if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
             StreamStatus streamStatus = stream.getStreamStatus();

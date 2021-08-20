@@ -72,7 +72,7 @@ public class WorkerManagerImpl implements WorkerManager {
     @Override
     public void reportStatus(TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidConfigException {
         String workerId = taskRequestDTO.getIngestWorkerId();
-        logger.debug("reportStatus() Begin, workerId: {}", workerId);
+        logger.trace("reportStatus() Begin, workerId: {}", workerId);
 
         if(taskRequestDTO.getConsumeTaskStatus() != null){
             this.reportConsumeStatus(workerId, taskRequestDTO.getConsumeTaskStatus());
@@ -164,7 +164,7 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Override
     public IngestWorkerAction fetchActions(String streamId, String workerId) throws InvalidStreamStateException, InvalidConfigException {
-        logger.debug("Fetching IngestWorkerActions, streamId: {}, workerId: {}", streamId, workerId);
+        logger.trace("Fetching IngestWorkerActions");
         // Get Validated Stream
         Stream stream = getStreamIfStreamIsValid(streamId);
         // Get Validated Worker
@@ -174,7 +174,7 @@ public class WorkerManagerImpl implements WorkerManager {
         try {
             action = worker.getTodoQueue().poll(defaultPollInterval, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
-            logger.info("Fetching IngestWorkerActions - no new actions available, streamId: {} workerId: {}", streamId, workerId);
+            logger.error("Fetching IngestWorkerActions - interrupted exception, streamId: {} workerId: {}", streamId, workerId);
             Thread.currentThread().interrupt();
         }
         return action;
