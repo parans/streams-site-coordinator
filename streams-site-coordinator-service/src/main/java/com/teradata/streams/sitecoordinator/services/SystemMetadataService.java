@@ -23,4 +23,5 @@ public interface SystemMetadataService {
     List<String> getTopics(String credentials, Map<String, String> queryParams)
             throws InvalidConfigException, IOException;
 
+    List<String> getSqleDatabases(TeradataConnectionConfDTO teradataConnectionConfDTO);
 }

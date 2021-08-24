@@ -114,4 +114,35 @@ public class SystemController {
 
         return new ResponseEntity<>(tables, HttpStatus.OK);
     }
+
+    @IsStreamServiceUser
+    @GetMapping(value = "/sqle/databases", consumes = MediaType.ALL_VALUE)
+    @Operation(summary = "Get all databases from target system",
+            security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200"),
+            @ApiResponse(description = "Unauthorized", responseCode = "401",
+                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    })
+    public ResponseEntity<List<String>> getDatabases(
+            @RequestHeader("X-Auth-Credentials") String base64EncodedAuthCredentialsJson,
+            @RequestParam("server") String server,
+            @RequestParam("port")  String port) {
+        logger.info("getDatabases() server: {}, port: {}", server, port);
+
+        TdDatabaseCredentialDetailsDto tdDbCredentials = HeaderUtil.deserializeXAuthCredentialsHeader(base64EncodedAuthCredentialsJson,
+                new TypeReference<TdDatabaseCredentialDetailsDto>() {});
+        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
+        teradataConnectionConfDTO.setHost(server);
+        teradataConnectionConfDTO.setPort(port);
+        teradataConnectionConfDTO.setUsername(tdDbCredentials.getUserName());
+        teradataConnectionConfDTO.setPassword(tdDbCredentials.getPassword());
+        teradataConnectionConfDTO.setLogmech("TD2");
+        teradataConnectionConfDTO.setExtraConnectionProperties(new HashMap<>());
+
+        List<String> databases = systemMetadataService.getSqleDatabases(teradataConnectionConfDTO);
+
+        return new ResponseEntity<>(databases, HttpStatus.OK);
+    }
+
 }

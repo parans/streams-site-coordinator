@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.controllers;
 
 import com.teradata.streams.api.common.external.constants.StreamAuthorities;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
+import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -34,6 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SystemControllerTest {
     private static final String SYSTEMS_GET_TABLES_ENDPOINT = "/api/v1/systems/sqle/databases/%s/tables";
     private static final String SYSTEMS_GET_TOPICS_ENDPOINT = "/api/v1/systems/topics";
+    private static final String SYSTEMS_GET_DATABASES_ENDPOINT = "/api/v1/systems/sqle/databases";
 
     @Autowired
     private MockMvc mockMvc;
@@ -156,6 +160,93 @@ class SystemControllerTest {
         topics.add("topic2");
 
         return topics;
+    }
 
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    public void testGetDatabases_success_shouldReturnOk() throws Exception {
+        //Setup
+        String xAuthCredentialsHeader = "eyJ1c2VyIjoiZGJjIiwicGFzc3dvcmQiOiJkYmMifQ==";
+        when(systemMetadataService.getSqleDatabases(any())).thenReturn(new ArrayList<>());
+        MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+        queryParams.add("server", "mock.ip");
+        queryParams.add("port", "1089");
+
+        String getDatabasesUrl = String.format(SYSTEMS_GET_DATABASES_ENDPOINT);
+        MockHttpServletRequestBuilder requestBuilder = get(getDatabasesUrl)
+                .header("X-Auth-Credentials", xAuthCredentialsHeader)
+                .queryParams(queryParams)
+                .contentType(MediaType.APPLICATION_JSON);
+
+        //Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    public void testGetDatabases_inValidAuthCredentialsHeader_shouldReturnUnauthorized() throws Exception {
+        //Setup
+        String xAuthCredentialsHeader = "ey";
+        when(systemMetadataService.getSqleDatabases(any())).thenReturn(new ArrayList<>());
+        MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+        queryParams.add("server", "mock.ip");
+        queryParams.add("port", "1089");
+
+        String getDatabasesUrl = String.format(SYSTEMS_GET_DATABASES_ENDPOINT);
+        MockHttpServletRequestBuilder requestBuilder = get(getDatabasesUrl)
+                .header("X-Auth-Credentials", xAuthCredentialsHeader)
+                .queryParams(queryParams)
+                .contentType(MediaType.APPLICATION_JSON);
+
+        //Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+    }
+
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    public void testGetDatabases_serviceThrowsBadCredentialsException_shouldReturnUnauthorized() throws Exception {
+        //Setup
+        String xAuthCredentialsHeader = "eyJ1c2VyIjoiZGJjIiwicGFzc3dvcmQiOiJkYmMifQ==";
+        when(systemMetadataService.getSqleDatabases(any())).thenThrow(BadCredentialsException.class);
+        MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+        queryParams.add("server", "mock.ip");
+        queryParams.add("port", "1089");
+
+        String getDatabasesUrl = String.format(SYSTEMS_GET_DATABASES_ENDPOINT);
+        MockHttpServletRequestBuilder requestBuilder = get(getDatabasesUrl)
+                .header("X-Auth-Credentials", xAuthCredentialsHeader)
+                .queryParams(queryParams)
+                .contentType(MediaType.APPLICATION_JSON);
+
+        //Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isUnauthorized())
+                .andReturn();
+    }
+
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    public void testGetDatabases_serviceThrowsServiceException_shouldReturnBadRequest() throws Exception {
+        //Setup
+        String xAuthCredentialsHeader = "eyJ1c2VyIjoiZGJjIiwicGFzc3dvcmQiOiJkYmMifQ==";
+        when(systemMetadataService.getSqleDatabases(any())).thenThrow(ServiceException.class);
+        MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+        queryParams.add("server", "mock.ip");
+        queryParams.add("port", "108");
+
+        String getDatabasesUrl = String.format(SYSTEMS_GET_DATABASES_ENDPOINT);
+        MockHttpServletRequestBuilder requestBuilder = get(getDatabasesUrl)
+                .header("X-Auth-Credentials", xAuthCredentialsHeader)
+                .queryParams(queryParams)
+                .contentType(MediaType.APPLICATION_JSON);
+
+        //Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isInternalServerError())
+                .andReturn();
     }
 }

@@ -33,8 +33,10 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
     @Autowired
     SourceSystemMetadataFactory sourceSystemMetadataFactory;
 
+
+    // TODO: Refactor DatabaseConnectionPoolImpl to reuse it here and remove TDSqleDataSource.
     @Autowired
-    TDSqleDataSource tdSqleDataSource;
+    private TDSqleDataSource tdSqleDataSource;
 
     @Override
     public List<String> getSqleTables(TeradataConnectionConfDTO connectionConf, String databaseName) {
@@ -111,7 +113,7 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
             throws InvalidConfigException, IOException {
         String type = queryParamsMap.get("type");
 
-        if(type == null) {
+        if (type == null) {
             String errorMessage = "System type is missing";
             logger.error(errorMessage);
             throw new InvalidRequestException(errorMessage, null);
@@ -119,5 +121,46 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
 
         SourceSystemMetadataService sourceSystemMetadataService = sourceSystemMetadataFactory.getMetadataService(type);
         return sourceSystemMetadataService.getTopics(credentials, queryParamsMap);
+    }
+
+    @Override
+    public List<String> getSqleDatabases(TeradataConnectionConfDTO teradataConnectionConf) {
+        logger.trace("getSqleDatabases() - begin");
+
+        String username = teradataConnectionConf.getUsername();
+        List<String> databases = new ArrayList<>();
+        try (Connection connection = tdSqleDataSource.getFreshConnection(teradataConnectionConf)) {
+            executeGetDatabasesQuery(username, databases, connection);
+        } catch (SQLException ex) {
+            logger.warn("getSqleDatabases() - reason: {}", ex.getMessage());
+            logger.debug("getSqleDatabases() - ", ex);
+
+            handleConnectionErrors(ex.getMessage(), ex);
+        }
+
+        return databases;
+    }
+
+    private void executeGetDatabasesQuery(String username, List<String> databases, Connection connection)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(QueryConstants.GET_DATABASES_QUERY)) {
+            statement.setString(1, username);
+            statement.setString(2, username);
+
+            logger.trace("executeGetDatabasesQuery() - executing query");
+            try (ResultSet rs = statement.executeQuery()) {
+                logger.trace("executeGetDatabasesQuery() - got query result set, extracting database names");
+
+                while (rs.next()) {
+                    databases.add(rs.getString(1).trim());
+                }
+            }
+        } catch (SQLException ex) {
+            String errorMessage = MessageFormat.format("An error occurred while fetching list of databases for " +
+                    "user: {0}.", username);
+            logger.error("executeGetDatabasesQuery() - exception: {0}", ex);
+
+            throw new ServiceException(errorMessage);
+        }
     }
 }
