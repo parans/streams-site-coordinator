@@ -104,18 +104,18 @@ public class StreamManagerImpl implements StreamManager {
         if(siteManager.isStreamExists(stream.getId())) {
             return;
         }
-        // Validate Stream
-        logger.debug("startStream() Begin Validation streamId: {}", streamId);
-        validateConfiguration(stream);
-        logger.info("startStream() Validation OK - streamId: {}", streamId);
-        
+
         // Async - Start Stream
         Runnable startStreamTask = () -> {
             try {
+                // Validate Stream Configuration
+                logger.debug("startStream() Begin Validation streamId: {}", streamId);
+                validateConfiguration(stream);
+                logger.info("startStream() Validation OK - streamId: {}", streamId);
                 startStreamSequence(stream);
             } catch (IngestSchedulerException| CoordinatorManagerException| WorkerTimedWaitException e) {
                 // When there is worker timed wait exception destroy worker
-                logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}",streamId, e);
+                logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}", streamId, e);
                 handleWorkerTimedWaitException(stream);
                 setAndReportError(stream, e.getMessage());
             } catch (StreamIdempotencyException e) {
