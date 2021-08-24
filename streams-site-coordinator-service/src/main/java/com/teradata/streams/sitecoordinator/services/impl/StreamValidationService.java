@@ -55,9 +55,7 @@ public class StreamValidationService {
         String selectQuery = String.format("Select * from %s.%s", databaseName, queryTableName);
         String helpTableQuery = String.format("help table %s.%s", databaseName, queryTableName);
         String primaryIndexQuery = String.format("select ColumnName from DBC.IndicesV where uniqueflag='Y' and DatabaseName='%s' and TableName='%s'", stream.getTargetTableConf().getDatabaseName(), tableName);
-        logger.info("Fetching result set for Query Select * from {}.{}", databaseName, queryTableName);
-        logger.info("Fetching result set for Query help table {}.{}", databaseName, queryTableName);
-        logger.info("Fetching result set for Query primary index {}.{}", databaseName, queryTableName);
+        logger.info("Fetching result sets. selectQuery: {}, helpTableQuery: {}, primaryIndexQuery: {}", selectQuery, helpTableQuery, primaryIndexQuery);
         try (Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
                 stream.getDatabaseConnectionConf());
              PreparedStatement preparedStatement1 = connection.prepareStatement(selectQuery);
@@ -112,15 +110,18 @@ public class StreamValidationService {
                     metadata.setPrimaryKeyColumn(true);
                 }
             } catch (SQLException sqlException) {
+                logger.error("sqlException - sqlException: {}", sqlException);
                 throw new InvalidConfigException(String.format("Failed to read column metadata for table from %s.%s", databaseName, queryTableName),
                         sqlException);
             }
         } catch (InvalidConfigException e) {
             throw e;
         } catch (SQLException sqlException){
+            logger.error("sqlException - sqlException: {}", sqlException);
             throw new InvalidConfigException(String.format("Failed to query column metadata for table %s.%s", databaseName, queryTableName),
                     sqlException);
         } catch (Exception e){
+            logger.error("exception - sqlException: {}", e);
             throw new InvalidConfigException("DB Connection error", e);
         }
         List<DBTableColumnMetadata> tableColumnInfo = columnMetadataMap.values().stream().collect(Collectors.toList());
@@ -160,8 +161,7 @@ public class StreamValidationService {
                             ,recordFieldTranslationRuleDTO.getValidationError()))
                     .collect(Collectors.toList());
             String validationFailureReport =  String.join("\n",validationFailures);
-            logger.warn("Unable to Validate Table and or Table Columns, streamId: {}, validationFailures: {}",
-                    streamId,validationFailureReport);
+            logger.warn("Unable to Validate Table and or Table Columns - validationFailures: {}", validationFailureReport);
             throw new InvalidConfigException("Unable to verify streamRequest->recordFieldTranslationRule, Details: \n"
                     +validationFailureReport);
         }
@@ -241,13 +241,12 @@ public class StreamValidationService {
      * @throws InvalidConfigException when one or more translation rules mismatch the target table column definition
      */
     public void validateColumnConfig(Stream stream) throws InvalidConfigException {
-        String streamId = stream.getId();
         // Target table name
         String tableName = stream.getTargetTableConf().getTableName();
         // Get column metadata
         List<DBTableColumnMetadata> dbTableColumnMetadataList = getTableColumnMetadata(stream,tableName);
         // Validate translation rules against Table column metadata. If this fails it will throw an exception
-        validateTranslationRulesAgainstTableColumnInfo(streamId, dbTableColumnMetadataList, stream.getShreddingConfig());
+        validateTranslationRulesAgainstTableColumnInfo(stream.getId(), dbTableColumnMetadataList, stream.getShreddingConfig());
     }
 
     /**
@@ -256,12 +255,11 @@ public class StreamValidationService {
      * @throws InvalidConfigException when one or more translation rules mismatch the error table column definition
      */
     public void validateErrorTableColumnConfig(Stream stream) throws InvalidConfigException {
-        String streamId = stream.getId();
         //Error table name
         String errorTableName = stream.getRecordErrorHandlingConfig() != null ?
                 stream.getRecordErrorHandlingConfig().getRecordErrorHandlingConfigDTO().getErrorTableName() : null;
         if(errorTableName == null){
-            logger.info("validateErrorTableColumnConfig() - error table not specified so no validation needed, streamId: {}", stream.getId());
+            logger.info("validateErrorTableColumnConfig() - error table not specified so no validation needed");
             return;
         }
         // Get column metadata
@@ -270,18 +268,17 @@ public class StreamValidationService {
         // Validate translation rules against Table column metadata. If this fails it will throw an exception
         try {
             List<RecordFieldTranslationRuleDTO> recordFieldTranslationRuleDTOList = stream.getRecordErrorHandlingConfig().getTransformationRules();
-            validateTranslationRulesAgainstTableColumnInfo(streamId,
+            validateTranslationRulesAgainstTableColumnInfo(stream.getId(),
                     dbTableColumnMetadataList,
                     recordFieldTranslationRuleDTOList);
-        }catch (InvalidConfigException invalidConfigException){
-            logger.error("Failed to validate ERROR Table, streamId: {}, error: {}", stream.getId(), invalidConfigException);
-            throw new InvalidConfigException("Failed to validate ERROR Table",invalidConfigException);
+        }catch (InvalidConfigException invalidConfigException) {
+            logger.error("Failed to validate ERROR Table - error: {}", invalidConfigException);
+            throw new InvalidConfigException("Failed to validate ERROR Table", invalidConfigException);
         }
     }
 
     public void validateSourceConfig(Stream stream) throws InvalidConfigException {
-        String streamId = stream.getId();
-        logger.debug("Validating source config for streamId: {}", streamId);
+        logger.debug("Validating source config for");
         if(stream.getSourceConfig().getSystemType() == StartStreamRequestDTO.SystemType.KAFKA){
             KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) stream.getSourceConfig();
             KafkaConnectionConfigDTO kafkaConnectionConfigDTO = kafkaStreamSourceConfig.getConnectionConfig();
@@ -289,7 +286,7 @@ public class StreamValidationService {
             String topic = kafkaConsumerConfigDTO.getTopicName();
             // Validate that topic exits
             int partitionCount = kafkaLookupService.getTopicPartitionCount(kafkaConnectionConfigDTO, kafkaConsumerConfigDTO.getTopicName());
-            logger.info("Validated Kafka Config - streamId: {}, topic: {}, partitionCount: {}", streamId, topic, partitionCount);
+            logger.info("Validated Kafka Config - topic: {}, partitionCount: {}", topic, partitionCount);
             // Update consume partition offsets
             kafkaLookupService.updateOffsets(kafkaConnectionConfigDTO,kafkaConsumerConfigDTO);
             //update the offsets in the StreamStatus for this stream
