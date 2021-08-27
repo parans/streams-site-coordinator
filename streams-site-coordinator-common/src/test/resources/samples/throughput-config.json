@@ -31,16 +31,29 @@
     "earliestOffsetTimestamp": "2021-03-05T16:46:35.176Z"
   },
   "kinesisConnectionConfig": {
+    "roleArn": "arn:aws:iam::123456789012:role/KinesisRoleForTD",
+    "externalId": "12345",
+    "region": "us-west-2",
     "properties": {
-      "region": "us-west"
+      "additionalProp1": "string",
+      "additionalProp2": "string",
+      "additionalProp3": "string"
     }
   },
   "kinesisConsumerOffsets": {
-    "shardOffsets": {
-      "additionalProp1": 0,
-      "additionalProp2": 0,
-      "additionalProp3": 0
-    }
+    "streamName": "stream1",
+    "shardIteratorType": "TRIM_HORIZON",
+    "shardSequenceNumbers": [
+      {
+        "partition": "0",
+        "startOffset": "100000"
+      },
+      {
+        "partition": "1",
+        "startOffset": "100000"
+      }
+    ],
+    "sequenceTimestamp": "2016-04-04T19:58:46.480Z"
   },
   "teradataConnectionConf": {
     "systemName": "DevTestDb",

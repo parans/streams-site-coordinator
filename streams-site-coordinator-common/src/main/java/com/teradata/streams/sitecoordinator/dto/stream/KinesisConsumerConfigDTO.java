@@ -1,26 +1,84 @@
 package com.teradata.streams.sitecoordinator.dto.stream;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-import javax.validation.constraints.NotNull;
-import java.util.Map;
+import javax.validation.constraints.NotBlank;
+import java.util.List;
 
 @Schema(
-        name = "KinesesConsumerConfig",
-        description = "@TBD Configuration shard , offset map")
+        name = "KinesisConsumerConfig",
+        description = "Configuration with kinesis stream name, shard iterator type and optional map <partition - offset>")
 public class KinesisConsumerConfigDTO {
-    @NotNull(message = "KinesesConsumerOffsets->shardOffsets should not be null")
-    @Schema(name = "shardOffsets",
-            example = "{\"0\":\"100000\",\"1\":\"100000\",\"2\":\"0\"}",
-            description = "Shard and readOffset map")
-    private Map<String, Long> shardOffsets;
+    public enum ShardIteratorType {TRIM_HORIZON, LATEST, AT_TIMESTAMP}
 
-    public void setShardOffsets(Map<String, Long> shardOffsets) {
-        this.shardOffsets = shardOffsets;
-    }
-    
-    public Map<String, Long> getShardOffsets() {
-        return shardOffsets;
+    @NotBlank(message = "KinesisConsumerConfig -> streamName should not be blank")
+    @Schema(name = "streamName",
+            description = "Stream name",
+            example = "location")
+    private String streamName;
+
+    @Schema(name = "shardIteratorType",
+            description = "Determines how the shard iterator is used to start reading data records from the shard",
+            example = "TRIM_HORIZON")
+    private ShardIteratorType shardIteratorType;
+
+    @Schema(name = "shardSequenceNumbers",
+            description = "List of partition - offset mapping",
+            example = "[{\"partition\":\"shardId-000000000001\"," +
+                    "\"startOffset\":\"49621423430351105120662737130432562947690576922267353122\"}" +
+                    ",{\"partition\":\"shardId-000000000002\"," + "\"startOffset" +
+                    "\":\"49621423430351105120662737130432562947690576922267353122\"}]")
+    private List<PartitionOffsetsDTO> shardSequenceNumbers;
+
+    @Schema(name = "sequenceTimestamp",
+            description = "The time stamp of the data record from which to start reading. Used with shard iterator " +
+                    "type AT_TIMESTAMP. A time stamp is the Unix epoch date with precision in milliseconds",
+            example = "2016-04-04T19:58:46.480Z")
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", shape = JsonFormat.Shape.STRING)
+    private String sequenceTimestamp;
+
+    @Override
+    public String toString() {
+        return "KinesisConsumerConfigDTO{" +
+                "streamName='" + streamName + '\'' +
+                ", shardIteratorType=" + shardIteratorType +
+                ", shardSequenceNumbers=" + shardSequenceNumbers +
+                ", sequenceTimestamp='" + sequenceTimestamp + '\'' +
+                '}';
     }
 
+    public String getStreamName() {
+        return streamName;
+    }
+
+    public void setStreamName(String streamName) {
+        this.streamName = streamName;
+    }
+
+    public ShardIteratorType getShardIteratorType() {
+        return shardIteratorType;
+    }
+
+    public void setShardIteratorType(
+            ShardIteratorType shardIteratorType) {
+        this.shardIteratorType = shardIteratorType;
+    }
+
+    public List<PartitionOffsetsDTO> getShardSequenceNumbers() {
+        return shardSequenceNumbers;
+    }
+
+    public void setShardSequenceNumbers(
+            List<PartitionOffsetsDTO> shardSequenceNumbers) {
+        this.shardSequenceNumbers = shardSequenceNumbers;
+    }
+
+    public String getSequenceTimestamp() {
+        return sequenceTimestamp;
+    }
+
+    public void setSequenceTimestamp(String sequenceTimestamp) {
+        this.sequenceTimestamp = sequenceTimestamp;
+    }
 }
