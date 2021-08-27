@@ -9,13 +9,13 @@ public class QueryConstants {
             "        SELECT DatabaseName, TableName FROM dbc.AllRightsV  \n" +
             "          WHERE ? IN  (SELECT UserName FROM dbc.AllRightsV \n" +
             "                            WHERE DatabaseName = ? AND AccessRight = 'CT') \n" +
-            "          AND AccessRight = 'I' AND DatabaseName = ? AND TableName <> 'ALL' \n" +
+            "          AND AccessRight = ? AND DatabaseName = ? AND TableName <> 'ALL' \n" +
             "     UNION \n" +
             // This fetches all tables where the user has Insert access on select tables in the database
             "        SELECT DatabaseName, TableName FROM dbc.AllRightsV  \n" +
             "          WHERE DatabaseName = ? \n" +
             "          AND UserName = ? \n" +
-            "          AND AccessRight = 'I'           \n" +
+            "          AND AccessRight = ?           \n" +
             "          AND TableName <> 'ALL'  \n" +
             "     UNION \n" +
             "        SELECT DatabaseName, TableName  \n" +
@@ -23,11 +23,11 @@ public class QueryConstants {
             "          JOIN dbc.AllRoleRightsV arr  \n" +
             "          ON rm.RoleName = arr.RoleName  \n" +
             "          WHERE rm.Grantee IN (?)" +
-            "          AND AccessRight = 'I' \n" +
+            "          AND AccessRight = ? \n" +
             "          AND DatabaseName = ? \n" +
             "    ) TableNames \n" +
             " ) l \n" +
-            " WHERE tv.TableName = l.TableName AND tv.DatabaseName = l.DatabaseName AND tv.TableKind = 'T' " +
+            " WHERE tv.TableName = l.TableName AND tv.DatabaseName = l.DatabaseName AND tv.TableKind = ? " +
             " ORDER BY tv.TableName;";
 
     public static final String GET_DATABASES_QUERY = "SELECT Distinct DatabaseName FROM ( \n" +

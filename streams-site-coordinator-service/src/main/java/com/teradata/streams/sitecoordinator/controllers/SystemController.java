@@ -5,6 +5,7 @@ import com.teradata.streams.api.common.external.annotations.IsStreamServiceUser;
 import com.teradata.streams.api.common.external.credentials.details.TdDatabaseCredentialDetailsDto;
 import com.teradata.streams.common.dto.ErrorDTO;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
+import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
@@ -109,7 +110,9 @@ public class SystemController {
         teradataConnectionConfDTO.setLogmech("TD2");
         teradataConnectionConfDTO.setExtraConnectionProperties(new HashMap<>());
 
-        List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO, databaseName);
+        List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
+                databaseName, TeradataSQLEConstants.AccessRight.INSERT,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI);
         logger.info("getTables() sent list of tables in the response");
 
         return new ResponseEntity<>(tables, HttpStatus.OK);

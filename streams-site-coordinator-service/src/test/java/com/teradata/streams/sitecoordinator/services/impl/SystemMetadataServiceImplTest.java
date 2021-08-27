@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
+import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
@@ -86,7 +87,9 @@ class SystemMetadataServiceImplTest {
         when(mockResultSet.getString(1)).thenReturn("table1").thenReturn("table2");
 
         // Execute
-        List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO, "test_database");
+        List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
+                "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI);
         Assertions.assertEquals("table1", tables.get(0));
         Assertions.assertEquals("table2", tables.get(1));
         verify(mockPreparedStatement, times(1)).close();
@@ -135,7 +138,9 @@ class SystemMetadataServiceImplTest {
         when(mockResultSet.next()).thenReturn(false);
 
         // Execute
-        List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO, "test_database");
+        List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
+                "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI);
 
         Assertions.assertTrue(tables.isEmpty());
         verify(mockPreparedStatement, times(1)).close();
@@ -160,10 +165,12 @@ class SystemMetadataServiceImplTest {
 
         // Execute and verify
         Exception ex = assertThrows(BadCredentialsException.class,
-                () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                        "test_database"));
+                () ->   systemMetadataService.getSqleTables(teradataConnectionConfDTO,
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
-        Assertions.assertEquals("The UserId, Password or Account is invalid.", ex.getMessage());
+        Assertions.assertEquals("The Teradata SQLE Database UserId, Password or Account is invalid.",
+                ex.getMessage());
 
     }
 
@@ -185,7 +192,8 @@ class SystemMetadataServiceImplTest {
         // Execute and verify
         Exception ex = assertThrows(InvalidRequestException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                        "test_database"));
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
         Assertions.assertEquals("Could not connect to Teradata SQLE database. Invalid server/port.", ex.getMessage());
 
@@ -209,7 +217,8 @@ class SystemMetadataServiceImplTest {
         // Execute and verify
         Exception ex = assertThrows(InvalidRequestException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                        "test_database"));
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
         Assertions.assertEquals("Could not connect to Teradata SQLE database. Invalid server/port.", ex.getMessage());
 
@@ -236,7 +245,8 @@ class SystemMetadataServiceImplTest {
         // Execute and verify
         Exception ex = assertThrows(ServiceException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                        "test_database"));
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
         Assertions.assertEquals("An error occurred while fetching list of tables in database test_database.",
                 ex.getMessage());
@@ -269,7 +279,8 @@ class SystemMetadataServiceImplTest {
         // Execute and verify
         Exception ex = assertThrows(ServiceException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                        "test_database"));
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
         Assertions.assertEquals("An error occurred while fetching list of tables in database test_database.",
                 ex.getMessage());
@@ -375,7 +386,8 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(BadCredentialsException.class,
                 () -> systemMetadataService.getSqleDatabases(teradataConnectionConfDTO));
 
-        Assertions.assertEquals("The UserId, Password or Account is invalid.", ex.getMessage());
+        Assertions.assertEquals("The Teradata SQLE Database UserId, Password or Account is invalid.",
+                ex.getMessage());
 
     }
 

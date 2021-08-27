@@ -4,17 +4,21 @@ import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DBTableColumnMetadata;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
+import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -26,6 +30,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
@@ -304,6 +309,54 @@ class StreamValidationServiceTest {
 	KafkaLookupService kafkaLookupService;
 	@Spy
 	DBConnectionPool databaseConnectionPool;
+
+	@Mock
+	SystemMetadataService systemMetadataService;
+
+	@Test
+	void testValidateAccessToForeignServer_foreignServerExists_success() throws InvalidConfigException {
+		when(systemMetadataService.getSqleTables(any(TeradataConnectionConfDTO.class), any(String.class),
+				any(), any())).thenReturn(Arrays.asList("stream_server"));
+
+		ReflectionTestUtils.setField(streamValidationService, "foreignServerDatabase", "TD_SERVER_DB");
+		ReflectionTestUtils.setField(streamValidationService, "foreignServerTable", "stream_server");
+
+		assertDoesNotThrow(()->{
+			StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+			Stream stream = new StreamResource(startStreamRequestDTO);
+			streamValidationService.validateAccessToForeignServerTable(stream);
+		});
+	}
+
+	@Test
+	void testValidateAccessToForeignServer_foreignServerDoesNotExist_shouldThrowException() throws InvalidConfigException {
+		when(systemMetadataService.getSqleTables(any(TeradataConnectionConfDTO.class), any(String.class),
+				any(), any())).thenReturn(Arrays.asList());
+
+		ReflectionTestUtils.setField(streamValidationService, "foreignServerDatabase", "TD_SERVER_DB");
+		ReflectionTestUtils.setField(streamValidationService, "foreignServerTable", "stream_server");
+
+		assertThrows(InvalidConfigException.class,()->{
+			StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+			Stream stream = new StreamResource(startStreamRequestDTO);
+			streamValidationService.validateAccessToForeignServerTable(stream);
+		});
+	}
+
+	@Test
+	void testValidateAccessToForeignServer_invalidForeignServerExists_shouldThrowException() throws InvalidConfigException {
+		when(systemMetadataService.getSqleTables(any(TeradataConnectionConfDTO.class), any(String.class),
+				any(), any())).thenReturn(Arrays.asList("streaming_server"));
+
+		ReflectionTestUtils.setField(streamValidationService, "foreignServerDatabase", "TD_SERVER_DB");
+		ReflectionTestUtils.setField(streamValidationService, "foreignServerTable", "stream_server");
+
+		assertThrows(InvalidConfigException.class,()->{
+			StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+			Stream stream = new StreamResource(startStreamRequestDTO);
+			streamValidationService.validateAccessToForeignServerTable(stream);
+		});
+	}
 
 	@Test
 	void testValidateSourceConfig() throws IOException, InvalidConfigException {

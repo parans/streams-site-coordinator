@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.*;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO.DataFormat;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -8,9 +9,11 @@ import com.teradata.streams.sitecoordinator.models.KafkaStreamSourceConfig;
 import com.teradata.streams.sitecoordinator.models.ShreddingConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
+import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -37,6 +40,15 @@ public class StreamValidationService {
     private DBConnectionPool databaseConnectionPool;
     @Autowired
     private KafkaLookupService kafkaLookupService;
+
+    @Autowired
+    private SystemMetadataService systemMetadataService;
+
+    @Value("${site-coordinator.stream.db.foreign-server-database:TD_SERVER_DB}")
+    private String foreignServerDatabase;
+
+    @Value("${site-coordinator.stream.db.foreign-server-table:stream_server}")
+    private String foreignServerTable;
 
 
     /**
@@ -233,6 +245,16 @@ public class StreamValidationService {
         streamRecordParsingConfigDTO.setDataFormat(DataFormat.JSON);
         shreddingConfig.setStreamRecordParsingConfigDTO(streamRecordParsingConfigDTO);
         validateTranslationRulesAgainstTableColumnInfo(streamId, dbTableColumnMetadataList, shreddingConfig);
+    }
+
+    public void validateAccessToForeignServerTable(Stream stream) throws InvalidConfigException {
+        List<String> foreignServerTables = systemMetadataService.getSqleTables(stream.getDatabaseConnectionConf(),
+                foreignServerDatabase, TeradataSQLEConstants.AccessRight.RETRIEVE_OR_SELECT,
+                TeradataSQLEConstants.TableKind.FOREIGN_SERVER_OBJECT);
+
+        if (foreignServerTables.isEmpty() || !foreignServerTables.get(0).equals(foreignServerTable)) {
+            throw new InvalidConfigException("Failed to validate access to Foreign Server Table");
+        }
     }
 
     /**

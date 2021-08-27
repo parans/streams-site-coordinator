@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.constants.QueryConstants;
 import com.teradata.streams.sitecoordinator.constants.TDSqleDataSourceErrors;
+import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
@@ -39,14 +40,16 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
     private TDSqleDataSource tdSqleDataSource;
 
     @Override
-    public List<String> getSqleTables(TeradataConnectionConfDTO connectionConf, String databaseName) {
+    public List<String> getSqleTables(TeradataConnectionConfDTO connectionConf, String databaseName,
+                                      TeradataSQLEConstants.AccessRight accessRight,
+                                      TeradataSQLEConstants.TableKind tableKind) {
         logger.debug("getSqleTables() - begin");
         List<String> tables = new ArrayList<>();
 
         // TODO: check if DB exists once getSqleDatabases() is implemented
         logger.trace("getSqleTables() - getting db connection");
         try (Connection connection = tdSqleDataSource.getFreshConnection(connectionConf)) {
-            executeGetTablesQuery(connection, connectionConf, databaseName, tables);
+            executeGetTablesQuery(connection, connectionConf, accessRight, tableKind, databaseName, tables);
 
         } catch (SQLException ex) {
             logger.warn("getSqleTables() - reason: {}", ex.getMessage());
@@ -59,6 +62,8 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
     }
 
     private void executeGetTablesQuery(Connection connection, TeradataConnectionConfDTO connectionConf,
+                                       TeradataSQLEConstants.AccessRight accessRight,
+                                       TeradataSQLEConstants.TableKind tableKind,
                                        String databaseName, List<String> tables) throws SQLException {
 
         try (PreparedStatement statement = connection.prepareStatement(QueryConstants.GET_TABLES_BTEQ_QUERY)) {
@@ -66,11 +71,18 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
 
             statement.setString(1, userName);
             statement.setString(2, databaseName);
-            statement.setString(3, databaseName);
+            statement.setString(3, accessRight.code());
             statement.setString(4, databaseName);
-            statement.setString(5, userName);
+
+            statement.setString(5, databaseName);
             statement.setString(6, userName);
-            statement.setString(7, databaseName);
+            statement.setString(7, accessRight.code());
+
+            statement.setString(8, userName);
+            statement.setString(9, accessRight.code());
+            statement.setString(10, databaseName);
+
+            statement.setString(11, tableKind.code());
 
             logger.trace("executeGetTablesQuery() - executing query");
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -96,7 +108,7 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
 
     private void handleConnectionErrors(String teraJDBCErrorMessage, Throwable ex) {
         if (teraJDBCErrorMessage.contains(TDSqleDataSourceErrors.INVALID_LOGIN_CREDENTIALS.errorCode())) {
-            throw new BadCredentialsException("The UserId, Password or Account is invalid.");
+            throw new BadCredentialsException("The Teradata SQLE Database UserId, Password or Account is invalid.");
         }
 
         if (teraJDBCErrorMessage.contains(TDSqleDataSourceErrors.HOST_UNREACHABLE.errorCode()) ||

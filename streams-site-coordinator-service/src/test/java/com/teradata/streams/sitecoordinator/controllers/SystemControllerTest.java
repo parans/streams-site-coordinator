@@ -53,7 +53,7 @@ class SystemControllerTest {
     public void testGetTables_shouldReturnOk() throws Exception {
         //Setup
         String xAuthCredentialsHeader = "eyJ1c2VyIjoiZGJjIiwicGFzc3dvcmQiOiJkYmMifQ==";
-        when(systemMetadataService.getSqleTables(any(), any())).thenReturn(new ArrayList<>());
+        when(systemMetadataService.getSqleTables(any(), any(), any(), any())).thenReturn(new ArrayList<>());
         MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
         queryParams.add("server", "mock.ip");
         queryParams.add("port", "1089");
