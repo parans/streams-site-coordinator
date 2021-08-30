@@ -1,4 +1,4 @@
-FROM sdartifact.td.teradata.com:7002/tdc/sles12sp3/openjdk11:11.0.10-tdc1
+FROM sdartifact.td.teradata.com:7002/tdc/sles12sp3/openjdk11:11.0.12-tdc1
 ARG JAR_FILE
 COPY target/cert.p12 /etc/site-coordinator/keystore/
 COPY $JAR_FILE streams-site-coordinator.jar
