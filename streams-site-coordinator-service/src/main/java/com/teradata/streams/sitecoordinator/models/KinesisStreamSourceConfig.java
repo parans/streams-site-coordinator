@@ -42,7 +42,7 @@ public class KinesisStreamSourceConfig extends StreamSourceConfig {
         KinesisStreamSourceConfig kinesisStreamSourceConfig = new KinesisStreamSourceConfig();
         // @TODO get source system name
         kinesisStreamSourceConfig.setKinesisConnectionConfigDTO(startStreamRequestDTO.getKinesisConnectionConfig());
-        kinesisStreamSourceConfig.setKinesisConsumerConfigDTO(startStreamRequestDTO.getKinesisConsumerOffsets());
+        kinesisStreamSourceConfig.setKinesisConsumerConfigDTO(startStreamRequestDTO.getKinesisConsumerConfig());
         return kinesisStreamSourceConfig;
     }
 }

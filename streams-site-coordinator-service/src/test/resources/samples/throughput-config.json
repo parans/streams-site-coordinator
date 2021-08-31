@@ -40,7 +40,7 @@
       "additionalProp3": "string"
     }
   },
-  "kinesisConsumerOffsets": {
+  "kinesisConsumerConfig": {
     "streamName": "stream1",
     "shardIteratorType": "TRIM_HORIZON",
     "shardSequenceNumbers": [

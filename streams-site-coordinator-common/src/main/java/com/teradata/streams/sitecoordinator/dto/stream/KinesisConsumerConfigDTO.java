@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
+import javax.validation.constraints.NotNull;
 import java.util.List;
 
 @Schema(
@@ -18,6 +19,7 @@ public class KinesisConsumerConfigDTO {
             example = "location")
     private String streamName;
 
+    @NotNull(message = "shardIteratorType is a required field")
     @Schema(name = "shardIteratorType",
             description = "Determines how the shard iterator is used to start reading data records from the shard",
             example = "TRIM_HORIZON")

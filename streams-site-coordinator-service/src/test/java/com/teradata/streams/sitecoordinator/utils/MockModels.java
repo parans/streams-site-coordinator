@@ -27,6 +27,18 @@ public class MockModels {
 		return mapper.readValue(classLoader
 				.getResource("samples/ss-dto-01.json"),StartStreamRequestDTO.class);
 	}
+
+	public StartStreamRequestDTO getValidStartStreamKinesisDTO() throws IOException {
+		ClassLoader classLoader = MockModels.class.getClassLoader();
+		if (classLoader == null) {
+			throw new InvalidObjectException("classLoader is null, object represents a primitive type or void.");
+		}
+
+		// TODO: Update partition and offset value in kinesisConsumerConfig (ss-kinesis-dto-01.json ) when The data
+		//  types in PartitionOffsetDto are updated to <String, String>
+		return mapper.readValue(classLoader
+				.getResource("samples/ss-kinesis-dto-01.json"),StartStreamRequestDTO.class);
+	}
 	
 	public StartStreamRequestDTO getValidRawBinaryStartStreamDTO() throws IOException {
 		ClassLoader classLoader = MockModels.class.getClassLoader();

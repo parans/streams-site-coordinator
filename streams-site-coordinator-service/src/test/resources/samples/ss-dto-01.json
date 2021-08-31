@@ -30,31 +30,6 @@
     "pollTimeOutMs": 500,
     "earliestOffsetTimestamp": "2021-03-05T16:46:35.176Z"
   },
-  "kinesisConnectionConfig": {
-    "roleArn": "arn:aws:iam::123456789012:role/KinesisRoleForTD",
-    "externalId": "12345",
-    "region": "us-west-2",
-    "properties": {
-      "additionalProp1": "string",
-      "additionalProp2": "string",
-      "additionalProp3": "string"
-    }
-  },
-  "kinesisConsumerOffsets": {
-    "streamName": "stream1",
-    "shardIteratorType": "TRIM_HORIZON",
-    "shardSequenceNumbers": [
-      {
-        "partition": "0",
-        "startOffset": "100000"
-      },
-      {
-        "partition": "1",
-        "startOffset": "100000"
-      }
-    ],
-    "sequenceTimestamp": "2016-04-04T19:58:46.480-00:00"
-  },
   "teradataConnectionConf": {
     "systemName": "DevTestDb",
     "host": "sdt39123.labs.teradata.com",

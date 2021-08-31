@@ -1,0 +1,93 @@
+{
+  "streamId": "6356ef02-6273-11eb-ae93-0242ac130002",
+  "taskId": "6356ef02-6273-11eb-ae93-0242ac130002",
+  "sourceSystemType": "KINESIS",
+  "kinesisConnectionConfig": {
+    "roleArn": "arn:aws:iam::123456789012:role/KinesisRoleForTD",
+    "externalId": "12345",
+    "region": "us-west-2",
+    "properties": {
+      "additionalProp1": "string",
+      "additionalProp2": "string",
+      "additionalProp3": "string"
+    }
+  },
+  "kinesisConsumerConfig": {
+    "streamName": "location",
+    "shardIteratorType": "TRIM_HORIZON",
+    "shardSequenceNumbers": [
+      {
+        "partition": "1",
+        "startOffset": "53122"
+      },
+      {
+        "partition": "2",
+        "startOffset": "53300"
+      }
+    ],
+    "sequenceTimestamp": "2016-04-04T19:58:46.480Z"
+  },
+  "teradataConnectionConf": {
+    "systemName": "DevTestDb",
+    "host": "sdt39123.labs.teradata.com",
+    "port": "1025",
+    "logmech": "TD2",
+    "username": "user1",
+    "password": "expired",
+    "extraConnectionProperties": {}
+  },
+  "targetTableConf": {
+    "tableName": "EVENTS_TABLE",
+    "databaseName": "user1"
+  },
+  "transformationRules": [
+    {
+      "required": true,
+      "targetColumn": "Event_Id",
+      "dataType": "VARCHAR",
+      "precision": 0,
+      "minLength": 8,
+      "maxLength": 16,
+      "scale": 0,
+      "propertyPath": "/Event_Id",
+      "format": ""
+    },
+    {
+      "required": false,
+      "targetColumn": "Venue_Id",
+      "maxValue": 5000,
+      "dataType": "INTEGER",
+      "precision": 4,
+      "scale": 0,
+      "propertyPath": "/Venue_Id",
+      "format": "",
+      "minValue": 100
+    }
+  ],
+  "streamRecordParsingConfig": {
+    "dataFormat": "JSON",
+    "characterEncoding": "UTF-8",
+    "csvDelimiter": ",",
+    "csvEscapeCharacter": "\"",
+    "csvQuoteCharacter": "|",
+    "rawBinaryBodyColumnName": "E_BODY",
+    "rawBinaryTimestampColumnName": "E_TIME",
+    "rawTextBodyColumnName": "E_BODY",
+    "rawTextTimestampColumnName": "E_TIME"
+  },
+  "recordErrorHandlingConfig": {
+    "errorThresholdPercentForNotification": 10,
+    "errorThresholdPercentForStopStream": 50,
+    "errorTableName": "EVENT_ERRORS_TABLE"
+  },
+  "throughputConfig": {
+    "scheme": "AUTO",
+    "manualConfig": {
+      "maxWorkers": 2,
+      "maxPartitionsPerWorker": 3
+    },
+    "autoConfig": {
+      "provisioningModel": "LOW"
+    }
+  }
+}
