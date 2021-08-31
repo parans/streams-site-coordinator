@@ -1,6 +1,8 @@
-package com.teradata.streams.sitecoordinator.services.impl.metadata;
+package com.teradata.streams.sitecoordinator.services.factories;
 
 import com.teradata.streams.api.common.external.systems.SystemType;
+import com.teradata.streams.sitecoordinator.services.impl.metadata.KafkaMetadataService;
+import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
