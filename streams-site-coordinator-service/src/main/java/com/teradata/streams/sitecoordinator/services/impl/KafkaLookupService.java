@@ -189,8 +189,12 @@ public class KafkaLookupService {
 						// supplied by Management plane if exists otherwise use the earliest
 						Integer partition = entry.getKey().partition();
 						if (!initialOffsetsAtStreamStart.containsKey(partition)) {
-							// We get last offset as startOffset adding 1 to poll from next offset.
-							initialOffsetsAtStreamStart.put(partition, entry.getValue() + 1);
+							initialOffsetsAtStreamStart.put(partition, entry.getValue());
+						} else {
+							// From management plane we get offset where stream stopped last time,
+							// adding 1 so worker will poll from next offset.
+							Long offset = initialOffsetsAtStreamStart.get(partition);
+							initialOffsetsAtStreamStart.put(partition, offset + 1);
 						}
 					});
 			kafkaConsumerConfigDTO.setPartitionOffsets(

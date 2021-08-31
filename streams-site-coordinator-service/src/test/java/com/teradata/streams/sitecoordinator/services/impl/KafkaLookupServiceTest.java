@@ -185,7 +185,7 @@ class KafkaLookupServiceTest {
 		kafkaLookupService.updateOffsets(startStreamRequestDTO.getKafkaConnectionConfig(),
 				kafkaConsumerConfig);
 		long updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
-		assertEquals(startOffset,updatedStartOffset);
+		assertEquals(startOffset + 1,updatedStartOffset);
 	}
 
 	@Test
@@ -212,7 +212,7 @@ class KafkaLookupServiceTest {
 		kafkaLookupService.updateOffsets(startStreamRequestDTO.getKafkaConnectionConfig(),
 				kafkaConsumerConfig);
 		long updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
-		assertEquals(startOffset,updatedStartOffset);
+		assertEquals(startOffset + 1,updatedStartOffset);
 	}
 
 	@Test
@@ -262,7 +262,7 @@ class KafkaLookupServiceTest {
 		kafkaLookupService.updateOffsets(startStreamRequestDTO.getKafkaConnectionConfig(),
 				kafkaConsumerConfig);
 		long updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
-		assertEquals(startOffset,updatedStartOffset);
+		assertEquals(startOffset + 1,updatedStartOffset);
 
 	}
 
