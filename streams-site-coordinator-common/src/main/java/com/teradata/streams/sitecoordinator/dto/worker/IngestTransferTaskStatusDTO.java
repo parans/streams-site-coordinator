@@ -52,6 +52,14 @@ public class IngestTransferTaskStatusDTO {
             description = "The offsets associated with the last successfully transferred records")
     private Map<String, String> transferredOffsets;
 
+    @Schema(example = "1630362292893",
+            description = "Milliseconds since epoch for the oldest record that was exported")
+    private Long oldestTimestampMs;
+    
+    @Schema(example = "1630362292893",
+            description = "Average milliseconds since epoch for the records that were exported")
+    private Long averageTimestampMs;
+
     @Override
     public String toString() {
         return "IngestTransferTaskStatusDTO{" +
@@ -64,6 +72,8 @@ public class IngestTransferTaskStatusDTO {
                 ", transferredCount=" + transferredCount +
                 ", durationMs=" + durationMs +
                 ", transferredOffsets=" + transferredOffsets +
+                ", oldestTimestampMs=" + oldestTimestampMs + 
+                ", averageTimestampMs=" + averageTimestampMs +
                 '}';
     }
 
@@ -138,4 +148,21 @@ public class IngestTransferTaskStatusDTO {
     public void setTransferredOffsets(Map<String, String> transferredOffsets) {
         this.transferredOffsets = transferredOffsets;
     }
+
+    public Long getOldestTimestampMs() {
+        return oldestTimestampMs;
+    }
+
+    public void setOldestTimestampMs(Long oldestTimestampMs) {
+        this.oldestTimestampMs = oldestTimestampMs;
+    }
+
+    public Long getAverageTimestampMs() {
+        return averageTimestampMs;
+    }
+
+    public void setAverageTimestampMs(Long averageTimestampMs) {
+        this.averageTimestampMs = averageTimestampMs;
+    }
+
 }

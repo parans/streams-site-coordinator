@@ -20,7 +20,6 @@ import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -46,21 +45,21 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     private static final long DEFAULT_SLEEP_FETCH_RESULT_MS = 10;
 
     private Cache<String, QGTransferSession> qgTransferSessionByQueryIdCache;
-
-    @Autowired
-    private WorkerManager workerManager;
-
-    @Autowired
-    private SiteManager siteManager;
+    
+    private final WorkerManager workerManager;
+    
+    private final SiteManager siteManager;
 
     @Value("${query-grid.transferTimeoutMs:45000}")
     private long executeTransferTimeoutMs;
     
     private final MeterRegistry meterRegistry;
     
-    public QGDataExportManagerImpl(MeterRegistry meterRegistry) {
+    public QGDataExportManagerImpl(MeterRegistry meterRegistry, WorkerManager workerManager, SiteManager siteManager) {
         this.meterRegistry = meterRegistry;
-	    init();
+        this.workerManager = workerManager;
+        this.siteManager = siteManager;
+        init();
     }
 
     static class QGTransferSession {
@@ -112,19 +111,22 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         }
     }
 
-    private void updateStream(IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO) throws InvalidConfigException {
+    private void updateStream(IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO, String workerId) 
+            throws InvalidConfigException {
         String streamId = ingestTransferTaskStatusDTO.getStreamId();
         logger.debug("updateStream() begin - streamId: {}",streamId);
         Stream stream = siteManager.getStream(streamId);
+        StreamStatus streamStatus = stream.getStreamStatus();
         ingestTransferTaskStatusDTO
                 .getTransferredOffsets()
                 .entrySet()
                 .stream()
-                .forEach(entry-> {
-                   stream.getStreamStatus().updateOffset(entry.getKey(), entry.getValue());
-                });
-        logger.debug("updateStream() stream offsets now - streamId: {},offsets: {}",
-            streamId, stream.getStreamStatus().getCurrentIngestedOffsets());
+                .forEach(entry-> streamStatus.updateOffset(entry.getKey(), entry.getValue()));
+        streamStatus.updateLatencyStats(workerId, ingestTransferTaskStatusDTO.getOldestTimestampMs(), 
+                ingestTransferTaskStatusDTO.getAverageTimestampMs(), ingestTransferTaskStatusDTO.getTransferredCount());
+        logger.debug("updateStream() stream offsets now - streamId: {}, offsets: {}. Oldest timestamp = {}, " 
+                        +  "Average timestamp = {}", streamId, streamStatus.getCurrentIngestedOffsets(), 
+                ingestTransferTaskStatusDTO.getOldestTimestampMs(), ingestTransferTaskStatusDTO.getAverageTimestampMs());
     }
 
     @Override
@@ -145,7 +147,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                 transferSession.ingestTransferTaskStatusDTOByWorkerIdMap;
         workerResponses.put(workerId, ingestTransferTaskStatusDTO);
         // Update stream status with latest offset for this worker
-        updateStream(ingestTransferTaskStatusDTO);
+        updateStream(ingestTransferTaskStatusDTO, workerId);
 
         logger.debug("QG Transfer session updated with response from worker, streamId: {}queryId: {}, workerId: {}", streamId, queryId, workerId);
     }

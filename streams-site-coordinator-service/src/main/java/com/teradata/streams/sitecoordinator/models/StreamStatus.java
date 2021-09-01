@@ -125,4 +125,43 @@ public class StreamStatus {
     public void updateOffset(String shardOrPartition, String offsetValue){
         this.currentIngestedOffsets.put(shardOrPartition,offsetValue);
     }
+
+    /**
+     * Store timestamps for the current transfer to help calculate latency. 
+     * @param workerId WorkerId
+     * @param oldestTimestamp Timestamp of oldest record exported by worker
+     * @param averageTimestamp Timestamp of average record exported by worker
+     * @param recordsExported Number of records exported by the worker
+     */
+    public void updateLatencyStats(String workerId, long oldestTimestamp, long averageTimestamp,
+                                   long recordsExported) {
+        // TODO - STREAMING-1353 (report latency/throughput)
+    }
+
+    /**
+     * Sets the finish time of the export. At this point, latency can be calculated. 
+     * @param recordsExportedTimestamp Timestamp of when the Insert Select query completed
+     */
+    public void setRecordsExportedTimestamp(long recordsExportedTimestamp) {
+        // TODO - STREAMING-1353 (report latency/throughput)
+    }
+
+    /**
+     * Returns the max latency of this stream in milliseconds
+     * @return max latency in milliseconds
+     */
+    public long getMaxLatencyMs() {
+        // TODO - STREAMING-1353 (report latency/throughput)
+        return 0L;
+    }
+
+    /**
+     * Returns the average latency of this stream in milliseconds
+     * @return average latency in milliseconds
+     */
+    public long getAverageLatencyMs() {
+        // TODO - STREAMING-1353 (report latency/throughput)
+        return 0L;
+    }
+
 }
