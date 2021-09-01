@@ -8,6 +8,7 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateExc
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.MetricService;
+import com.teradata.streams.sitecoordinator.util.QueryBandBuilder;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
@@ -30,7 +31,7 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
 
     @Autowired
     private MetricService metricService;
-    
+
     public DataIngestQueryManagerImpl(MeterRegistry meterRegistry) {
         this.meterRegistry = meterRegistry;
     }
@@ -49,11 +50,7 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
                 .stream()
                 .map(RecordFieldTranslationRuleDTO::getTargetColumn)
                 .collect(Collectors.toList());
-        String query = generateInsertSelectSQL(
-                stream.getTargetTableConf().getDatabaseName(),
-                stream.getTargetTableConf().getTableName(),
-                streamId,
-                columnNames);
+        String query = generateInsertSelectSQL(databaseName, tableName, streamId, columnNames);
 
         if(connection == null){
             throw new InvalidConnectionStateException( "Connection parameter is null");
@@ -70,7 +67,11 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
                     Tag.of("database.name", databaseName), Tag.of("table.name", tableName));
             Timer timer = meterRegistry.timer("insert.select.timer", tags);
             DistributionSummary summary = meterRegistry.summary("insert.select.summary", tags);
-            
+
+            // apply query.band
+            QueryBandBuilder band = new QueryBandBuilder(stream);
+            band.apply(connection);
+
             // Execute the statement and record it. The timer records the total time of the query and the number of 
             // times it has been called. The summary records the total number of rows updated and the number of calls. 
             // The two metrics can provide throughput (such as queries per time interval).
