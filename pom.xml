@@ -138,6 +138,12 @@
                         <!-- Excluding ErrorAggregatorServiceImpl (may be removed later) -->
                         <exclude>**/ErrorAggregatorServiceImpl.class</exclude>
 
+                        <!-- Excluding utils without logic -->
+                        <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
+                            util/AWSUtil.class</exclude>
+
+
+
                     </excludes>
                 </configuration>
                 <executions>
