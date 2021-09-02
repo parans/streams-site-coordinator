@@ -5,6 +5,7 @@ import com.teradata.streams.sitecoordinator.services.SiteCoordinatorSchedulerSer
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.util.concurrent.Callable;
 import java.util.concurrent.ScheduledExecutorService;
 
 @Service
@@ -25,6 +26,11 @@ public class DefaultSiteCoordinatorScheduler implements SiteCoordinatorScheduler
 
 	@Override
 	public void submitTask(Runnable task) {
+		coreScheduler.submit(task);
+	}
+
+	@Override
+	public void submitTask(Callable task) {
 		coreScheduler.submit(task);
 	}
 }

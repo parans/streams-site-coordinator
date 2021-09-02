@@ -31,6 +31,21 @@ public interface DatabaseIngestScheduler {
     void signalTerminate(String streamId);
 
     /**
+     * Moves a task from READY -> BLOCKED
+     * or from WAITING -> BLOCKED
+     * all other transitions are invalid and throws an InvalidStateException
+     * @param streamId
+     */
+    void block(String streamId);
+
+    /**
+     * Moves a task from BLOCKED -> WAITING
+     * The only valid transitions for a BLOCKED task is WAITING/TERMINATE
+     * @param streamId
+     */
+    void unblock(String streamId);
+
+    /**
      * Starts the Scheduler
      */
     void startUp();

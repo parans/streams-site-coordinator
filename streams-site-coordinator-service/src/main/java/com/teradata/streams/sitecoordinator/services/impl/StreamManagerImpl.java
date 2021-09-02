@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Service
@@ -38,7 +40,7 @@ public class StreamManagerImpl implements StreamManager {
 
     @Value("${site-coordinator.stream.ingestErrorThresholdCountThreshold:1}")
     private long ingestErrorThresholdCountThreshold;
-    
+
     @Autowired
     private StreamValidationService streamValidationService;
 
@@ -163,7 +165,7 @@ public class StreamManagerImpl implements StreamManager {
     }
 
     @Override
-    public void stopStream(String streamId, StreamStatus.STATE state) throws InvalidConfigException {
+    public void stopStream(String streamId) throws InvalidConfigException {
         logger.info("stopStream() begin - streamId: {}", streamId);
         // Get validated stream
         final Stream stream = siteManager.getStream(streamId);
@@ -174,7 +176,7 @@ public class StreamManagerImpl implements StreamManager {
         // Async - Stop Stream
         Runnable stopStreamTask = () -> {
             try {
-                stopStreamSequence(stream, state);
+                stopStreamSequence(stream);
             } catch (Exception e) {
                 // Stop Stream Task is async.  Just log the error here.
                 // We are not checking the status of stopStreamTask as of now.
@@ -191,20 +193,17 @@ public class StreamManagerImpl implements StreamManager {
         siteCoordinatorScheduler.submitTask(stopStreamTask);
     }
 
-    void stopStreamSequence(Stream stream, StreamStatus.STATE state) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
         String streamId = stream.getId();
-        if (state != StreamStatus.STATE.ERROR && state != StreamStatus.STATE.STOPPED) {
-            logger.error("Cannot stop a stream using status: {} for streamId: {}", state.name(), streamId);
-            throw new InvalidStreamStateException("Cannot stop a stream using status: " + state.name() + ", streamId: " + streamId);
-        }
-        
         logger.info("stopStreamAction() begin the stop stream sequence - streamId: {}", streamId);
         // 2. Invalidate Stream with Site Manager - this invalidates workers too
         this.siteManager.unregisterStream(streamId);
         // 3. Deallocate Provisioned Containers for the Stream
         this.workerOrchestratorService.destroyWorkers(stream);
         // 4. Set Stream state to STOPPED
-        stream.getStreamStatus().getCurrentState().set(state);
+        if(stream.getStreamStatus().getCurrentState().get() != StreamStatus.STATE.ERROR) {
+            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.STOPPED);
+        }
         //report status to control plane
         this.managementPlane.reportStreamStatus(stream);
         logger.info("stopStreamAction() completed - streamId: {}", streamId);
@@ -245,9 +244,6 @@ public class StreamManagerImpl implements StreamManager {
             clearStreamError(stream,StreamRuntimeError.CONNECTION_ERROR);
             clearStreamError(stream,StreamRuntimeError.INGEST_ERROR);
             clearStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
-        } else {
-            streamStatus.getIngestRetryFailureCount().addAndGet(1);
-            handleStreamError(stream,streamRuntimeError);
         }
     }
 
@@ -261,65 +257,100 @@ public class StreamManagerImpl implements StreamManager {
         stream.getStreamStatus().clearRuntimeError(runtimeError);
     }
 
+    /**
+     * Run stream reconfigure asynchronously
+     * @param stream
+     */
+    private void reconfigureStream(Stream stream) {
+        Callable<Boolean> errorAction = () -> {
+            boolean resetSuccessful = false;
+            try {
+                siteManager.reconfigureStream(stream);
+                resetSuccessful = true;
+            } catch (InvalidStreamStateException | InvalidConfigException e) {
+                logger.error("Error in reset:{}, {}", stream.getId(), e);
+                stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
+                stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, stream.getId(), " (INGEST)"));
+                stopStream(stream.getId());
+            }
+            return resetSuccessful;
+        };
+        siteCoordinatorScheduler.submitTask(errorAction);
+    }
+
     @Override
-    public void handleStreamError(Stream stream,StreamRuntimeError runtimeError) {
+    public void handleStreamError(Stream stream, StreamRuntimeError runtimeError) {
+        stream.getStreamStatus().getIngestRetryFailureCount().addAndGet(1);
         stream.getStreamStatus().incrementErrorCount(runtimeError);
         Map<StreamRuntimeError, StreamErrorCount> errorCounts = stream.getStreamStatus().getErrorCounts();
-        boolean shouldStopStream = false;
         String streamId = stream.getId();
+        boolean performErrorAction = false;
+        Callable<Boolean> errorAction = () -> {
+            this.stopStream(stream.getId());
+            return true;
+        };
 
         if(errorCounts.containsKey(StreamRuntimeError.UNCHECKED_ERROR)){
             // Stop stream on an unchecked runtime error
             logger.error("Stopping stream due to an unchecked runtime exception, streamId: {}", streamId);
-            shouldStopStream = true;
+            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (UNCHECKED)"));
+            performErrorAction = true;
         }
-        if(errorCounts.containsKey(StreamRuntimeError.OFFSET_COMMIT_ERROR)){
+        else if(errorCounts.containsKey(StreamRuntimeError.OFFSET_COMMIT_ERROR)){
             // Stop stream on an unchecked runtime error
             logger.error("Stopping stream due to error in committing offsets, streamId: {}", streamId);
-            shouldStopStream = true;
+            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (OFFSET)"));
+            performErrorAction = true;
         }
-        if(errorCounts.containsKey(StreamRuntimeError.CONNECTION_ERROR)
+        else if(errorCounts.containsKey(StreamRuntimeError.CONNECTION_ERROR)
                 && errorCounts.get(StreamRuntimeError.CONNECTION_ERROR).getCount()>connectionFailureThresholdCount){
             // Stop stream if the connection error count is more than a threshold
             logger.error("Stopping stream due more than {} Connection errors, streamId: {}",
                 connectionFailureThresholdCount, streamId);
-            shouldStopStream = true;
+            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (CONNECTION)"));
+            performErrorAction = true;
         }
-        if(errorCounts.containsKey(StreamRuntimeError.CONSUME_ERROR)
+        else if(errorCounts.containsKey(StreamRuntimeError.CONSUME_ERROR)
                 && (System.currentTimeMillis() -
                 errorCounts.get(StreamRuntimeError.CONSUME_ERROR).getErrorStateBeginTimeMs()) > failedStateWaitThresholdSeconds*1000){
             // Stop stream if the consume error has not be cleared within a threshold period
             // A consume failure can be cleared by a subsequent successful consume
             logger.error("Stopping stream due to consume error that has not been cleared since {} seconds, streamId: {}",
                 failedStateWaitThresholdSeconds, streamId);
-            shouldStopStream = true;
+            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (CONSUME)"));
+            performErrorAction = true;
         }
-        if(errorCounts.containsKey(StreamRuntimeError.RETRYABLE_INGEST_ERROR)
-                && errorCounts.get(StreamRuntimeError.RETRYABLE_INGEST_ERROR).getCount() >= retryableIngestFailureThresholdCountThreshold) {
-            // Stop stream if the ingest error has not be cleared within a threshold period
-            // A ingest failure can be cleared by a subsequent successful ingest
-            logger.error("Stopping stream due more than {} Ingest errors, streamId: {}", retryableIngestFailureThresholdCountThreshold, streamId );
-            shouldStopStream = true;
-            stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (INGEST)"));
+        else if (errorCounts.containsKey(StreamRuntimeError.RETRYABLE_INGEST_ERROR)) {
+            if (errorCounts.get(StreamRuntimeError.RETRYABLE_INGEST_ERROR).getCount() >= retryableIngestFailureThresholdCountThreshold) {
+                // Stop stream if the ingest error has not be cleared within a threshold period
+                // A ingest failure can be cleared by a subsequent successful ingest
+                logger.error("Stopping stream due more than {} Ingest errors, streamId: {}", retryableIngestFailureThresholdCountThreshold, streamId);
+                stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
+                stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (INGEST)"));
+                performErrorAction = true;
+            } else {
+                reconfigureStream(stream);
+            }
         }
-        if(errorCounts.containsKey(StreamRuntimeError.INGEST_ERROR)
+        else if(errorCounts.containsKey(StreamRuntimeError.INGEST_ERROR)
                 && errorCounts.get(StreamRuntimeError.INGEST_ERROR).getCount() >= ingestErrorThresholdCountThreshold) {
             // Stop stream if the ingest error has not be cleared within a threshold period
             // A ingest failure can be cleared by a subsequent successful ingest
             logger.error("Stopping stream due more than {} Ingest errors, streamId: {}", ingestErrorThresholdCountThreshold, streamId );
-            shouldStopStream = true;
+            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (INGEST)"));
+            performErrorAction = true;
         }
 
-        if(shouldStopStream){
+        if(performErrorAction) {
             try {
-                this.stopStream(stream.getId(), StreamStatus.STATE.ERROR);
-            } catch (InvalidConfigException invalidConfigException) {
-                logger.error("handleStreamError() - failed to stop stream, streamId: {}, error: {}", streamId, invalidConfigException);
+                errorAction.call();
+            } catch (Exception exp) {
+                logger.error("handleStreamError() - failed to stop stream, streamId: {}, error: {}", streamId, exp);
             }
         }
     }

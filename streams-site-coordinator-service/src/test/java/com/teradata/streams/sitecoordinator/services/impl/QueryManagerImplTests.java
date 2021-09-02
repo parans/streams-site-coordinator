@@ -3,6 +3,8 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+import com.teradata.streams.sitecoordinator.models.IngestQueryStatus;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
@@ -69,9 +71,9 @@ public class QueryManagerImplTests {
         StreamResource stream = MockModels.getInstance().getStreamWithPlan();
         siteManager.registerStream(stream);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.DATA_TRANSFER_ACTIVE);
-        dataIngestQueryManager.executeIngestQuery(stream, null);
+        IngestQueryStatus status = dataIngestQueryManager.executeIngestQuery(stream, null);
         assertEquals(StreamStatus.STATE.ACTIVE, stream.getStreamStatus().getCurrentState().get());
-        assertEquals(1, stream.getStreamStatus().getIngestRetryFailureCount().get());
+        assertEquals(StreamRuntimeError.CONNECTION_ERROR, status.getRuntimeError());
     }
 
     @Test
@@ -79,9 +81,9 @@ public class QueryManagerImplTests {
         StreamResource stream = MockModels.getInstance().getStreamWithPlan();
         siteManager.registerStream(stream);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.DATA_TRANSFER_ACTIVE);
-        errorIngestQueryManager.executeIngestQuery(stream, null);
+        IngestQueryStatus status = errorIngestQueryManager.executeIngestQuery(stream, null);
         assertEquals(StreamStatus.STATE.ACTIVE, stream.getStreamStatus().getCurrentState().get());
-        assertEquals(1, stream.getStreamStatus().getIngestRetryFailureCount().get());
+        assertEquals(StreamRuntimeError.CONNECTION_ERROR, status.getRuntimeError());
     }
 
     @Test
@@ -93,9 +95,8 @@ public class QueryManagerImplTests {
         PreparedStatement preparedStatement = Mockito.mock(PreparedStatement.class);
         when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
         when(preparedStatement.executeUpdate()).thenThrow(new SQLException("Invalid character in data"));
-        dataIngestQueryManager.executeIngestQuery(stream, connection);
-        assertEquals(StreamStatus.STATE.ERROR, stream.getStreamStatus().getCurrentState().get());
-        assertEquals(1, stream.getStreamStatus().getIngestRetryFailureCount().get());
+        IngestQueryStatus status = dataIngestQueryManager.executeIngestQuery(stream, connection);
+        assertEquals(StreamRuntimeError.INGEST_ERROR, status.getRuntimeError());
     }
 
     @Test
@@ -107,8 +108,7 @@ public class QueryManagerImplTests {
         PreparedStatement preparedStatement = Mockito.mock(PreparedStatement.class);
         when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
         when(preparedStatement.executeUpdate()).thenThrow(new SQLException("Invalid character in data"));
-        errorIngestQueryManager.executeIngestQuery(stream, connection);
-        assertEquals(StreamStatus.STATE.ERROR, stream.getStreamStatus().getCurrentState().get());
-        assertEquals(1, stream.getStreamStatus().getIngestRetryFailureCount().get());
+        IngestQueryStatus status = errorIngestQueryManager.executeIngestQuery(stream, connection);
+        assertEquals(StreamRuntimeError.INGEST_ERROR, status.getRuntimeError());
     }
 }

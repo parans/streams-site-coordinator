@@ -4,6 +4,7 @@ import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO.Status;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.*;
@@ -37,6 +38,9 @@ public class WorkerManagerImpl implements WorkerManager {
 
     @Value("${site-coordinator.stream.worker.workerActiveCheckIntervalSeconds:30}")
     private int workerActiveCheckIntervalSeconds;
+
+    @Value("${site-coordinator.stream.worker.workerReconfigureWaitTimeSeconds:30}")
+    private int workerReconfigureWaitTimeSeconds;
 
     @Autowired
     @Lazy
@@ -126,6 +130,13 @@ public class WorkerManagerImpl implements WorkerManager {
         return  worker;
     }
 
+    private boolean isWorkerReadyForIngest(Stream stream, ConsumeTaskStatusDTO consumeTaskStatusDTO) {
+        return (stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.ACTIVE
+                || stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.DATA_TRANSFER_ACTIVE)
+                && (consumeTaskStatusDTO.getIngestReadyCount() > 0
+                || consumeTaskStatusDTO.getErrorCount() > 0);
+    }
+
     @Override
     public void reportConsumeStatus(String workerId,ConsumeTaskStatusDTO consumeTaskStatusDTO) throws InvalidStreamStateException, InvalidConfigException {
         logger.trace("reportConsumeStatus() - begin, workerId: {}", workerId);
@@ -136,10 +147,12 @@ public class WorkerManagerImpl implements WorkerManager {
         getWorkerIfWorkerIsValid(stream,workerId);
 
         // signal ingest data ready to scheduler
-        if ( consumeTaskStatusDTO.getConsumeStatus() != Status.ERROR && 
-                (consumeTaskStatusDTO.getIngestReadyCount() > 0 || 
-                consumeTaskStatusDTO.getErrorCount() > 0)) {
-            databaseIngestScheduler.signalReady(streamId);
+        if (isWorkerReadyForIngest(stream, consumeTaskStatusDTO)) {
+            try {
+                databaseIngestScheduler.signalReady(streamId);
+            } catch(InvalidStateException exp) {
+                logger.info("Could not signal task as ready, task maybe bloked or terminated", exp);
+            }
         }
 
         // Report Consume status to Stream Manager
@@ -297,4 +310,58 @@ public class WorkerManagerImpl implements WorkerManager {
                 });
     }
 
+    /**
+     * 1. Queue an IngestWorkerConsumeAction
+     * 2. Wait for 30 seconds for worker to pick up the action
+     * 3. If all workers have picked up the action, then reset is successful
+     */
+    public void reconfigureWorkers(Stream stream) throws InvalidStreamStateException, InvalidConfigException {
+        if(!stream.getStreamStatus().getCurrentState().get().equals(StreamStatus.STATE.RESET)) {
+            throw new InvalidStreamStateException("Stream state invalid, streamId:"
+                    + stream.getId() + ", expected: RESET" + ", current:" + stream.getStreamStatus().getCurrentState().get());
+        }
+        List<Worker> activeWorkers = getActiveWorkers(stream.getId());
+        boolean workSubmittedToAllWorkers = activeWorkers.stream().allMatch(worker -> {
+            try {
+                submitAction(IngestWorkerConsumeAction.from(stream, worker.getId()));
+                return true;
+            } catch (InvalidStreamStateException | InvalidConfigException e) {
+                logger.warn("Failed to submit new consume task to worker, workerId: {}, streamId: {}", worker.getId(), stream.getId(), e);
+            }
+            return false;
+        });
+        if (!workSubmittedToAllWorkers) {
+            logger.warn("Ingest work could not be submitted to all active workers. Aborting");
+            throw new InvalidStreamStateException("Stream reset not successful for stream:" + stream.getId());
+        }
+
+        boolean workPickedByAllWorkers = false;
+        // Wait for a maximum of 30 seconds to let the workers pick the action
+        long timeNow = System.currentTimeMillis();
+        while (System.currentTimeMillis() - timeNow < Duration.ofSeconds(workerReconfigureWaitTimeSeconds).toMillis()) {
+            // Check if workers have picked up the action
+            workPickedByAllWorkers = activeWorkers.stream().allMatch(worker -> {
+                if (worker.getTodoQueue().isEmpty()) {
+                    logger.info("resetWorkers() - Worker picked up action " +
+                            "streamId: {}, workerId: {}", stream.getId(), worker.getId());
+                    return true;
+                }
+                return false;
+            });
+            if (workPickedByAllWorkers) {
+                logger.info("resetWorkers() - All workers picked the work");
+                break;
+            }
+            // Wait a few seconds
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        if(!workPickedByAllWorkers) {
+            throw new InvalidStreamStateException("Stream reset not successful for stream:" + stream.getId());
+        }
+        logger.debug("resetWorkers() completed - streamId: {}",stream.getId());
+    }
 }

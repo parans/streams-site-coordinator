@@ -50,4 +50,12 @@ public interface SiteManager {
      */
     boolean isStreamExists(String streamId);
 
+    /**
+     * Reconfigure this stream
+     * @param stream
+     * @throws InvalidStreamStateException
+     * @throws InvalidConfigException
+     */
+    void reconfigureStream(Stream stream) throws InvalidStreamStateException, InvalidConfigException;
+
 }

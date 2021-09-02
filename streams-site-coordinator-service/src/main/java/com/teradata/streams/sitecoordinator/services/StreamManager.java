@@ -9,6 +9,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Responsible for starting /Stopping stream
@@ -24,9 +25,8 @@ public interface StreamManager {
     /**
      * Idempotent call to stop stream operations and de-provision stream resources
      * @param streamId Unique stream Id
-     * @param state The state of the stream, should be STOPPED or ERROR
      */
-    void stopStream(String streamId, StreamStatus.STATE state) throws InvalidConfigException;
+    void stopStream(String streamId) throws InvalidConfigException;
 
     /**
      * Called on new Consume response from Ingest Worker

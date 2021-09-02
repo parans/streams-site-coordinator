@@ -112,7 +112,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
         metricStatistic.setKey("offsets");
         List<PartitionOffsetsDTO> partitionOffsets = stream
                 .getStreamStatus()
-                .getCurrentIngestedOffsets()
+                .getLastCommitedOffsets()
                 .entrySet()
                 .stream()
                 .map(entry -> {

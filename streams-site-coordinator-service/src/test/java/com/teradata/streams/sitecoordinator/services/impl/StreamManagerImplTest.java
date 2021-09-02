@@ -75,7 +75,7 @@ class StreamManagerImplTest {
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Cleanup
-		streamManager.stopStream(stream.getId(), StreamStatus.STATE.STOPPED);
+		streamManager.stopStream(stream.getId());
 		assertThrows(Exception.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
@@ -89,21 +89,10 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.stopStreamSequence(stream, StreamStatus.STATE.STOPPED);
+		streamManager.stopStreamSequence(stream);
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
-	}
-	
-	@Test
-	void testStopStreamSequenceWithInvalidStreamState() throws IOException, InvalidConfigException, IngestSchedulerException,
-			InvalidStreamStateException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException, StreamIdempotencyException {
-		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
-		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
-		assertNotNull(stream);
-		assertThrows(InvalidStreamStateException.class, 
-				() -> streamManager.stopStreamSequence(stream, StreamStatus.STATE.DATA_TRANSFER_ACTIVE));
 	}
 
 	@Test
@@ -112,7 +101,7 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0, StreamRuntimeError.UNCHECKED_ERROR);
+		streamManager.handleStreamError(stream, StreamRuntimeError.UNCHECKED_ERROR);
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
@@ -143,14 +132,13 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0, StreamRuntimeError.CONSUME_ERROR);
+		streamManager.handleStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test application-test.properties
 		Thread.sleep(6_000);
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0
-                , StreamRuntimeError.CONSUME_ERROR);
+		streamManager.handleStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
 		// Now the stream should close
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -163,14 +151,12 @@ class StreamManagerImplTest {
 		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
 		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0
-                , StreamRuntimeError.CONNECTION_ERROR);
+		streamManager.handleStreamError(stream, StreamRuntimeError.CONNECTION_ERROR);
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Add another connection error - site-coordinator.stream.connectionFailureThresholdCount=1 in test application-test.properties
-		streamManager.updateIngestStatus(startStreamRequestDTO.getStreamId(), -1, 0,
-                 StreamRuntimeError.CONNECTION_ERROR);
+		streamManager.handleStreamError(stream, StreamRuntimeError.CONNECTION_ERROR);
 		// Now the stream should close
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());

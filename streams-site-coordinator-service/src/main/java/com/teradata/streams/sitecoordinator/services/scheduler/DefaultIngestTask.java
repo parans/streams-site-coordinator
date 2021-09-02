@@ -6,9 +6,11 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+import com.teradata.streams.sitecoordinator.models.IngestQueryStatus;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import org.slf4j.Logger;
@@ -137,10 +139,14 @@ public class DefaultIngestTask extends AbstractIngestTask {
         List<Map<String, String>> partitionOffsets = new LinkedList<>();
         Stream stream = this.getStream();
         String streamId = stream.getId();
-
+        IngestQueryStatus queryStatus = null;
         try {
             for (DataIngestQueryManager queryManager : queryManagers(stream)) {
-                queryManager.executeIngestQuery(stream, connection);
+                queryStatus = queryManager.executeIngestQuery(stream, connection);
+                if(queryStatus.getRuntimeError() != null) {
+                    logger.error("Failed to execute ingest for stream, streamId: {}, {}", streamId, queryStatus.getRuntimeError());
+                    return;
+                }
                 logger.info("execute() - streamId: {}, Offsets received: {}", streamId, stream.getStreamStatus().getCurrentIngestedOffsets());
                 partitionOffsets.add(new HashMap<>(stream.getStreamStatus().getCurrentIngestedOffsets()));
             }
@@ -155,6 +161,7 @@ public class DefaultIngestTask extends AbstractIngestTask {
                     String value = finalOffsets.get(entry.getKey());
                     if (value != null ) {
                         stream.getStreamStatus().updateOffset(entry.getKey(), value);
+                        stream.getStreamStatus().updateLastCommittedOffsets(entry.getKey(), value);
                     }
                 });
             //finally send to management plane
@@ -165,6 +172,18 @@ public class DefaultIngestTask extends AbstractIngestTask {
         } catch (Throwable e) {
             logger.error("Failed to execute ingest for stream, streamId: {}, {}", streamId, e);
             streamManager.handleStreamError(stream, StreamRuntimeError.UNCHECKED_ERROR);
+        } finally {
+            if(queryStatus != null && queryStatus.getRuntimeError() != null) {
+                taskStatus.set(IngestTaskStatus.BLOCKED);
+                streamManager.handleStreamError(stream, queryStatus.getRuntimeError());
+                // After returning from handleStreamError the task could be in
+                // TERMINATE or BLOCKED or WAITING state, it is imperative to change the task to
+                // WAITING only if the TASK is in BLOCKED state, if the task was moved to another
+                // state as a consequence of handle stream error then do not set it back to WAITING
+                taskStatus.compareAndSet(IngestTaskStatus.BLOCKED, IngestTaskStatus.WAITING);
+            } else {
+                taskStatus.set(IngestTaskStatus.WAITING);
+            }
         }
         long endTime = System.currentTimeMillis();
         logger.info("execute() - streamId: {}, time(ms):{}", streamId, endTime - startTime);

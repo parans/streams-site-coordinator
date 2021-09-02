@@ -108,7 +108,7 @@ public class StreamController {
             @PathVariable String streamId
     ) throws InvalidConfigException {
         logger.info("stopStream() streamId: {}", streamId);
-        streamManager.stopStream(streamId, StreamStatus.STATE.STOPPED);
+        streamManager.stopStream(streamId);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
 

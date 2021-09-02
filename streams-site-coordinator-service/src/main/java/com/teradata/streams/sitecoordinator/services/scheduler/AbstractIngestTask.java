@@ -20,7 +20,7 @@ public abstract class AbstractIngestTask implements IngestTask {
     private static Logger logger = LoggerFactory.getLogger(AbstractIngestTask.class);
 
     private Stream stream;
-    private AtomicReference<IngestTaskStatus> taskStatus;
+    protected AtomicReference<IngestTaskStatus> taskStatus;
     private AtomicInteger readySignal;
     private AtomicBoolean terminateSignal;
 
@@ -66,11 +66,13 @@ public abstract class AbstractIngestTask implements IngestTask {
      * WAITING -> READY -> RUNNING -> TERMINATE
      * 
      * Valid transitions
-     * WAITING ->(READY, TERMINATE)
-     * READY -> (RUNNING, WAITING, TERMINATE)
-     * RUNNING -> (WAITING)
+     * WAITING ->(READY, BLOCKED, TERMINATE)
+     * READY -> (RUNNING, WAITING, BLOCKED, TERMINATE)
+     * BLOCKED -> (WAITING)
+     * RUNNING -> ()
+     * This function cannot transition a RUNNING task to any other state
      *
-     * return true when updated, false if not 
+     * return true when state is updated, false if not
      * @throws InvalidStateException
      * when there is concurrent updates and updates from another thread
      *  
@@ -90,16 +92,14 @@ public abstract class AbstractIngestTask implements IngestTask {
                 } else if (targetStatus == IngestTaskStatus.RUNNING) {
                     updated = false;
                 } else {
-                    updated = this.taskStatus.compareAndSet(IngestTaskStatus.RUNNING, targetStatus);
-                    if (!updated) {
-                        throw new InvalidStateException("State mismatch Expected, current:" + IngestTaskStatus.RUNNING
-                                + "," + this.taskStatus.get());
-                    }
+                    throw new InvalidStateException("Invalid RUNNING -> " + targetStatus);
                 }
                 break;
             case WAITING:
                 if (targetStatus == IngestTaskStatus.RUNNING) {
                     throw new InvalidStateException("Invalid WAITING -> RUNNING");
+                } else if (targetStatus == IngestTaskStatus.WAITING) {
+                    updated = false;
                 } else {
                     updated = this.taskStatus.compareAndSet(IngestTaskStatus.WAITING, targetStatus);
                     if (!updated) {
@@ -115,6 +115,19 @@ public abstract class AbstractIngestTask implements IngestTask {
                     updated = this.taskStatus.compareAndSet(IngestTaskStatus.READY, targetStatus);
                     if (!updated) {
                         throw new InvalidStateException("State mismatch Expected, current:" + IngestTaskStatus.READY
+                                + "," + this.taskStatus.get());
+                    }
+                }
+                break;
+            case BLOCKED:
+                if(targetStatus == IngestTaskStatus.READY || targetStatus == IngestTaskStatus.RUNNING) {
+                    throw new InvalidStateException("Invalid BLOCKED -> " + targetStatus);
+                } else if (targetStatus == IngestTaskStatus.BLOCKED) {
+                    updated = false;
+                } else {
+                    updated = this.taskStatus.compareAndSet(IngestTaskStatus.BLOCKED, targetStatus);
+                    if (!updated) {
+                        throw new InvalidStateException("State mismatch Expected, current:" + IngestTaskStatus.BLOCKED
                                 + "," + this.taskStatus.get());
                     }
                 }

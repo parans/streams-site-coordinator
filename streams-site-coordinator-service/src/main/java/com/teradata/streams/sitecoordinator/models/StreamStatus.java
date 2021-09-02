@@ -24,7 +24,8 @@ public class StreamStatus {
         DATA_TRANSFER_ACTIVE(com.teradata.streams.api.common.external.streams.StreamStatus.STARTED),// Resources provisioned , tasks scheduled
         STOPPED(com.teradata.streams.api.common.external.streams.StreamStatus.STOPPED), // Resources provisioned, tasks not scheduled
         DELETED(com.teradata.streams.api.common.external.streams.StreamStatus.STOPPING),// Resources de provisioned
-        ERROR(com.teradata.streams.api.common.external.streams.StreamStatus.ERROR); //When stream has errored out
+        ERROR(com.teradata.streams.api.common.external.streams.StreamStatus.ERROR), //When stream has errored out
+        RESET(com.teradata.streams.api.common.external.streams.StreamStatus.STARTED); //Stream is being reset to previous offset
         
         private com.teradata.streams.api.common.external.streams.StreamStatus externalStatus;
         
@@ -44,6 +45,7 @@ public class StreamStatus {
         this.ingestRetryFailureCount = new AtomicInteger(0);
         this.errorCounts = new EnumMap<>(StreamRuntimeError.class);
         this.currentIngestedOffsets = new HashMap<>();
+        this.lastCommitedOffsets = new HashMap<>();
     }
     private AtomicReference<STATE> currentState;
     // Timestamps
@@ -57,9 +59,14 @@ public class StreamStatus {
     private String reason;
     private Map<StreamRuntimeError,StreamErrorCount> errorCounts;
     private Map<String, String> currentIngestedOffsets;
+    private Map<String, String> lastCommitedOffsets;
 
     public Map<String, String> getCurrentIngestedOffsets() {
         return currentIngestedOffsets;
+    }
+
+    public Map<String, String> getLastCommitedOffsets() {
+        return lastCommitedOffsets;
     }
 
     public long getLastUpdated() {
@@ -164,4 +171,7 @@ public class StreamStatus {
         return 0L;
     }
 
+    public void updateLastCommittedOffsets(String shardOrPartition, String offsetValue) {
+        this.lastCommitedOffsets.put(shardOrPartition, offsetValue);
+    }
 }

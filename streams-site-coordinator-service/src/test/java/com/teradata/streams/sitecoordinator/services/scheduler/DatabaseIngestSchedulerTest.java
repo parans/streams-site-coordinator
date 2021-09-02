@@ -1,16 +1,17 @@
 package com.teradata.streams.sitecoordinator.services.scheduler;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
 import java.sql.Connection;
 import java.util.Collections;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.stream.IntStream;
 
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -50,6 +51,8 @@ public class DatabaseIngestSchedulerTest {
             } catch (InterruptedException e) {
                 // TODO Auto-generated catch block
                 e.printStackTrace();
+            } finally {
+                taskStatus.set(IngestTaskStatus.WAITING);
             }
         }
     }
@@ -292,5 +295,46 @@ public class DatabaseIngestSchedulerTest {
 
         assertTrue(data.size() == 10);
         assertTrue(data.indexOf("stream0") < data.indexOf("stream5"));
+    }
+
+    @Test
+    public void testIngestTaskStateTransitions() {
+        List<IngestTask> tasks = new LinkedList<>();
+        IntStream.range(0, 5).forEach(i -> {
+            StreamResource sr = new StreamResource();
+            sr.setId("stream" + i);
+            IngestTask st = new DefaultTestStreamTask(sr, 3000L);
+            tasks.add(st);
+            try {
+                dbis.submit(st);
+            } catch (IngestSchedulerException e1) {
+                // TODO Auto-generated catch block
+                e1.printStackTrace();
+            }
+            try {
+                Thread.sleep(500L);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        });
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.block("stream" + i);
+            assertEquals(tasks.get(i).getIngestTaskStatus(), IngestTask.IngestTaskStatus.BLOCKED);
+        });
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.unblock("stream" + i);
+            assertEquals(tasks.get(i).getIngestTaskStatus(), IngestTask.IngestTaskStatus.WAITING);
+        });
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.block("stream" + i);
+            assertThrows(InvalidStateException.class, () -> dbis.signalReady("stream" + i));
+        });
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.signalTerminate("stream" + i);
+        });
     }
 }

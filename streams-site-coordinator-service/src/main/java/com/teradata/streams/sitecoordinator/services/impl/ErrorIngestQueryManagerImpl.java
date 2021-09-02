@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.sitecoordinator.services.MetricService;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,10 @@ public class ErrorIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl 
 
     @Autowired
     private MetricService metricService;
+
+    public ErrorIngestQueryManagerImpl(MeterRegistry meterRegistry) {
+        super(meterRegistry);
+    }
 
     protected int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, IngestExecutionException {
         String streamId = stream.getErrorStreamId();

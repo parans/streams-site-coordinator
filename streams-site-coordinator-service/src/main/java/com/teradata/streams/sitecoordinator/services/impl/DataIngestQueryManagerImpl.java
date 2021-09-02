@@ -27,13 +27,12 @@ import java.util.stream.Collectors;
 @Service("dataIngestQueryManager")
 public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     private static final Logger logger = LoggerFactory.getLogger(DataIngestQueryManagerImpl.class);
-    private final MeterRegistry meterRegistry;
 
     @Autowired
     private MetricService metricService;
 
     public DataIngestQueryManagerImpl(MeterRegistry meterRegistry) {
-        this.meterRegistry = meterRegistry;
+       super(meterRegistry);
     }
     
     protected int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, 
@@ -63,7 +62,7 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
             
             // Setup some metrics
             String sourceSystemType = stream.getSourceConfig().getSystemType().name();
-            List<Tag> tags = List.of(Tag.of("stream.id", streamId), Tag.of("source.system.type", sourceSystemType), 
+            List<Tag> tags = List.of(Tag.of("stream.id", streamId), Tag.of("source.system.type", sourceSystemType),
                     Tag.of("database.name", databaseName), Tag.of("table.name", tableName));
             Timer timer = meterRegistry.timer("insert.select.timer", tags);
             DistributionSummary summary = meterRegistry.summary("insert.select.summary", tags);

@@ -134,7 +134,7 @@ class StreamControllerTest {
                 .andReturn();
         
         verify(streamManager)
-                .stopStream("stream123", StreamStatus.STATE.STOPPED);
+                .stopStream("stream123");
     }
 
     @Test

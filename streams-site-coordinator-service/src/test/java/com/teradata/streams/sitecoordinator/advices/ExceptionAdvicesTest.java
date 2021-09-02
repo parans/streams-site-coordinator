@@ -72,7 +72,7 @@ class ExceptionAdvicesTest {
         // Just have the streamManager throw the exception we want to test
         doThrow(new ResourceNotFoundException(""))
                 .when(streamManager)
-                .stopStream("unknown", StreamStatus.STATE.STOPPED);
+                .stopStream("unknown");
 
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders
                 .post(STOP_STREAM_API_ENDPOINT.replace("{streamId}", "unknown"));
@@ -89,7 +89,7 @@ class ExceptionAdvicesTest {
         // Just have the streamManager throw the exception we want to test
         doThrow(new UnsupportedOperationException(""))
                 .when(streamManager)
-                .stopStream("unsupported", StreamStatus.STATE.STOPPED);
+                .stopStream("unsupported");
 
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders
                 .post(STOP_STREAM_API_ENDPOINT.replace("{streamId}", "unsupported"));

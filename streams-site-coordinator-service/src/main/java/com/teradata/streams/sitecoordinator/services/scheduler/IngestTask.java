@@ -16,7 +16,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 public interface IngestTask {
 
     public enum IngestTaskStatus {
-        WAITING, READY, RUNNING, TERMINATE
+        WAITING, BLOCKED, READY, RUNNING, TERMINATE
     }
 
     /**

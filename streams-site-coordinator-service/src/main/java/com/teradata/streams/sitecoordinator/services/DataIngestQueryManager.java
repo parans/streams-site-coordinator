@@ -4,6 +4,7 @@ import java.sql.Connection;
 
 import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.models.IngestQueryStatus;
 import com.teradata.streams.sitecoordinator.models.Stream;
 
 /**
@@ -22,7 +23,7 @@ public interface DataIngestQueryManager {
      * @throws  IngestExecutionException On failure to complete the SQL query and/or control plane update
      *
      */
-    Integer executeIngestQuery(Stream stream, Connection connection) throws IngestExecutionException,
+    IngestQueryStatus executeIngestQuery(Stream stream, Connection connection) throws IngestExecutionException,
             InvalidConfigException;
 
 }

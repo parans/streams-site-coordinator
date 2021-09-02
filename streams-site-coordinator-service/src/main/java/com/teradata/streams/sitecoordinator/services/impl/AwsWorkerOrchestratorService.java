@@ -442,7 +442,9 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Override
     public void destroyWorkers(Stream stream) throws WorkerOrchestratorException { 
         destroyWorkers(stream.getId());
-        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.DELETED);
+        if(stream.getStreamStatus().getCurrentState().get() != StreamStatus.STATE.ERROR) {
+            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.DELETED);
+        }
     }
 
     public void destroyWorkers(String streamId) throws WorkerOrchestratorException {

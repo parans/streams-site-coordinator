@@ -1,8 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
-import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
+import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
@@ -36,6 +34,7 @@ public class SiteManagerImpl implements SiteManager {
     public SiteManagerImpl() {
         this.streamByStreamIdMap = new HashMap<>();
     }
+
 
     @Override
     public void registerStream(Stream stream) throws InvalidConfigException {
@@ -96,5 +95,33 @@ public class SiteManagerImpl implements SiteManager {
             streamExists = false;
         }
         return streamExists;
+    }
+
+
+    @Override
+    public void reconfigureStream(Stream stream) throws InvalidStreamStateException, InvalidConfigException {
+        if(stream == null) {
+            logger.error("Stream is null");
+            throw new InvalidStreamStateException("Stream is null");
+        }
+        if(!stream.getStreamStatus().getCurrentState().compareAndSet(StreamStatus.STATE.ACTIVE, StreamStatus.STATE.RESET)) {
+            logger.error("reconfigure() - Invalid stream state, streamId: {}, current state:{}, expected state {}", stream.getId(),
+                    stream.getStreamStatus().getCurrentState(), StreamStatus.STATE.RESET);
+            throw new InvalidStreamStateException("Stream state is invalid, expected state RESET but was " + stream.getStreamStatus().getCurrentState());
+        }
+        try {
+            databaseIngestScheduler.block(stream.getId());
+            workerManager.reconfigureWorkers(stream);
+            databaseIngestScheduler.unblock(stream.getId());
+        } catch(InvalidStateException exp) {
+            logger.error("reconfigure() - Ingest task state is invalid, streamId:{}, error:{}", stream.getId(), exp);
+            throw new InvalidStreamStateException("Ingest task state is invalid", exp);
+        }
+
+        if(!stream.getStreamStatus().getCurrentState().compareAndSet(StreamStatus.STATE.RESET, StreamStatus.STATE.ACTIVE)) {
+            logger.error("reconfigure() - Invalid stream state, streamId: {}, current state:{}, expected state {}", stream.getId(),
+                    stream.getStreamStatus().getCurrentState(), StreamStatus.STATE.RESET);
+            throw new InvalidStreamStateException("Stream state is invalid, expected state RESET but was " + stream.getStreamStatus().getCurrentState());
+        }
     }
 }

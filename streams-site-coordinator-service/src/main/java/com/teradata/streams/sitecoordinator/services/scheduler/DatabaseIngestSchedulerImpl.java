@@ -198,12 +198,6 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
             ingestTask.execute(connection);
 
             logger.debug("work() - end execution, streamId: {}", ingestTask.getStream().getId());
-
-            //Set the status of the task to WAITING after execute, Do not put back into the
-            //ready queue yet
-            ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
-        } catch (InvalidStateException e) {
-            logger.error("Invalid state, streamId: {}, error: {}", ingestTask.getStream().getId(), e.getMessage());
         } catch (Throwable t) {
             logger.error("Error in work for stream: {}:{}", ingestTask.getStream().getId(), t);
         } finally {
@@ -250,12 +244,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         if (ingestTask==null) {
            throw new IllegalStateException("Task not available for streamId:" + streamId);
         }
-        boolean updated = false;
-        try {
-            updated = ingestTask.setTaskStatus(IngestTaskStatus.READY);
-        } catch (InvalidStateException e) {
-            logger.warn("Task status invalid, streamId: {}, error: {}", streamId, e);
-        }
+        boolean updated = ingestTask.setTaskStatus(IngestTaskStatus.READY);
         if (updated) {
             ingestTask.adjustSchedulingCriteria();
             ingestTaskQueue.offer(ingestTask);
@@ -273,6 +262,46 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         if (ingestTask != null) {
             ingestTask.setTaskStatus(IngestTaskStatus.TERMINATE);
         }
+    }
+
+    /**
+     * Moves a task from READY -> BLOCKED
+     * or from WAITING -> BLOCKED
+     * all other transitions are invalid and throws an InvalidStateException
+     * @param streamId
+     */
+    @Override
+    public void block(String streamId) {
+        logger.debug("Updating status to BLOCKED for streamId: {}", streamId);
+        if (streamId == null) {
+            throw new IllegalArgumentException("Streamid is null");
+        }
+        IngestTask ingestTask = taskMap.get(streamId);
+        if (ingestTask==null) {
+            throw new IllegalStateException("Task not available for streamId:" + streamId);
+        }
+        ingestTask.setTaskStatus(IngestTaskStatus.BLOCKED);
+    }
+
+    /**
+     * Moves a task from BLOCKED -> WAITING
+     * The only valid transitions for a BLOCKED task is WAITING/TERMINATE
+     * @param streamId
+     */
+    @Override
+    public void unblock(String streamId) {
+        logger.debug("Updating status to WAITING for streamId: {}", streamId);
+        if (streamId == null) {
+            throw new IllegalArgumentException("Streamid is null");
+        }
+        IngestTask ingestTask = taskMap.get(streamId);
+        if (ingestTask==null) {
+            throw new IllegalStateException("Task not available for streamId:" + streamId);
+        }
+        if(ingestTask.getIngestTaskStatus() != IngestTaskStatus.BLOCKED) {
+            throw new InvalidStateException("Invalid task state, task is not blocked, task state:" + ingestTask.getIngestTaskStatus());
+        }
+        ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
     }
 
     @Override

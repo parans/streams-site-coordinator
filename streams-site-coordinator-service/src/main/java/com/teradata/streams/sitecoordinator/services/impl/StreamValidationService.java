@@ -316,7 +316,7 @@ public class StreamValidationService {
                     .getPartitionOffsets()
                     .stream()
                     .forEach(offsetDto -> {
-                        stream.getStreamStatus().updateOffset(Integer.toString(offsetDto.getPartition()),
+                        stream.getStreamStatus().updateLastCommittedOffsets(Integer.toString(offsetDto.getPartition()),
                                 Long.toString(offsetDto.getStartOffset()));
                     });
         }else{

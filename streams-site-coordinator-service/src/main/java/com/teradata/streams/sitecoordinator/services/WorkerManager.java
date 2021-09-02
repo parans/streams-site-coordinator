@@ -5,6 +5,8 @@ import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.IngestWorkerAction;
+import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.Worker;
 
 import java.util.List;
@@ -105,4 +107,13 @@ public interface WorkerManager {
      * @throws InvalidConfigException      when stream is not configured
      */
     IngestWorkerAction fetchConfig(String streamId, String workerId) throws InvalidConfigException;
+
+    /**
+     * reconfigure the workers for this stream by resetting the offset,
+     * throws an exception if any worker cannot be reconfigured
+     * @param stream
+     * @throws InvalidStreamStateException
+     * @throws InvalidConfigException
+     */
+    public void reconfigureWorkers(Stream stream) throws InvalidStreamStateException, InvalidConfigException;
 }

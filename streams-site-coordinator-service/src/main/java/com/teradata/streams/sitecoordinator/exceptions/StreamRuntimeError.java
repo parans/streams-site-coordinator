@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.exceptions;
 
+//Change the name to RuntimeStatus
 public enum StreamRuntimeError {
     NO_ERROR,
     CONNECTION_ERROR,
@@ -7,5 +8,5 @@ public enum StreamRuntimeError {
     INGEST_ERROR,
     CONSUME_ERROR,
     UNCHECKED_ERROR,
-    OFFSET_COMMIT_ERROR
+    OFFSET_COMMIT_ERROR;
 }

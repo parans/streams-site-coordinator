@@ -35,12 +35,12 @@ public class KafkaStreamSourceConfig extends StreamSourceConfig {
 		StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
 		final List<String> partitionIds = streamAllocationPlan.allocatePartitions(workerId);
 		List<PartitionOffsetsDTO> plist = new LinkedList<>();
-		Map<String, String> currentIngestedOffsets = stream.getStreamStatus().getCurrentIngestedOffsets();
+		Map<String, String> lastCommittedOffsets = stream.getStreamStatus().getLastCommitedOffsets();
 		partitionIds.forEach(p -> {
-			if(currentIngestedOffsets.containsKey(p)) {
+			if(lastCommittedOffsets.containsKey(p)) {
 				PartitionOffsetsDTO pdto = new PartitionOffsetsDTO();
 				pdto.setPartition(Integer.parseInt(p));
-				pdto.setStartOffset(Long.parseLong(currentIngestedOffsets.get(p)));
+				pdto.setStartOffset(Long.parseLong(lastCommittedOffsets.get(p)));
 				plist.add(pdto);
 			}
 		});

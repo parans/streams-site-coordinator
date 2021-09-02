@@ -149,7 +149,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         // Update stream status with latest offset for this worker
         updateStream(ingestTransferTaskStatusDTO, workerId);
 
-        logger.debug("QG Transfer session updated with response from worker, streamId: {}queryId: {}, workerId: {}", streamId, queryId, workerId);
+        logger.debug("QG Transfer session updated with response from worker, streamId: {}, queryId: {}, workerId: {}", streamId, queryId, workerId);
     }
 
     @Override

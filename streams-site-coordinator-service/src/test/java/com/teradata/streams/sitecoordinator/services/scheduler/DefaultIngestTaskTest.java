@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+import com.teradata.streams.sitecoordinator.models.IngestQueryStatus;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.services.impl.DataIngestQueryManagerImpl;
@@ -40,18 +42,22 @@ public class DefaultIngestTaskTest {
     DefaultIngestTask ingestTask;
     CoordinatorManagerService coordinatorManagerService;
     StreamManager streamManager;
+    DataIngestQueryManagerImpl dataIngestQM;
+    ErrorIngestQueryManagerImpl errorIngestQM;
 
     private class MockIngestTask extends DefaultIngestTask {
 
         public MockIngestTask(Stream stream, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
             super(stream, streamManager, coordinatorManagerService);
+            dataIngestQM = mock(DataIngestQueryManagerImpl.class);
+            errorIngestQM = mock(ErrorIngestQueryManagerImpl.class);
         }
 
         protected List<DataIngestQueryManager> queryManagers(Stream stream) {
             List<DataIngestQueryManager> qml = new LinkedList<>();
-            qml.add(mock(DataIngestQueryManagerImpl.class));
+            qml.add(dataIngestQM);
             if(stream.getStreamStatus().getReadyForIngestErrorRecordCount().get() > 0)
-                qml.add(mock(ErrorIngestQueryManagerImpl.class));
+                qml.add(errorIngestQM);
             return qml;
         }
     }
@@ -88,10 +94,9 @@ public class DefaultIngestTaskTest {
             ingestTask.setTaskStatus(IngestTaskStatus.TERMINATE);
         });
         assertTrue(ingestTask.isTerminated());
-        
-        ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
-        assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
-        
+
+        ingestTask.taskStatus.set(IngestTaskStatus.WAITING);
+
         IntStream.range(0, 5).forEach(i -> {
             ingestTask.setTaskStatus(IngestTaskStatus.TERMINATE);
         });
@@ -102,41 +107,77 @@ public class DefaultIngestTaskTest {
     public void testIngestTaskError() {
         ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
         assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
+        ingestTask.setTaskStatus(IngestTaskStatus.READY);
+        assertEquals(IngestTaskStatus.READY, ingestTask.getIngestTaskStatus());
+        ingestTask.setTaskStatus(IngestTaskStatus.RUNNING);
+        assertEquals(IngestTaskStatus.RUNNING, ingestTask.getIngestTaskStatus());
+        assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.WAITING));
+        assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.BLOCKED));
     }
 
     @Test
-    public void testIngestTaskExecute() throws IOException {
+    public void testIngestTaskBlockAndUnblock() {
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask.setTaskStatus(IngestTaskStatus.READY);
+        assertEquals(IngestTaskStatus.READY, ingestTask.getIngestTaskStatus());
+        ingestTask.setTaskStatus(IngestTaskStatus.RUNNING);
+        assertEquals(IngestTaskStatus.RUNNING, ingestTask.getIngestTaskStatus());
+        ingestTask.taskStatus.set(IngestTaskStatus.WAITING);
+        ingestTask.setTaskStatus(IngestTaskStatus.BLOCKED);
+        ingestTask.setTaskStatus(IngestTaskStatus.BLOCKED);
+        assertEquals(IngestTaskStatus.BLOCKED, ingestTask.getIngestTaskStatus());
+        assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.READY));
+        assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
+        ingestTask.setTaskStatus(IngestTaskStatus.WAITING);
+        assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
+        ingestTask.setTaskStatus(IngestTaskStatus.BLOCKED);
+        assertEquals(IngestTaskStatus.BLOCKED, ingestTask.getIngestTaskStatus());
+        ingestTask.setTaskStatus(IngestTaskStatus.TERMINATE);
+        assertEquals(IngestTaskStatus.TERMINATE, ingestTask.getIngestTaskStatus());
+    }
+
+    @Test
+    public void testIngestTaskExecute() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
         stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
         stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(10);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
-        ingestTask.execute(null);
+        ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
+        Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(10, null));
+        when(errorIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(10, null));
+        ingestTask.execute(connection);
         assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
     }
 
     @Test
-    public void testIngestTaskExecuteFlip() throws IOException {
+    public void testIngestTaskExecuteFlip() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
         stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(0);
         stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(10);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
-        ingestTask.execute(null);
+        ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
+        Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(0, null));
+        when(errorIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(10, null));
+        ingestTask.execute(connection);
         assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
     }
 
     @Test
-    public void testIngestTaskExecuteFlipError() throws IOException {
+    public void testIngestTaskExecuteFlipError() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
         stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
         stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(0);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
-        ingestTask.execute(null);
+        ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
+        Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(10, null));
+        when(errorIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(0, null));
+        ingestTask.execute(connection);
         assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
     }
 
@@ -228,7 +269,7 @@ public class DefaultIngestTaskTest {
     }
 
     @Test
-    public void testReconcileOffsetsFlow() throws IOException {
+    public void testReconcileOffsetsFlow() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
         stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
         stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
@@ -237,6 +278,8 @@ public class DefaultIngestTaskTest {
 
         ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
         Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(2, null));
+        when(errorIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(2, null));
         ingestTask.execute(connection);
         Map<String, String> ingestedOffsets = stream.getStreamStatus().getCurrentIngestedOffsets();
         assertEquals(2, ingestedOffsets.size());
@@ -245,7 +288,7 @@ public class DefaultIngestTaskTest {
     }
 
     @Test
-    public void testReconcileOffsetsEmptyOffsetsFlow() throws IOException {
+    public void testReconcileOffsetsEmptyOffsetsFlow() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
         stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
         stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
@@ -255,6 +298,8 @@ public class DefaultIngestTaskTest {
         CoordinatorManagerService cms = mock(CoordinatorManagerService.class);
         ingestTask = new MockIngestTask(stream, streamManager, cms);
         Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(2, null));
+        when(errorIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(2, null));
         ingestTask.execute(connection);
         verify(streamManager, times(1))
                 .handleStreamError(stream, StreamRuntimeError.UNCHECKED_ERROR);
@@ -307,7 +352,7 @@ public class DefaultIngestTaskTest {
     }
 
     @Test
-    public void testReconcileOffsetsNullOffsetsFlow() throws IOException {
+    public void testReconcileOffsetsNullOffsetsFlow() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
         stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
         stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(0);
@@ -315,10 +360,49 @@ public class DefaultIngestTaskTest {
         stream.getStreamStatus().updateOffset("1", null);
 
         CoordinatorManagerService cms = mock(CoordinatorManagerService.class);
-        ingestTask = new MockIngestTask(stream, streamManager, cms);
+        ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
         Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(0, null));
+        when(errorIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(10, null));
         ingestTask.execute(connection);
         Map<String, String> offsets = stream.getStreamStatus().getCurrentIngestedOffsets();
         assertNull(offsets.get("0"));
+    }
+
+    @Test
+    public void testQueryExecuteError() throws IOException, InvalidConfigException {
+        stream = MockModels.getInstance().getStreamWithPlan();
+        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
+        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateOffset("0", "null");
+        stream.getStreamStatus().updateOffset("1", "null");
+
+        CoordinatorManagerService cms = mock(CoordinatorManagerService.class);
+        ingestTask = new MockIngestTask(stream, streamManager, cms);
+        Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(10, null));
+        when(errorIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(0, StreamRuntimeError.INGEST_ERROR));
+        ingestTask.execute(connection);
+        verify(streamManager, times(1))
+                .handleStreamError(stream, StreamRuntimeError.INGEST_ERROR);
+        assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
+    }
+
+    @Test
+    public void testQueryExecuteRetryableError() throws IOException, InvalidConfigException {
+        stream = MockModels.getInstance().getStreamWithPlan();
+        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
+        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateOffset("0", "null");
+        stream.getStreamStatus().updateOffset("1", "null");
+
+        CoordinatorManagerService cms = mock(CoordinatorManagerService.class);
+        ingestTask = new MockIngestTask(stream, streamManager, cms);
+        Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(0, StreamRuntimeError.RETRYABLE_INGEST_ERROR));
+        ingestTask.execute(connection);
+        verify(streamManager, times(1))
+                .handleStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
+        assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
     }
 }
