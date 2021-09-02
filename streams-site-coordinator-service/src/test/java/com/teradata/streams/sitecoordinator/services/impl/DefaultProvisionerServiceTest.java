@@ -1,9 +1,19 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrategy;
+import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
+import com.teradata.streams.sitecoordinator.models.StreamResource;
+import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -11,8 +21,18 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 
+
+@ExtendWith(MockitoExtension.class)
 public class DefaultProvisionerServiceTest {
+
+    @InjectMocks
+    private DefaultProvisionerService defaultProvisionerService;
+
+    @Spy
+    private  KafkaLookupService kafkaLookupService;
 
     @Test
     public void testStreamAllocationPlan() {
@@ -72,5 +92,33 @@ public class DefaultProvisionerServiceTest {
                 0, 0, new DefaultStreamAllocationStrategy(0));
         assertThrows(IllegalArgumentException.class, () -> sap.setWorkerIds(workers));
         assertThrows(IllegalArgumentException.class, () -> sap.setWorkerIds(new ArrayList<>()));
+    }
+
+    @Test
+    public void testProvision_defaultThroughputScheme_shouldReturnStreamAllocationPlan() throws InvalidConfigException,
+            IOException {
+        doReturn(1).when(kafkaLookupService).getTopicPartitionCount(any());
+
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+        Stream stream = new StreamResource(startStreamRequestDTO);
+
+        StreamAllocationPlan streamAllocationPlan =
+                defaultProvisionerService.provision(stream);
+
+        assertEquals(1, streamAllocationPlan.numberOfWorkers());
+
+    }
+
+    @Test
+    public void testProvision_partitionCountZero_shouldThrowInvalidConfigException() throws InvalidConfigException,
+            IOException {
+        doReturn(0).when(kafkaLookupService).getTopicPartitionCount(any());
+
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+        Stream stream = new StreamResource(startStreamRequestDTO);
+
+        assertThrows(InvalidConfigException.class,
+                () -> defaultProvisionerService.provision(stream));
+
     }
 }

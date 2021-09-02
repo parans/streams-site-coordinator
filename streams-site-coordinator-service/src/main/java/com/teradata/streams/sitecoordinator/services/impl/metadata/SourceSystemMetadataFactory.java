@@ -1,7 +1,5 @@
-package com.teradata.streams.sitecoordinator.services.factories;
+package com.teradata.streams.sitecoordinator.services.impl.metadata;
 
-import com.teradata.streams.sitecoordinator.services.impl.metadata.KafkaMetadataService;
-import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

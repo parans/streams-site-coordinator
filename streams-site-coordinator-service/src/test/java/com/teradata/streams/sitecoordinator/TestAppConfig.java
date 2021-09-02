@@ -60,7 +60,7 @@ public class TestAppConfig {
 		StreamValidationService streamValidationService = spy(new StreamValidationService());
 		doNothing().when(streamValidationService).validateAccessToForeignServerTable(any(Stream.class));
 		doNothing().when(streamValidationService).validateColumnConfig(any(Stream.class));
-		doNothing().when(streamValidationService).validateSourceConfig(any(Stream.class));
+		doNothing().when(streamValidationService).validateEventStreamingSystemConfig(any(Stream.class));
 		doNothing().when(streamValidationService).validateErrorTableColumnConfig(any(Stream.class));
 		return  streamValidationService;
 	}

@@ -1,7 +1,5 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
@@ -10,6 +8,7 @@ import com.teradata.streams.sitecoordinator.models.DBTableColumnMetadata;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
+import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
@@ -18,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.BeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +33,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import java.util.Properties;
 
 @ExtendWith(MockitoExtension.class)
 class StreamValidationServiceTest {
@@ -305,8 +304,10 @@ class StreamValidationServiceTest {
 
 	@InjectMocks
 	StreamValidationService streamValidationService;
+
 	@Spy
-	KafkaLookupService kafkaLookupService;
+	BeanFactory beanFactory;
+
 	@Spy
 	DBConnectionPool databaseConnectionPool;
 
@@ -359,24 +360,54 @@ class StreamValidationServiceTest {
 	}
 
 	@Test
-	void testValidateSourceConfig() throws IOException, InvalidConfigException {
-
-		doReturn(1).when(kafkaLookupService).getTopicPartitionCount(any(KafkaConnectionConfigDTO.class),any(String.class));
-		doNothing().when(kafkaLookupService).updateOffsets(any(KafkaConnectionConfigDTO.class),any(KafkaConsumerConfigDTO.class));
+	void testValidateEventStreamingSystemConfig_KafkaSystem_success() throws IOException, InvalidConfigException {
+		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
+		when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		Stream stream = new StreamResource(startStreamRequestDTO);
+		doNothing().when(eventStreamingSystemService).validateConfig(any());
+
 
 		assertDoesNotThrow(()->{
-			streamValidationService.validateSourceConfig(stream);
+			streamValidationService.validateEventStreamingSystemConfig(stream);
 		});
+
+		verify(eventStreamingSystemService, times(1)).validateConfig(any());
 	}
 
 	@Test
-	void testValidateKafkaConfigurationProperties() throws IOException, InvalidConfigException {
+	void testValidateEventStreamingSystemConfig_KinesisSystem_success() throws IOException, InvalidConfigException {
+		EventStreamingSystemService eventStreamingSystemService = mock(KinesisLookupService.class);
+		when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		Properties properties = kafkaLookupService.getConnectionProperties(startStreamRequestDTO.getKafkaConnectionConfig());
-		assertNotNull(properties.get("key.deserializer"));
+		Stream stream = new StreamResource(startStreamRequestDTO);
+		doNothing().when(eventStreamingSystemService).validateConfig(any());
+
+
+		assertDoesNotThrow(()->{
+			streamValidationService.validateEventStreamingSystemConfig(stream);
+		});
+
+		verify(eventStreamingSystemService, times(1)).validateConfig(any());
+	}
+
+	@Test
+	void testValidateEventStreamingSystemConfig_kinesisLookupServiceException_throwsInvalidConfigException() throws IOException,
+			InvalidConfigException {
+		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
+		when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		Stream stream = new StreamResource(startStreamRequestDTO);
+		doThrow(InvalidConfigException.class).when(eventStreamingSystemService).validateConfig(any());
+
+		assertThrows(InvalidConfigException.class, () -> {
+			streamValidationService.validateEventStreamingSystemConfig(stream);
+		});
+
+		verify(eventStreamingSystemService, times(1)).validateConfig(any());
 	}
 
 	@Test

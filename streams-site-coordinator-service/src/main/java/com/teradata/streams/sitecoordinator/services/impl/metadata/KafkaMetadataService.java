@@ -6,6 +6,8 @@ import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
+import com.teradata.streams.sitecoordinator.models.KafkaStreamSourceConfig;
+import com.teradata.streams.sitecoordinator.models.StreamSourceConfig;
 import com.teradata.streams.sitecoordinator.services.impl.KafkaLookupService;
 import com.teradata.streams.sitecoordinator.util.HeaderUtil;
 import org.slf4j.Logger;
@@ -40,17 +42,18 @@ public class KafkaMetadataService implements SourceSystemMetadataService {
             throw new InvalidRequestException(errorMessage, null);
         }
 
-        KafkaConnectionConfigDTO kafkaConnectionConfigDTO =
-                getConnectionConfigDto(kafkaCredentials, bootstrapServers, systemName);
+        StreamSourceConfig kafkaStreamSourceConnectionConfig =
+                getKafkaStreamSourceConfigWithConnectionProperties(kafkaCredentials, bootstrapServers, systemName);
 
-        List<String> topics = kafkaLookupService.getTopics(kafkaConnectionConfigDTO);
+        List<String> topics = kafkaLookupService.getTopics(kafkaStreamSourceConnectionConfig);
         logger.info("Total no of topics received : {} ", topics.size());
 
         return topics;
     }
 
-    private KafkaConnectionConfigDTO getConnectionConfigDto(String kafkaCredentials, String bootstrapServers,
-                                                            String systemName) {
+    private StreamSourceConfig getKafkaStreamSourceConfigWithConnectionProperties(String kafkaCredentials,
+                                                                                  String bootstrapServers,
+                                                                                  String systemName) {
         KafkaConnectionConfigDTO kafkaConnectionConfigDTO = new KafkaConnectionConfigDTO();
         KafkaCredentialDetailsDto kafkaCredentialDetailsDto = getKafkaCredentialDetailsDto(kafkaCredentials);
         String userName = kafkaCredentialDetailsDto.getUserName();
@@ -71,7 +74,11 @@ public class KafkaMetadataService implements SourceSystemMetadataService {
         kafkaConnectionConfigDTO.setSaslMechanism(KAFKA_SASL_MECHANISM);
         kafkaConnectionConfigDTO.setExtraConnectionProperties(extraConnectionProperties);
         kafkaConnectionConfigDTO.setSecurityProtocol(KafkaConnectionConfigDTO.KafkaSecurityProtocol.SASL_SSL);
-        return kafkaConnectionConfigDTO;
+
+        KafkaStreamSourceConfig kafkaStreamSourceConfig = new KafkaStreamSourceConfig();
+        kafkaStreamSourceConfig.setConnectionConfig(kafkaConnectionConfigDTO);
+
+        return kafkaStreamSourceConfig;
     }
 
     public KafkaCredentialDetailsDto getKafkaCredentialDetailsDto(String kafkaCredentials) {

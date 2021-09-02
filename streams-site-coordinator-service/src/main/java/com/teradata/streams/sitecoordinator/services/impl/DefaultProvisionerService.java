@@ -18,7 +18,8 @@ import com.teradata.streams.sitecoordinator.services.ProvisionerService;
 public class DefaultProvisionerService implements ProvisionerService {
 	
 	Logger logger = LoggerFactory.getLogger(DefaultProvisionerService.class);
-	
+
+	// TODO: Use EventStreamingSystemServiceFactory to get the event streaming system service
 	@Autowired
 	KafkaLookupService kafkaLookupService;
 	
@@ -28,11 +29,9 @@ public class DefaultProvisionerService implements ProvisionerService {
 	@Override
 	public StreamAllocationPlan provision(Stream stream) throws InvalidConfigException {
 		String streamId = stream.getId();
-		logger.trace("provison() - streamId: {}", streamId);
+		logger.trace("provision() - streamId: {}", streamId);
 		ThroughputScheme throughputScheme = stream.getThroughputConfig().getScheme();
-		KafkaStreamSourceConfig kafka = (KafkaStreamSourceConfig) stream.getSourceConfig();
-		int partitionCount = kafkaLookupService.getTopicPartitionCount(kafka.getConnectionConfig(),
-				kafka.getConsumerConfig().getTopicName());
+		int partitionCount = kafkaLookupService.getTopicPartitionCount(stream.getSourceConfig());
 		
 		List<String> workers = new LinkedList<>();
 		int workerCount = throughputScheme.numberOfWorkers(partitionCount);

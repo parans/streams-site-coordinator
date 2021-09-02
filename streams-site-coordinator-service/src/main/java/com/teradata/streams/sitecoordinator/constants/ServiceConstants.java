@@ -8,6 +8,15 @@ public class ServiceConstants {
     public static final String SYSTEM_NAME = "system_name";
     public static final String TYPE = "type";
 
+    // bean name suffixes
+
+    /**
+     * List of constants that define the bean name suffixes which can be used in conjunction with the system type to
+     * get corresponding beans using Spring beanFactory's getBean method.
+     */
+    public static final String SYSTEM_LOOKUP_SERVICE_BEAN_NAME_SUFFIX = "-lookup-service";
+
+
     private ServiceConstants() {
     }
 }

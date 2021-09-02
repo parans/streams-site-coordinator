@@ -90,7 +90,7 @@ public class StreamManagerImpl implements StreamManager {
     void validateConfiguration(Stream stream) throws InvalidConfigException {
         streamValidationService.validateAccessToForeignServerTable(stream);
         logger.debug("validateConfiguration() Foreign Server Table access OK - streamId: {}", stream.getId());
-        streamValidationService.validateSourceConfig(stream);
+        streamValidationService.validateEventStreamingSystemConfig(stream);
         logger.debug("validateConfiguration() Source Config OK - streamId: {}", stream.getId());
         streamValidationService.validateColumnConfig(stream);
         logger.debug("validateConfiguration() Translation Rules OK - streamId: {}", stream.getId());

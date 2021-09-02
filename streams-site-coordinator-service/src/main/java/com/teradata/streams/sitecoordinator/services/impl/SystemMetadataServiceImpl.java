@@ -9,7 +9,7 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import com.teradata.streams.sitecoordinator.services.TDSqleDataSource;
-import com.teradata.streams.sitecoordinator.services.factories.SourceSystemMetadataFactory;
+import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataFactory;
 import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -7,7 +7,7 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
 import com.teradata.streams.sitecoordinator.services.impl.metadata.KafkaMetadataService;
-import com.teradata.streams.sitecoordinator.services.factories.SourceSystemMetadataFactory;
+import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataFactory;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -1,17 +1,19 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.*;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO.DataFormat;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DBTableColumnMetadata;
-import com.teradata.streams.sitecoordinator.models.KafkaStreamSourceConfig;
 import com.teradata.streams.sitecoordinator.models.ShreddingConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
+import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -38,8 +40,9 @@ public class StreamValidationService {
 
     @Autowired
     private DBConnectionPool databaseConnectionPool;
+
     @Autowired
-    private KafkaLookupService kafkaLookupService;
+    private BeanFactory beanFactory;
 
     @Autowired
     private SystemMetadataService systemMetadataService;
@@ -299,29 +302,17 @@ public class StreamValidationService {
         }
     }
 
-    public void validateSourceConfig(Stream stream) throws InvalidConfigException {
-        logger.debug("Validating source config for");
-        if(stream.getSourceConfig().getSystemType() == StartStreamRequestDTO.SystemType.KAFKA){
-            KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) stream.getSourceConfig();
-            KafkaConnectionConfigDTO kafkaConnectionConfigDTO = kafkaStreamSourceConfig.getConnectionConfig();
-            KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
-            String topic = kafkaConsumerConfigDTO.getTopicName();
-            // Validate that topic exits
-            int partitionCount = kafkaLookupService.getTopicPartitionCount(kafkaConnectionConfigDTO, kafkaConsumerConfigDTO.getTopicName());
-            logger.info("Validated Kafka Config - topic: {}, partitionCount: {}", topic, partitionCount);
-            // Update consume partition offsets
-            kafkaLookupService.updateOffsets(kafkaConnectionConfigDTO,kafkaConsumerConfigDTO);
-            //update the offsets in the StreamStatus for this stream
-            kafkaConsumerConfigDTO
-                    .getPartitionOffsets()
-                    .stream()
-                    .forEach(offsetDto -> {
-                        stream.getStreamStatus().updateLastCommittedOffsets(Integer.toString(offsetDto.getPartition()),
-                                Long.toString(offsetDto.getStartOffset()));
-                    });
-        }else{
-            throw new UnsupportedOperationException("KINESIS Support not yet implemented");
-        }
+
+    public void validateEventStreamingSystemConfig(Stream stream) throws InvalidConfigException {
+        logger.debug("Validating Event streaming system config");
+
+        StartStreamRequestDTO.SystemType eventStreamingSystemType = stream.getSourceConfig().getSystemType();
+        final String eventStreamingSystemServiceBeanName =
+                eventStreamingSystemType.name() + ServiceConstants.SYSTEM_LOOKUP_SERVICE_BEAN_NAME_SUFFIX;
+        EventStreamingSystemService eventStreamingSystemService = (EventStreamingSystemService)
+                beanFactory.getBean(eventStreamingSystemServiceBeanName);
+
+        eventStreamingSystemService.validateConfig(stream);
     }
     
     private static void validateTranslationRulesForRawColumns(Map<String, DBTableColumnMetadata> dbTableColumnInfoMap, 

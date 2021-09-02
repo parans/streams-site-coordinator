@@ -1,10 +1,15 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidKafkaConfigException;
+import com.teradata.streams.sitecoordinator.models.KafkaStreamSourceConfig;
+import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.StreamSourceConfig;
+import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import org.apache.kafka.clients.CommonClientConfigs;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.KafkaException;
@@ -21,32 +26,34 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-// TODO: implement SourceLookupService
-@Service
-public class KafkaLookupService {
-	private static final Logger logger = LoggerFactory.getLogger(KafkaLookupService.class);
-	// TODO Evaluate if passing password this is a security vulnerability
-	private static final String AUTH_SECRET_KEY = "password";
-	private static final String JAAS_SASL_TEMPLATE
-			= "org.apache.kafka.common.security.plain.PlainLoginModule required" +
-			" username=\"%s\" %s=\"%s\";";
 
-	Properties getConnectionProperties(KafkaConnectionConfigDTO kafkaConnectionConfigDTO) throws InvalidConfigException {
+@Service("KAFKA" + ServiceConstants.SYSTEM_LOOKUP_SERVICE_BEAN_NAME_SUFFIX)
+public class KafkaLookupService implements EventStreamingSystemService {
+    private static final Logger logger = LoggerFactory.getLogger(KafkaLookupService.class);
+    // TODO Evaluate if passing password this is a security vulnerability
+    private static final String AUTH_SECRET_KEY = "password";
+    private static final String JAAS_SASL_TEMPLATE
+            = "org.apache.kafka.common.security.plain.PlainLoginModule required" +
+            " username=\"%s\" %s=\"%s\";";
+
+
+	Properties getConnectionProperties(KafkaConnectionConfigDTO kafkaConnectionConfigDTO)
+			throws InvalidConfigException {
 		Properties kafkaConnectionProperties = new Properties();
 		kafkaConnectionProperties.putAll(kafkaConnectionConfigDTO.getExtraConnectionProperties());
 		kafkaConnectionProperties.put(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG,
-                kafkaConnectionConfigDTO.getBootstrapServers());
+				kafkaConnectionConfigDTO.getBootstrapServers());
 		if (kafkaConnectionConfigDTO.getSaslMechanism() != null) {
 			if (!"PLAIN".equals(kafkaConnectionConfigDTO.getSaslMechanism())) {
 				throw new InvalidConfigException("KafkaConnectionConfig->saslMechanism value invalid. Only SASL " +
-                        "mechanism" +
+						"mechanism" +
 						" value PLAIN is supported");
 			}
 			kafkaConnectionProperties.put(SaslConfigs.SASL_MECHANISM, kafkaConnectionConfigDTO.getSaslMechanism());
 			String securityProtocol = kafkaConnectionConfigDTO.getSecurityProtocol() == null ?
-					"SASL_PLAINTEXT" :String.valueOf(kafkaConnectionConfigDTO.getSecurityProtocol());
+					"SASL_PLAINTEXT" : String.valueOf(kafkaConnectionConfigDTO.getSecurityProtocol());
 			kafkaConnectionProperties.put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG,
-                   securityProtocol);
+					securityProtocol);
 			if (null == kafkaConnectionConfigDTO.getUsername() ||
 					null == kafkaConnectionConfigDTO.getPassword()) {
 				throw new InvalidConfigException("KafkaConnectionConfig->username/password value is invalid");
@@ -59,8 +66,10 @@ public class KafkaLookupService {
 			kafkaConnectionProperties.put(SaslConfigs.SASL_JAAS_CONFIG, jaasCfg);
 		}
 		// Deserializers needed to initialize Kafka Consumer
-		kafkaConnectionProperties.setProperty("key.deserializer","org.apache.kafka.common.serialization.ByteArrayDeserializer");
-		kafkaConnectionProperties.setProperty("value.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+		kafkaConnectionProperties
+				.setProperty("key.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
+		kafkaConnectionProperties
+				.setProperty("value.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
 
 		return kafkaConnectionProperties;
 	}
@@ -75,45 +84,74 @@ public class KafkaLookupService {
 		return new KafkaConsumer<>(kafkaConnectionProperties);
 	}
 
-	public int getTopicPartitionCount(KafkaConnectionConfigDTO connectionProperties, String topicName) throws InvalidConfigException {
-		logger.info("getTopicPartitionCount() begin");
+    @Override
+    public void validateConfig(Stream stream) throws InvalidConfigException {
+        // TODO: Remove this once update offset code is moved outside validation code
+        KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) stream.getSourceConfig();
+        KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
+        String topic = kafkaConsumerConfigDTO.getTopicName();
 
-		Properties kafkaConnectionProperties = getConnectionProperties(connectionProperties);
+        // Validate that topic exits
+        int partitionCount = getTopicPartitionCount(stream.getSourceConfig());
+        logger.info("Validated Kafka Config - topic: {}, partitionCount: {}", topic, partitionCount);
+
+        // TODO: move update offset logic outside of validation code
+        // Update consume partition offsets
+        updateOffsets(stream.getSourceConfig());
+        //update the offsets in the StreamStatus for this stream
+        kafkaConsumerConfigDTO
+                .getPartitionOffsets()
+                .stream()
+                .forEach(offsetDto -> {
+                    stream.getStreamStatus().updateOffset(Integer.toString(offsetDto.getPartition()),
+                            Long.toString(offsetDto.getStartOffset()));
+                });
+    }
+
+	@Override
+	public int getTopicPartitionCount(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
+		logger.info("getTopicPartitionCount() begin");
+		KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) streamSourceConfig;
+		KafkaConnectionConfigDTO kafkaConnectionConfig = kafkaStreamSourceConfig.getConnectionConfig();
+		KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
+		String topicName = kafkaConsumerConfigDTO.getTopicName();
+
+		Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 
 		try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
 			List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
 			logger.info("getTopicPartitionCount() found partitions -topicName: {}, partitions: {}", topicName,
-                    partitions);
+					partitions);
 			if (partitions == null) {
+
 				throw new InvalidConfigException("Topic lookup failed due to null partitions");
 			}
+
 			return partitions.size();
+
 		} catch (AuthenticationException | AuthorizationException e) {
-            logger.error("Kafka error " + e);
+			logger.error("Kafka error " + e);
 			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
+
 			throw new InvalidConfigException("Topic lookup failed due to security error", e);
+
 		} catch (KafkaException e) {
-            logger.error("Kafka error " + e);
+			logger.error("Kafka error " + e);
 			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName );
+
 			throw new InvalidConfigException("Topic lookup failed due to Kafka error", e);
 		}
 	}
 
-
-	/**
-	 * Creates or Updates partition consume offsets in kafkaConsumerConfigDTO from values
-	 * supplied from Management Plane i.e. incoming request and other set of values
-	 * available form current topic offsets in kafka cluster
-	 *
-	 * @param connectionProperties   kafka connection properties
-	 * @param kafkaConsumerConfigDTO consumer config to be updated
-	 * @throws InvalidConfigException when offsets can not be determined
-	 */
-	public void updateOffsets(KafkaConnectionConfigDTO connectionProperties,
-	                          KafkaConsumerConfigDTO kafkaConsumerConfigDTO) throws InvalidConfigException {
+	@Override
+	public void updateOffsets(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
 		logger.info("updateOffsets() begin");
+		KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) streamSourceConfig;
+		KafkaConnectionConfigDTO kafkaConnectionConfig = kafkaStreamSourceConfig.getConnectionConfig();
+		KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
+
 		String topicName = kafkaConsumerConfigDTO.getTopicName();
-		Properties kafkaConnectionProperties = getConnectionProperties(connectionProperties);
+		Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 		// Get Kafka consumer
 		try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
 			// Fetch Partitions for the topic
@@ -174,9 +212,10 @@ public class KafkaLookupService {
 			//but only one partition exists in the topic
 			if (!initialOffsetsAtStreamStart.isEmpty()) {
 				List<Integer> beginOffsetPartitions = new ArrayList<>();
-				defaultBeginOffsetMap.keySet().forEach(topicPartition -> beginOffsetPartitions.add(topicPartition.partition()));
-				for(Integer inputPartition : initialOffsetsAtStreamStart.keySet()) {
-					if(!beginOffsetPartitions.contains(inputPartition)) {
+				defaultBeginOffsetMap.keySet()
+						.forEach(topicPartition -> beginOffsetPartitions.add(topicPartition.partition()));
+				for (Integer inputPartition : initialOffsetsAtStreamStart.keySet()) {
+					if (!beginOffsetPartitions.contains(inputPartition)) {
 						throw new IllegalArgumentException("Invalid input partition");
 					}
 				}
@@ -211,47 +250,54 @@ public class KafkaLookupService {
 
 		} catch (AuthenticationException | AuthorizationException e) {
 			logger.info("updateOffsets()  - failure due to security, topicName: {} ", topicName);
+
 			throw new InvalidConfigException("Topic lookup failed due to security error", e);
+
 		} catch (KafkaException e) {
 			logger.info("updateOffsets()  - Kafka Exception, topicName: {} ", topicName);
+
 			throw new InvalidConfigException("Topic lookup failed due to Kafka error", e);
+
 		} catch (IllegalArgumentException e) {
 			logger.info("updateOffsets()  - Illegal argument, topicName: {} ", topicName);
+
 			throw new InvalidConfigException("illegal argument", e);
 		}
 	}
 
-	/**
-	 * Returns list of topics from kafka system given connection properties
-	 *
-	 * @param connectionProperties kafka connection properties
-	 * @return List of topics
-	 * @throws InvalidConfigException kafka errors
-	 */
-	public List<String> getTopics(KafkaConnectionConfigDTO connectionProperties) throws InvalidConfigException {
-		logger.info("getTopics() begin");
+    @Override
+    public List<String> getTopics(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
+        logger.info("getTopics() begin");
+        KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) streamSourceConfig;
+        KafkaConnectionConfigDTO kafkaConnectionConfig = kafkaStreamSourceConfig.getConnectionConfig();
 
-		Properties kafkaConnectionProperties = getConnectionProperties(connectionProperties);
+        Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 
-		try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
-			Map<String, List<PartitionInfo>> topicPartitionMap = consumer.listTopics();
-			List<String> topics = new ArrayList<>(topicPartitionMap.keySet());
-			Collections.sort(topics);
-			return topics;
-		} catch (AuthenticationException | AuthorizationException ex) {
-			String errorMessage = "Get topics failed due to security error. Please check the credentials " +
-					"provided in the request";
-			logger.error(errorMessage);
-			logger.trace("getTopics() - get topics failed", ex);
-			logger.info("getTopics() - get topics failed");
-			throw new InvalidKafkaConfigException(errorMessage);
-		} catch (KafkaException ex) {
-			String errorMessage = "Get topics failed due to Kafka error. Please check the connection details " +
-					"provided in the request";
-			logger.error(errorMessage);
-			logger.trace("getTopics() - get topics failed", ex);
-			logger.info("getTopics() - get topics failed");
-			throw new InvalidKafkaConfigException(errorMessage);
-		}
-	}
+        try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
+            Map<String, List<PartitionInfo>> topicPartitionMap = consumer.listTopics();
+            List<String> topics = new ArrayList<>(topicPartitionMap.keySet());
+            Collections.sort(topics);
+
+            return topics;
+
+        } catch (AuthenticationException | AuthorizationException ex) {
+            String errorMessage = "Get topics failed due to security error. Please check the credentials " +
+                    "provided in the request";
+            logger.error(errorMessage);
+            logger.trace("getTopics() - get topics failed", ex);
+            logger.info("getTopics() - get topics failed");
+
+            throw new InvalidKafkaConfigException(errorMessage);
+
+        } catch (KafkaException ex) {
+            String errorMessage = "Get topics failed due to Kafka error. Please check the connection details " +
+                    "provided in the request";
+            logger.error(errorMessage);
+            logger.trace("getTopics() - get topics failed", ex);
+            logger.info("getTopics() - get topics failed");
+
+            throw new InvalidKafkaConfigException(errorMessage);
+        }
+    }
+
 }
