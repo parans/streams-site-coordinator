@@ -28,7 +28,7 @@ public class QueryConstants {
             "    ) TableNames \n" +
             " ) l \n" +
             " WHERE tv.TableName = l.TableName AND tv.DatabaseName = l.DatabaseName AND tv.TableKind = ? " +
-            " ORDER BY tv.TableName;";
+            " ORDER BY tv.TableName(CS);";
 
     public static final String GET_DATABASES_QUERY = "SELECT Distinct DatabaseName FROM ( \n" +
             // This fetches all databases where the user has Insert access
@@ -41,7 +41,7 @@ public class QueryConstants {
             "  ON rm.RoleName = arr.RoleName  \n" +
             "  WHERE rm.Grantee IN (?) and AccessRight = 'I' \n" +
             ") DBSName \n" +
-            "ORDER BY DatabaseName;";
+            "ORDER BY DatabaseName(CS);";
 
     private QueryConstants() {
     }
