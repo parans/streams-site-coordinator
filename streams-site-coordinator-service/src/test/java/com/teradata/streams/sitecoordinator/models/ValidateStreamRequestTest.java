@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.models;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.ThroughputConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.ValidatorStreamRequest;
@@ -19,7 +20,8 @@ import static org.mockito.Mockito.*;
 
 public class ValidateStreamRequestTest {
 
-    private static final ObjectMapper mapper = new ObjectMapper();
+    private static final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules()
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     private StartStreamRequestDTO startRequest;
 

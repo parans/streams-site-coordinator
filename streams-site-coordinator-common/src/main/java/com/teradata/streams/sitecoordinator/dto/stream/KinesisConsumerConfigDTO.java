@@ -1,10 +1,10 @@
 package com.teradata.streams.sitecoordinator.dto.stream;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
+import java.time.Instant;
 import java.util.List;
 
 @Schema(
@@ -13,9 +13,9 @@ import java.util.List;
 public class KinesisConsumerConfigDTO {
     public enum ShardIteratorType {TRIM_HORIZON, LATEST, AT_TIMESTAMP}
 
-    @NotBlank(message = "KinesisConsumerConfig -> streamName should not be blank")
+    @NotBlank(message = "streamName is a required field")
     @Schema(name = "streamName",
-            description = "Stream name",
+            description = "The name of the Amazon Kinesis data stream",
             example = "location")
     private String streamName;
 
@@ -37,8 +37,7 @@ public class KinesisConsumerConfigDTO {
             description = "The time stamp of the data record from which to start reading. Used with shard iterator " +
                     "type AT_TIMESTAMP. A time stamp is the Unix epoch date with precision in milliseconds",
             example = "2016-04-04T19:58:46.480Z")
-    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss", shape = JsonFormat.Shape.STRING)
-    private String sequenceTimestamp;
+    private Instant sequenceTimestamp;
 
     @Override
     public String toString() {
@@ -76,11 +75,11 @@ public class KinesisConsumerConfigDTO {
         this.shardSequenceNumbers = shardSequenceNumbers;
     }
 
-    public String getSequenceTimestamp() {
+    public Instant getSequenceTimestamp() {
         return sequenceTimestamp;
     }
 
-    public void setSequenceTimestamp(String sequenceTimestamp) {
+    public void setSequenceTimestamp(Instant sequenceTimestamp) {
         this.sequenceTimestamp = sequenceTimestamp;
     }
 }

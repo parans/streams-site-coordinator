@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.utils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrategy;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
@@ -12,7 +13,9 @@ import java.util.Collections;
 
 public class MockModels {
 	private static final MockModels singleton = new MockModels();
-	private static final ObjectMapper mapper = new ObjectMapper();
+	private static final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules()
+        .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+
 
 	public static MockModels getInstance() {
 		return singleton;

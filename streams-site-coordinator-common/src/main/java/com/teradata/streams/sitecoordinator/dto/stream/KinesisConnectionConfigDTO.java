@@ -10,19 +10,19 @@ import java.util.Map;
         description = "Configuration Parameters to establish connection with Kinesis Data Streams")
 public class KinesisConnectionConfigDTO {
 
-    @NotBlank(message = "KinesisConnectionConfig -> roleArn should not be blank")
+    @NotBlank(message = "roleArn is a required field")
     @Schema(name = "roleArn",
             description = "ARN for the IAM role to be assumed for connecting to Kinesis",
             example = "arn:aws:iam::123456789012:role/KinesisRoleForTD")
     private String roleArn;
 
-    @NotBlank(message = "KinesisConnectionConfig -> externalId should not be blank")
+    @NotBlank(message = "externalId is a required field")
     @Schema(name = "externalId",
             description = "External ID is used in IAM role trust policy to designate who can assume the role",
             example = "12345")
     private String externalId;
 
-    @NotBlank(message = "KinesisConnectionConfig -> region should not be blank")
+    @NotBlank(message = "region is a required field")
     @Schema(name = "region",
             description = "Region",
             example = "us-west-2")
