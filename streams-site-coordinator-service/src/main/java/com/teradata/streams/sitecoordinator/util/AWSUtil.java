@@ -23,6 +23,7 @@ public class AWSUtil {
 
     public static AWSCredentialsProvider assumeRoleAndGetTemporarySessionCredentials(
             String roleArn, String externalId, String region) {
+
         AWSSecurityTokenService stsClient = AWSSecurityTokenServiceAsyncClientBuilder
                 .standard()
                 .withRegion(region)
