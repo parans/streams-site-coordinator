@@ -6,12 +6,15 @@ import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrate
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
+import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.BeanFactory;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -22,7 +25,8 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doReturn;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -32,7 +36,7 @@ public class DefaultProvisionerServiceTest {
     private DefaultProvisionerService defaultProvisionerService;
 
     @Spy
-    private  KafkaLookupService kafkaLookupService;
+    BeanFactory beanFactory;
 
     @Test
     public void testStreamAllocationPlan() {
@@ -95,9 +99,13 @@ public class DefaultProvisionerServiceTest {
     }
 
     @Test
-    public void testProvision_defaultThroughputScheme_shouldReturnStreamAllocationPlan() throws InvalidConfigException,
+    public void testProvision_kafkaDefaultThroughputScheme_shouldReturnStreamAllocationPlan()
+            throws InvalidConfigException,
             IOException {
-        doReturn(1).when(kafkaLookupService).getTopicPartitionCount(any());
+        // setup
+        EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KafkaLookupService.class);
+        when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+        when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(6);
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
@@ -105,20 +113,47 @@ public class DefaultProvisionerServiceTest {
         StreamAllocationPlan streamAllocationPlan =
                 defaultProvisionerService.provision(stream);
 
-        assertEquals(1, streamAllocationPlan.numberOfWorkers());
+        // verify
+        assertEquals(2, streamAllocationPlan.numberOfWorkers(),
+                "2 workers get 3 partitions each.");
 
     }
 
     @Test
-    public void testProvision_partitionCountZero_shouldThrowInvalidConfigException() throws InvalidConfigException,
+    public void testProvision_kafkaPartitionCountZero_shouldThrowInvalidConfigException() throws InvalidConfigException,
             IOException {
-        doReturn(0).when(kafkaLookupService).getTopicPartitionCount(any());
+        // setup
+        EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KafkaLookupService.class);
+        when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+        when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(0);
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
+        // execute and verify
         assertThrows(InvalidConfigException.class,
                 () -> defaultProvisionerService.provision(stream));
+
+    }
+
+    @Test
+    public void testProvision_kinesisDefaultThroughputScheme_shouldReturnStreamAllocationPlan()
+            throws InvalidConfigException,
+            IOException {
+        // setup
+        EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KinesisLookupService.class);
+        when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+        when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(3);
+
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+        Stream stream = new StreamResource(startStreamRequestDTO);
+
+        StreamAllocationPlan streamAllocationPlan =
+                defaultProvisionerService.provision(stream);
+
+        // verify
+        assertEquals(1, streamAllocationPlan.numberOfWorkers(),
+                "1 worker gets 3 partitions");
 
     }
 }
