@@ -9,13 +9,19 @@ public class SourceSystemMetadataFactory {
     @Autowired
     private KafkaMetadataService kafkaMetadataService;
 
+    @Autowired
+    private KinesisMetadataService kinesisMetadataService;
+
     public SourceSystemMetadataService getMetadataService(String systemType) {
 
-        // TODO: Change to switch case when we have many system types
-        if ("KAFKA".equals(systemType)) {
-            return kafkaMetadataService;
+        switch (systemType) {
+            case "KAFKA":
+                return kafkaMetadataService;
+            case "KINESIS":
+                return kinesisMetadataService;
+            default:
+                throw new UnsupportedOperationException("Cannot perform the operation because system type is invalid.");
         }
 
-        throw new UnsupportedOperationException("Cannot perform the operation because system type is invalid.");
     }
 }

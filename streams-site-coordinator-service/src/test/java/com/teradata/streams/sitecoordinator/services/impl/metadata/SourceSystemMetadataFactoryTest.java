@@ -19,6 +19,7 @@ public class SourceSystemMetadataFactoryTest {
     @BeforeEach
     public void setUp() {
         ReflectionTestUtils.setField(systemMetadataFactory, "kafkaMetadataService", new KafkaMetadataService());
+        ReflectionTestUtils.setField(systemMetadataFactory, "kinesisMetadataService", new KinesisMetadataService());
     }
 
     @Test
@@ -32,10 +33,20 @@ public class SourceSystemMetadataFactoryTest {
     }
 
     @Test
+    public void testSourceSystemMetadataService_kinesisSystem_shouldReturnKinesisMetadataService() {
+        // execute
+        SourceSystemMetadataService metadataService = systemMetadataFactory
+                .getMetadataService(SystemType.KINESIS.toString());
+
+        // verify
+        assertEquals(KinesisMetadataService.class, metadataService.getClass());
+    }
+
+    @Test
     public void testSourceSystemMetadataService_invalidSystem_shouldThrowUnsupportedException() {
         // Execute and Verify
 
         assertThrows(UnsupportedOperationException.class, () -> systemMetadataFactory
-                .getMetadataService("KINESIS"));
+                .getMetadataService(SystemType.TERADATA_DATABASE.toString()));
     }
 }

@@ -4,6 +4,7 @@ import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.services.kinesis.AmazonKinesis;
 import com.amazonaws.services.kinesis.AmazonKinesisClientBuilder;
 import com.amazonaws.services.kinesis.model.DescribeStreamSummaryResult;
+import com.amazonaws.services.kinesis.model.ListStreamsResult;
 import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
 import com.amazonaws.services.kinesis.model.StreamDescriptionSummary;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
@@ -11,6 +12,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.AWSAssumeRoleException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidKinesisConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
 import com.teradata.streams.sitecoordinator.models.KinesisStreamSourceConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -25,17 +27,17 @@ import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.text.MessageFormat;
+import java.util.LinkedList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class KinesisLookupServiceTest {
@@ -86,18 +88,61 @@ class KinesisLookupServiceTest {
     }
 
     @Test
-    void testGetTopics() throws IOException {
-        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+    void testGetTopics_validPayload_shouldReturnTopics() throws IOException, InvalidConfigException {
+        //setup
+        ReflectionTestUtils.setField(kinesisLookupService, "externalId", "dummyCustomerId");
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
-        assertThrows(UnsupportedOperationException.class,
-                () -> kinesisLookupService.getTopics(stream.getSourceConfig()));
+        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
+        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+
+        ListStreamsResult mockListStreamResult = mock(ListStreamsResult.class);
+        when(amazonKinesis.listStreams()).thenReturn(mockListStreamResult);
+        when(mockListStreamResult.getStreamNames()).thenReturn(getDummyStreams());
+
+        // execute
+        List<String> topics = kinesisLookupService.getTopics(stream.getSourceConfig());
+
+        // verify
+        assertEquals(getDummyStreams().get(0), topics.get(0));
+        assertEquals(getDummyStreams().get(1), topics.get(1));
+        assertEquals(getDummyStreams().get(2), topics.get(2));
+    }
+
+    @Test
+    void testGetTopics_getKinesisClientThrowsAWSAssumeRoleException_throwsInvalidConfigException() throws IOException{
+        //setup
+        ReflectionTestUtils.setField(kinesisLookupService, "externalId", "dummyCustomerId");
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
+        Stream stream = new StreamResource(startStreamRequestDTO);
+        KinesisStreamSourceConfig kinesisStreamSourceConfig =
+                (KinesisStreamSourceConfig) stream.getSourceConfig();
+        KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
+
+
+        mockUtil.when(() -> AWSUtil.assumeRoleAndGetTemporarySessionCredentials(anyString(), anyString(), anyString()))
+                .thenThrow(AWSAssumeRoleException.class);
+
+        // execute and verify
+        Exception ex = assertThrows(InvalidKinesisConfigException.class, () ->
+                kinesisLookupService.getTopics(stream.getSourceConfig()));
+
+        String
+                expectedErrorMessage =
+                MessageFormat.format("There was an error in assuming the role - {0}. " +
+                        "Please verify that the role exists and has a trust relationship established with the " +
+                        "Teradata account.", kinesisConnectionConfig.getRoleArn());
+
+        assertEquals(expectedErrorMessage, ex.getMessage());
+
     }
 
     @Test
     void testGetTopicPartitionCount_validKinesisStreamDetails_returnsPartitionCount() throws IOException,
             InvalidConfigException {
         //setup
+        ReflectionTestUtils.setField(kinesisLookupService, "externalId", "dummyCustomerId");
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
@@ -123,6 +168,7 @@ class KinesisLookupServiceTest {
     void testGetTopicPartitionCount_getKinesisClientThrowsAWSAssumeRoleException_throwsInvalidConfigException()
             throws IOException {
         //setup
+        ReflectionTestUtils.setField(kinesisLookupService, "externalId", "dummyCustomerId");
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
         KinesisStreamSourceConfig kinesisStreamSourceConfig =
@@ -138,9 +184,9 @@ class KinesisLookupServiceTest {
 
         String
                 expectedErrorMessage =
-                MessageFormat.format("Role ARN - {0} or external ID - {1} may be invalid or the " +
-                                "role may not have required permissions.", kinesisConnectionConfig.getRoleArn(),
-                        kinesisConnectionConfig.getExternalId());
+                MessageFormat.format("There was an error in assuming the role - {0}. " +
+                        "Please verify that the role exists and has a trust relationship established with the " +
+                        "Teradata account.", kinesisConnectionConfig.getRoleArn());
 
         assertEquals(expectedErrorMessage, ex.getMessage());
 
@@ -150,6 +196,7 @@ class KinesisLookupServiceTest {
     void testGetTopicPartitionCount_describeStreamSummaryThrowsResourceNotFoundException_throwsInvalidConfigException()
             throws IOException {
         //setup
+        ReflectionTestUtils.setField(kinesisLookupService, "externalId", "dummyCustomerId");
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
 
         Stream stream = new StreamResource(startStreamRequestDTO);
@@ -199,5 +246,13 @@ class KinesisLookupServiceTest {
 
         when(amazonKinesisClientBuilder.build()).thenReturn(amazonKinesis);
         return amazonKinesis;
+    }
+
+    private List<String> getDummyStreams(){
+        LinkedList<String> dummyStreams = new LinkedList<>();
+        dummyStreams.add("dummyTopic1");
+        dummyStreams.add("dummyTopic2");
+        dummyStreams.add("dummyTopic3");
+        return dummyStreams;
     }
 }

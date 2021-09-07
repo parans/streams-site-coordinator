@@ -7,6 +7,7 @@ public class ServiceConstants {
     public static final String BOOTSTRAP_SERVERS = "bootstrap_servers";
     public static final String SYSTEM_NAME = "system_name";
     public static final String TYPE = "type";
+    public static final String REGION = "region";
 
     // bean name suffixes
 

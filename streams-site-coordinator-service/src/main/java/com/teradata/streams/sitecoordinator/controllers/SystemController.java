@@ -65,12 +65,14 @@ public class SystemController {
             @RequestHeader("X-Auth-Credentials") String base64EncodedAuthCredentialsJson,
             @RequestParam(value = "type", required = false) String type,
             @RequestParam(value = "bootstrap_servers", required = false) String bootstrapServers,
+            @RequestParam(value = "region", required = false) String region,
             @RequestParam(value = "system_name", required = false) String systemName) throws InvalidConfigException,
             IOException {
         logger.info("Received request from management plane to get topics");
 
         Map<String, String> queryParamsMap = new HashMap<>();
         queryParamsMap.put(ServiceConstants.BOOTSTRAP_SERVERS, bootstrapServers);
+        queryParamsMap.put(ServiceConstants.REGION, region);
         queryParamsMap.put(ServiceConstants.SYSTEM_NAME, systemName);
         queryParamsMap.put(ServiceConstants.TYPE, type);
 

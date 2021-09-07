@@ -5,16 +5,14 @@ import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.services.kinesis.AmazonKinesis;
 import com.amazonaws.services.kinesis.AmazonKinesisClientBuilder;
 
+import com.amazonaws.services.kinesis.model.*;
+import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
-import com.teradata.streams.sitecoordinator.exceptions.AWSAssumeRoleException;
+import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 
-import com.amazonaws.services.kinesis.model.DescribeStreamSummaryRequest;
-import com.amazonaws.services.kinesis.model.DescribeStreamSummaryResult;
-import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
-
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
 import com.teradata.streams.sitecoordinator.models.KinesisStreamSourceConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -24,6 +22,7 @@ import com.teradata.streams.sitecoordinator.util.AWSUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
@@ -34,6 +33,8 @@ import java.util.List;
 public class KinesisLookupService implements EventStreamingSystemService {
     private static final Logger logger = LoggerFactory.getLogger(KinesisLookupService.class);
 
+    @Value("${snow.customer-id:CUSTOMER-ID}")
+    private String externalId;
 
     public void validateConfig(Stream stream) throws InvalidConfigException {
         KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) stream.getSourceConfig();
@@ -45,9 +46,24 @@ public class KinesisLookupService implements EventStreamingSystemService {
 
     }
 
-    public List<String> getTopics(StreamSourceConfig streamSourceConfig) {
-        throw new UnsupportedOperationException("KinesisLookupService method not implemented");
+    public List<String> getTopics(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
+        logger.info("getTopics() begin");
+        KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) streamSourceConfig;
+        KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
 
+        try {
+            AmazonKinesis kinesisClient = getKinesisClient(kinesisConnectionConfig);
+            ListStreamsResult listStreamsResult = kinesisClient.listStreams();
+            return listStreamsResult.getStreamNames();
+
+        }  catch (AWSAssumeRoleException ex) {
+            logger.error("Could not assume role.", ex);
+
+            String errorMessage = MessageFormat.format(ErrorMessageTemplates.ASSUME_ROLE_ERROR_MESSAGE,
+                    kinesisConnectionConfig.getRoleArn());
+
+            throw new InvalidKinesisConfigException(errorMessage);
+        }
     }
 
     public void updateOffsets(StreamSourceConfig sourceConfig) {
@@ -83,18 +99,15 @@ public class KinesisLookupService implements EventStreamingSystemService {
         } catch (AWSAssumeRoleException ex) {
             logger.error("Could not assume role.", ex);
 
-            String errorMessage = MessageFormat.format("Role ARN - {0} or external ID - {1} may be invalid or the " +
-                            "role may not have required permissions.",
-                    kinesisConnectionConfig.getRoleArn(), kinesisConnectionConfig.getExternalId());
+            String errorMessage = MessageFormat.format(ErrorMessageTemplates.ASSUME_ROLE_ERROR_MESSAGE,
+                    kinesisConnectionConfig.getRoleArn());
 
             throw new InvalidConfigException(errorMessage);
         }
     }
 
-    private AmazonKinesis getKinesisClient(KinesisConnectionConfigDTO kinesisConnectionConfigDTO) throws
-            AWSAssumeRoleException {
+    private AmazonKinesis getKinesisClient(KinesisConnectionConfigDTO kinesisConnectionConfigDTO) {
         String roleArn = kinesisConnectionConfigDTO.getRoleArn();
-        String externalId = kinesisConnectionConfigDTO.getExternalId();
         String region = kinesisConnectionConfigDTO.getRegion();
 
         AWSCredentialsProvider credentialsProvider =
