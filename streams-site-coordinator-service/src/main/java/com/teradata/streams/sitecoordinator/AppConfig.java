@@ -73,7 +73,6 @@ public class AppConfig {
                         .description(
                                 "<header>Spring Boot RESTful service using springdoc-openapi and OpenAPI 3.<br/><br/>" +
                                         "Service intended for Workers, QGM Manager and API Users</header>")
-                        .version("1.0.0")
                 );
     }
     @Bean
