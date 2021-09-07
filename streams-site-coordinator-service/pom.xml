@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.teradata.streams</groupId>
         <artifactId>streams-site-coordinator-parent</artifactId>
-        <version>1.28.1-SNAPSHOT</version>
+        <version>1.29.0</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -136,7 +136,7 @@
         <dependency>
             <groupId>com.teradata.streams</groupId>
             <artifactId>streams-site-coordinator-common</artifactId>
-            <version>1.28.1-SNAPSHOT</version>
+            <version>1.29.0</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
