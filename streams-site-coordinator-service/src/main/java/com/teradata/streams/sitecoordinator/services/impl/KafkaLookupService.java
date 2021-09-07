@@ -103,8 +103,8 @@ public class KafkaLookupService implements EventStreamingSystemService {
                 .getPartitionOffsets()
                 .stream()
                 .forEach(offsetDto -> {
-                    stream.getStreamStatus().updateOffset(Integer.toString(offsetDto.getPartition()),
-                            Long.toString(offsetDto.getStartOffset()));
+					stream.getStreamStatus().updateLastCommittedOffsets(Integer.toString(offsetDto.getPartition()),
+							Long.toString(offsetDto.getStartOffset()));
                 });
     }
 
