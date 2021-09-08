@@ -59,14 +59,14 @@ public class RecordFieldTranslationRuleDTO {
     private String minValue;
 
     /**
-     *
      * SQL code used internally for mapping SQL Datatype code  to QG Data type code
      * We are currently using the response metadata of the query "SELECT * FROM TARGET_TABLE"
      * to determine the ResultsetMetadata.getColumnTypeCode(ix)  to get sql type  of various columns and then
      * using the below mapping to determine the QG Global type for that column .
+     *
      * @see <a href="https://github.td.teradata.com/querygrid/connectors/blob/master/PostgresqlConnector/RemoteConnector/src/main/java/com/teradata/querygrid/qgc/postgresql/remote/PostgresqlUtils.java#L58">Postgres Connector -> QG Type mapping</a>
      * @see <a href="https://docs.oracle.com/javase/8/docs/api/java/sql/ResultSetMetaData.html#getColumnType-int-">Resultset Column Type</a>
-     *
+     * <p>
      * Perhaps a better approach is to use the Query <code>SELECT * FROM DBC.COLUMNS WHERE TableName = [TABLENAME] and DatabaseName = [DBNAME]</code>
      * and then map the resulting ColumnType for each column using the below mapping
      * @see <a href="https://github.td.teradata.com/querygrid/connectors/blob/master/TeradataConnector/RemoteConnector/src/main/java/com/teradata/querygrid/qgc/td/DatatypeConverter.java">Teradata Data Type to QG Type Map</a>
@@ -130,6 +130,22 @@ public class RecordFieldTranslationRuleDTO {
         this.required = required;
         this.maxLength = maxLength;
     }
+
+    public RecordFieldTranslationRuleDTO(@NotBlank(message =
+            "RecordFieldTranslationRule->targetColumn should not be blank") String targetColumn,
+                                         @NotBlank(message =
+                                                 "RecordFieldTranslationRule->dataType should not be blank") String dataType,
+                                         Boolean required,
+                                         Integer maxLength,
+                                         Integer dataTypeCode, Integer characterType) {
+        this.targetColumn = targetColumn;
+        this.dataType = dataType;
+        this.required = required;
+        this.maxLength = maxLength;
+        this.dataTypeCode = dataTypeCode;
+        this.characterType = characterType;
+    }
+
 
     @Override
     public String toString() {
