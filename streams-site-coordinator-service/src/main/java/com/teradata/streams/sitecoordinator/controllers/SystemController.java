@@ -50,7 +50,7 @@ public class SystemController {
     private SystemMetadataService systemMetadataService;
 
     @IsStreamServiceUser
-    @GetMapping(value = "/topics", consumes = MediaType.ALL_VALUE)
+    @GetMapping(value = "/event-streaming-system/topics", consumes = MediaType.ALL_VALUE)
     @Operation(summary = "Get all topics from a streaming event system",
             security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
     @ApiResponses(value = {
@@ -83,7 +83,7 @@ public class SystemController {
     }
 
     @IsStreamServiceUser
-    @GetMapping(value = "/sqle/databases/{database_name}/tables", consumes = MediaType.ALL_VALUE)
+    @GetMapping(value = "/sql-engine/databases/{database_name}/tables", consumes = MediaType.ALL_VALUE)
     @Operation(summary = "Get all tables in a Teradata SQLE database",
             security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
     @ApiResponses(value = {
@@ -121,7 +121,7 @@ public class SystemController {
     }
 
     @IsStreamServiceUser
-    @GetMapping(value = "/sqle/databases", consumes = MediaType.ALL_VALUE)
+    @GetMapping(value = "/sql-engine/databases", consumes = MediaType.ALL_VALUE)
     @Operation(summary = "Get all databases from target system",
             security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
     @ApiResponses(value = {

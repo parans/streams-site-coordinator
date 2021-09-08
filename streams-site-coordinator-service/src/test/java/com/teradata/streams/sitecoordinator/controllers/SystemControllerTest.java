@@ -35,9 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = ApplicationLauncher.class)
 @AutoConfigureMockMvc
 class SystemControllerTest {
-    private static final String SYSTEMS_GET_TABLES_ENDPOINT = "/api/v1/systems/sqle/databases/%s/tables";
-    private static final String SYSTEMS_GET_TOPICS_ENDPOINT = "/api/v1/systems/topics";
-    private static final String SYSTEMS_GET_DATABASES_ENDPOINT = "/api/v1/systems/sqle/databases";
+    private static final String SYSTEMS_GET_TABLES_ENDPOINT = "/api/v1/systems/sql-engine/databases/%s/tables";
+    private static final String SYSTEMS_GET_TOPICS_ENDPOINT = "/api/v1/systems/event-streaming-system/topics";
+    private static final String SYSTEMS_GET_DATABASES_ENDPOINT = "/api/v1/systems/sql-engine/databases";
 
     @Autowired
     private MockMvc mockMvc;
