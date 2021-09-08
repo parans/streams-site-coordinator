@@ -157,17 +157,18 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         } catch (ClassNotFoundException e) {
             throw new RuntimeException("Teradata JDBC Driver not found", e);
         }
-        String url = "jdbc:teradata://" + teradataConnectionConfDTO.getHost();
+        String url = "jdbc:teradata://" + teradataConnectionConfDTO.getHost() + "/";
+        url += "ENCRYPTDATA=ON,";
         // @TODO - Figure where to insert Port
 
         if (teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("jwt")) {
             String jwt = properties.getOrDefault("jwt", null);
             assert jwt != null : "TDConnection - logmech = jwt but TD->connectionProperties->jwt value not specified";
             logger.trace("JWT logmech");
-            url += "/LOGMECH=JWT,LOGDATA=token=" + jwt;
+            url += "LOGMECH=JWT,LOGDATA=token=" + jwt;
         } else if (teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("ldap")) {
             logger.trace("LDAP logmech");
-            url += "/LOGMECH=LDAP";
+            url += "LOGMECH=LDAP";
         } else {
             logger.trace("TD2 logmech");
         }
