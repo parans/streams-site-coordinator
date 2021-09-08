@@ -4,7 +4,6 @@
   "sourceSystemType": "KINESIS",
   "kinesisConnectionConfig": {
     "roleArn": "arn:aws:iam::123456789012:role/KinesisRoleForTD",
-    "externalId": "12345",
     "region": "us-west-2",
     "properties": {
       "additionalProp1": "string",

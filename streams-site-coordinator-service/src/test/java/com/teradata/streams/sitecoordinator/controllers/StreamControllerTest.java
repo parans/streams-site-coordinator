@@ -177,7 +177,7 @@ class StreamControllerTest {
 
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
-    void testStartKinesisStreamAndReturns404_OnMissingKinesisConnectionConfig() throws Exception {
+    void testStartKinesisStreamAndReturns400_OnMissingKinesisConnectionConfig() throws Exception {
         StartStreamRequestDTO payload = MockModels.getInstance().getValidStartStreamKinesisDTO();
         payload.setKinesisConnectionConfig(null);
 
@@ -197,7 +197,7 @@ class StreamControllerTest {
 
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
-    void testStartKinesisAndReturns404_OnMissingRoleArnInKinesisConnectionConfig() throws Exception {
+    void testStartKinesisAndReturns400_OnMissingRoleArnInKinesisConnectionConfig() throws Exception {
         StartStreamRequestDTO payload = MockModels.getInstance().getValidStartStreamKinesisDTO();
         payload.getKinesisConnectionConfig().setRoleArn("");
 
@@ -217,7 +217,7 @@ class StreamControllerTest {
 
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
-    void testStartKinesisAndReturns404_OnMissingRegionInKinesisConnectionConfig() throws Exception {
+    void testStartKinesisAndReturns400_OnMissingRegionInKinesisConnectionConfig() throws Exception {
         StartStreamRequestDTO payload = MockModels.getInstance().getValidStartStreamKinesisDTO();
         payload.getKinesisConnectionConfig().setRegion(null);
 
@@ -235,29 +235,10 @@ class StreamControllerTest {
                 .startStream(any());
     }
 
-    @Test
-    @WithMockUser(authorities = StreamAuthorities.SERVICE)
-    void testStartKinesisAndReturns404_OnMissingExternalIdInKinesisConnectionConfig() throws Exception {
-        StartStreamRequestDTO payload = MockModels.getInstance().getValidStartStreamKinesisDTO();
-        payload.getKinesisConnectionConfig().setExternalId("");
-
-        String requestBody = objectMapper.writeValueAsString(payload);
-        MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders
-                .post(START_STREAM_API_ENDPOINT)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(requestBody);
-
-        mockMvc.perform(requestBuilder)
-                .andExpect(status().isBadRequest())
-                .andReturn();
-
-        verify(streamManager, times(0))
-                .startStream(any());
-    }
 
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
-    void testStartKinesisAndReturns404_OnMissingKinesisConsumerConfig() throws Exception {
+    void testStartKinesisAndReturns400_OnMissingKinesisConsumerConfig() throws Exception {
         StartStreamRequestDTO payload = MockModels.getInstance().getValidStartStreamKinesisDTO();
         payload.setKinesisConsumerConfig(null);
 
@@ -277,7 +258,7 @@ class StreamControllerTest {
 
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
-    void testStartKinesisAndReturns404_OnMissingStreamNameInKinesisConsumerConfig() throws Exception {
+    void testStartKinesisAndReturns400_OnMissingStreamNameInKinesisConsumerConfig() throws Exception {
         StartStreamRequestDTO payload = MockModels.getInstance().getValidStartStreamKinesisDTO();
         payload.getKinesisConsumerConfig().setStreamName("");
 
@@ -297,7 +278,7 @@ class StreamControllerTest {
 
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
-    void testStartKinesisAndReturns404_OnMissingShardIteratorTypeInKinesisConsumerConfig() throws Exception {
+    void testStartKinesisAndReturns400_OnMissingShardIteratorTypeInKinesisConsumerConfig() throws Exception {
         StartStreamRequestDTO payload = MockModels.getInstance().getValidStartStreamKinesisDTO();
         payload.getKinesisConsumerConfig().setShardIteratorType(null);
 

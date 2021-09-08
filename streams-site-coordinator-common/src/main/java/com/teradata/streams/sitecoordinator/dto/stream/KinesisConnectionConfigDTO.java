@@ -16,12 +16,6 @@ public class KinesisConnectionConfigDTO {
             example = "arn:aws:iam::123456789012:role/KinesisRoleForTD")
     private String roleArn;
 
-    @NotBlank(message = "externalId is a required field")
-    @Schema(name = "externalId",
-            description = "External ID is used in IAM role trust policy to designate who can assume the role",
-            example = "12345")
-    private String externalId;
-
     @NotBlank(message = "region is a required field")
     @Schema(name = "region",
             description = "Region",
@@ -36,7 +30,6 @@ public class KinesisConnectionConfigDTO {
     public String toString() {
         return "KinesisConnectionConfigDTO{" +
                 "roleArn='" + roleArn + '\'' +
-                ", externalId='" + externalId + '\'' +
                 ", region='" + region + '\'' +
                 ", properties=" + properties +
                 '}';
@@ -48,14 +41,6 @@ public class KinesisConnectionConfigDTO {
 
     public void setRoleArn(String roleArn) {
         this.roleArn = roleArn;
-    }
-
-    public String getExternalId() {
-        return externalId;
-    }
-
-    public void setExternalId(String externalId) {
-        this.externalId = externalId;
     }
 
     public String getRegion() {
