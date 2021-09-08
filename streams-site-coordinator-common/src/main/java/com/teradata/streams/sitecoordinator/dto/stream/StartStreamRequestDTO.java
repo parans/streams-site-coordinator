@@ -73,10 +73,8 @@ public class StartStreamRequestDTO {
                     "      \"required\": true,\n" +
                     "      \"targetColumn\": \"Event_Id\",\n" +
                     "      \"dataType\": \"VARCHAR\",\n" +
-                    "      \"precision\": 0,\n" +
                     "      \"minLength\": 8,\n" +
                     "      \"maxLength\": 16,\n" +
-                    "      \"scale\": 0,\n" +
                     "      \"propertyPath\": \"/Event_Id\",\n" +
                     "      \"format\": \"\"\n" +
                     "    },\n" +
@@ -85,8 +83,6 @@ public class StartStreamRequestDTO {
                     "      \"targetColumn\": \"Venue_Id\",\n" +
                     "      \"maxValue\": 0,\n" +
                     "      \"dataType\": \"INTEGER\",\n" +
-                    "      \"precision\": 4,\n" +
-                    "      \"scale\": 0,\n" +
                     "      \"propertyPath\": \"/Venue_Id\",\n" +
                     "      \"format\": \"\",\n" +
                     "      \"minValue\": 100,\n" +

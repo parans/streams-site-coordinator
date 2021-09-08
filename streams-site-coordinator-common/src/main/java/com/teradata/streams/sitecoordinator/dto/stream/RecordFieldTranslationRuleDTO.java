@@ -43,18 +43,6 @@ public class RecordFieldTranslationRuleDTO {
             description = "format for date and numeric fields")
     private String format;
 
-    @Schema(name = "precision",
-            defaultValue = "0",
-            example = "0",
-            description = "the precision (n) for number and decimal data_types")
-    private Integer precision;
-
-    @Schema(name = "scale",
-            defaultValue = "0",
-            example = "0",
-            description = "the scale (m) for number and decimal data types")
-    private Integer scale;
-
     @Schema(name = "minLength",
             example = "8",
             description = "the minimum valid length for text and byte array data types")
@@ -87,6 +75,16 @@ public class RecordFieldTranslationRuleDTO {
             example = "12",
             description = "internal field")
     private Integer dataTypeCode;
+
+    /**
+     * Used internally between the site coordinator and worker (populated from target table)
+     */
+    private Integer precision;
+
+    /**
+     * Used internally between the site coordinator and worker (populated from target table)
+     */
+    private Integer scale;
 
     /**
      * Flag to indicate whether this rule is valid for target DB table column
