@@ -126,6 +126,18 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     @Value("${site-coordinator.site.worker.buffer.sizing.factor:1}")
     private int workerBufferSizingFactor;
+    
+    @Value("${management.metrics.export.statsd.enabled:false}")
+    private boolean workerDatadogEnabled;
+    
+    @Value("${site-coordinator.site.worker.datadog.pollingFrequencyMs:1000}")
+    private int workerDatadogPollingFrequencyMs;
+    
+    @Value("${site-coordinator.site.worker.datadog.stepMs:1000}")
+    private int workerDatadogStepMs;
+    
+    @Value("${management.metrics.export.statsd.host:172.17.0.1}")
+    private String workerDatadogHost;
 
     private static final String IDEMPOTENCY_ERROR = "idempotent";
 
@@ -146,6 +158,14 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     public static final String WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV="FETCH_CONFIG_SYNC_INTERVAL";
 
     public static final String WORKER_BUFFER_SIZING_FACTOR_ENV="BUFFER_SIZING_FACTOR";
+    
+    public static final String WORKER_DATADOG_ENABLED = "DATADOG_ENABLED";
+    
+    public static final String WORKER_DATADOG_HOST = "DATADOG_HOST";
+    
+    public static final String WORKER_DATADOG_POLLING_FREQUENCY_MS = "DATADOG_POLLING_FREQUENCY_MS";
+    
+    public static final String WORKER_DATADOG_STEP_MS = "DATADOG_STEP_MS";
 
     public static final String TYPE = "type";
 
@@ -216,6 +236,26 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         kvPair = new KeyValuePair()
                 .withName(WORKER_BUFFER_SIZING_FACTOR_ENV)
                 .withValue(Integer.toString(workerBufferSizingFactor));
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                .withName(WORKER_DATADOG_ENABLED)
+                .withValue(Boolean.toString(workerDatadogEnabled));
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                .withName(WORKER_DATADOG_HOST)
+                .withValue(workerDatadogHost);
+        kValuePairs.add(kvPair);
+        
+        kvPair = new KeyValuePair()
+                .withName(WORKER_DATADOG_POLLING_FREQUENCY_MS)
+                .withValue(Integer.toString(workerDatadogPollingFrequencyMs));
+        kValuePairs.add(kvPair);
+        
+        kvPair = new KeyValuePair()
+                .withName(WORKER_DATADOG_STEP_MS)
+                .withValue(Integer.toString(workerDatadogStepMs));
         kValuePairs.add(kvPair);
 
         kvPair = new KeyValuePair()
