@@ -57,3 +57,14 @@ licenses/
 # Certificates
 *.p12
 *.pem
+
+# Python tests
+__pycache__
+*$py.class
+pip-log.txt
+.*_cache
+pip-delete-this-directory.txt
+.pytest_cache/
+cover/
+.runNumber
+
