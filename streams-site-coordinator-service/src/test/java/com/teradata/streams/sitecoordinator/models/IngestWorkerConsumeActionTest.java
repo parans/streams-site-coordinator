@@ -1,44 +1,50 @@
 package com.teradata.streams.sitecoordinator.models;
 
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordErrorHandlingConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO;
+import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class IngestWorkerConsumeActionTest {
 
-    private StreamResource stream;
-    private StartStreamRequestDTO startStreamRequestDTO;
-    private StreamAllocationPlan streamAllocationPlan;
-
     private final String streamId = "stream12345";
     private final String workerId = "worker";
 
+    private StreamAllocationPlan streamAllocationPlan;
+
+
     @BeforeEach
     void setup() {
-        startStreamRequestDTO = new StartStreamRequestDTO();
-        startStreamRequestDTO.setStreamId(streamId);
-        startStreamRequestDTO.setSourceSystemType(StartStreamRequestDTO.SystemType.KAFKA);
-        KafkaConsumerConfigDTO consumerDto = new KafkaConsumerConfigDTO();
-        consumerDto.setPartitionOffsets(List.of(new PartitionOffsetsDTO()));
-        startStreamRequestDTO.setKafkaConsumerConfig(consumerDto);
-        
         StreamAllocationStrategy strategy = new DefaultStreamAllocationStrategy(1);
         strategy.setWorkerIds(List.of(workerId));
         streamAllocationPlan = new StreamAllocationPlan(streamId, 1, 1, strategy);
     }
 
     @Test
-    void testIngestWorkerConsumeActionWithoutErrorShredding() {
+    void testIngestWorkerConsumeAction_kafka_WithoutErrorShredding() {
+        StartStreamRequestDTO startStreamRequestDTO = new StartStreamRequestDTO();
+        startStreamRequestDTO.setStreamId(streamId);
+
+        startStreamRequestDTO.setSourceSystemType(StartStreamRequestDTO.SystemType.KAFKA);
+        KafkaConsumerConfigDTO consumerDto = new KafkaConsumerConfigDTO();
+        consumerDto.setPartitionOffsets(List.of(new PartitionOffsetsDTO()));
+        startStreamRequestDTO.setKafkaConsumerConfig(consumerDto);
+
         startStreamRequestDTO.setRecordErrorHandlingConfig(null);
-        stream = new StreamResource(startStreamRequestDTO);
+        Stream stream = new StreamResource(startStreamRequestDTO);
         stream.setStreamAllocationPlan(streamAllocationPlan);
         
         IngestWorkerConsumeAction action = IngestWorkerConsumeAction.from(stream, workerId);
@@ -62,15 +68,105 @@ class IngestWorkerConsumeActionTest {
     }
 
     @Test
-    void testIngestWorkerConsumeActionWithErrorShredding() {
+    void testIngestWorkerConsumeAction_kafka_WithErrorShredding() {
+        StartStreamRequestDTO startStreamRequestDTO = new StartStreamRequestDTO();
+        startStreamRequestDTO.setStreamId(streamId);
+        StreamAllocationStrategy strategy = new DefaultStreamAllocationStrategy(1);
+        strategy.setWorkerIds(List.of(workerId));
+
+        startStreamRequestDTO.setSourceSystemType(StartStreamRequestDTO.SystemType.KAFKA);
+        KafkaConsumerConfigDTO consumerDto = new KafkaConsumerConfigDTO();
+        consumerDto.setPartitionOffsets(List.of(new PartitionOffsetsDTO()));
+        startStreamRequestDTO.setKafkaConsumerConfig(consumerDto);
+
         RecordErrorHandlingConfigDTO dto = new RecordErrorHandlingConfigDTO();
         dto.setErrorTableName("tableName");
         startStreamRequestDTO.setRecordErrorHandlingConfig(dto);
 
-        stream = new StreamResource(startStreamRequestDTO);
+        Stream stream = new StreamResource(startStreamRequestDTO);
         stream.setStreamAllocationPlan(streamAllocationPlan);
 
         IngestWorkerConsumeAction action = IngestWorkerConsumeAction.from(stream, workerId);
         assertTrue(action.getEnableErrorRecords());
+    }
+
+    @Test
+    void testIngestWorkerConsumeAction_KinesisConfigWithRecordErrorHandlingConfig_shouldCopyConfigsFromStreamToIngestWorkerConsumeAction()
+            throws IOException {
+        // setup
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
+        Stream stream = new StreamResource(startStreamRequestDTO);
+        stream.setStreamAllocationPlan(streamAllocationPlan);
+
+        // execute
+        IngestWorkerConsumeAction action = IngestWorkerConsumeAction.from(stream, workerId);
+
+        // verify
+        assertEquals("6356ef02-6273-11eb-ae93-0242ac130002", action.getStreamId());
+        assertEquals(workerId, action.getWorkerId());
+        assertEquals("consume", action.getAction());
+
+        KinesisConsumerConfigDTO actionConsumerConfig =
+                ((KinesisStreamSourceConfig) action.getStreamSourceConfig()).getKinesisConsumerConfigDTO();
+        assertEquals(Instant.parse("2016-04-04T19:58:46.480Z"), actionConsumerConfig.getSequenceTimestamp());
+
+        assertTrue(action.getEnableErrorRecords());
+    }
+
+    @Test
+    void testIngestWorkerConsumeAction_KinesisConfigWithoutRecordErrorHandlingConfig_shouldCopyConfigsFromStreamToIngestWorkerConsumeAction()
+            throws IOException {
+        // setup
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
+
+        startStreamRequestDTO.setRecordErrorHandlingConfig(null);
+        Stream stream = new StreamResource(startStreamRequestDTO);
+        stream.setStreamAllocationPlan(streamAllocationPlan);
+
+        // execute
+        IngestWorkerConsumeAction action = IngestWorkerConsumeAction.from(stream, workerId);
+
+        // verify
+        assertEquals("6356ef02-6273-11eb-ae93-0242ac130002", action.getStreamId());
+        assertEquals(workerId, action.getWorkerId());
+        assertEquals("consume", action.getAction());
+
+        KinesisConsumerConfigDTO actionConsumerConfig =
+                ((KinesisStreamSourceConfig) action.getStreamSourceConfig()).getKinesisConsumerConfigDTO();
+        assertEquals(Instant.parse("2016-04-04T19:58:46.480Z"), actionConsumerConfig.getSequenceTimestamp());
+
+        assertFalse(action.getEnableErrorRecords());
+    }
+
+    @Test
+    void testIngestWorkerConsumeAction_KinesisConfigWithErrorTableNameNull_shouldCopyConfigsFromStreamToIngestWorkerConsumeAction()
+            throws IOException {
+        // setup
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
+
+        startStreamRequestDTO.getRecordErrorHandlingConfig().setErrorTableName(null);
+        Stream stream = new StreamResource(startStreamRequestDTO);
+        stream.setStreamAllocationPlan(streamAllocationPlan);
+
+        // execute
+        IngestWorkerConsumeAction action = IngestWorkerConsumeAction.from(stream, workerId);
+
+        // verify
+        assertEquals("6356ef02-6273-11eb-ae93-0242ac130002", action.getStreamId());
+        assertEquals(workerId, action.getWorkerId());
+        assertEquals("consume", action.getAction());
+
+        KinesisConsumerConfigDTO actionConsumerConfig =
+                ((KinesisStreamSourceConfig) action.getStreamSourceConfig()).getKinesisConsumerConfigDTO();
+        assertEquals(Instant.parse("2016-04-04T19:58:46.480Z"), actionConsumerConfig.getSequenceTimestamp());
+
+        KinesisConnectionConfigDTO actionConnectionConfig =
+                ((KinesisStreamSourceConfig) action.getStreamSourceConfig()).getKinesisConnectionConfigDTO();
+        assertEquals("us-west-2", actionConnectionConfig.getRegion());
+
+
+        assertEquals(StreamRecordParsingConfigDTO.DataFormat.JSON, action.getShreddingConfig().getStreamRecordParsingConfigDTO().getDataFormat());
+
+        assertFalse(action.getEnableErrorRecords());
     }
 }

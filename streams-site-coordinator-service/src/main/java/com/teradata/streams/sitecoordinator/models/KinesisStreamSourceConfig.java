@@ -1,12 +1,19 @@
 package com.teradata.streams.sitecoordinator.models;
 
-import com.amazonaws.services.kms.model.UnsupportedOperationException;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.SystemType;
+import com.teradata.streams.sitecoordinator.util.JsonUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+
 
 public class KinesisStreamSourceConfig extends StreamSourceConfig {
+    private static final Logger logger = LoggerFactory.getLogger(KinesisStreamSourceConfig.class);
+
     private KinesisConnectionConfigDTO kinesisConnectionConfigDTO;
     private KinesisConsumerConfigDTO kinesisConsumerConfigDTO;
 
@@ -24,13 +31,25 @@ public class KinesisStreamSourceConfig extends StreamSourceConfig {
     }
     @Override
     public void setPartitonsForWorker(Stream stream, String workerId) {
-        //TODO: kinesis is currently unsupported
-        throw new UnsupportedOperationException("Kinesis is not supported");
+        // TODO: Add support for KINESIS
+        logger.warn("Not setting kinesis shards for workers as the method is not implemented");
     }
 
     @Override
     public StreamSourceConfig copy() {
-        throw new UnsupportedOperationException("Kinesis not supported");
+        KinesisStreamSourceConfig kinesisStreamSourceConfig = null;
+        try {
+            byte[] kinesisConnectionConfig = JsonUtil.serializeAsBytes(this.getKinesisConnectionConfigDTO());
+            byte[] kinesisConsumerConfig = JsonUtil.serializeAsBytes(this.getKinesisConsumerConfigDTO());
+            kinesisStreamSourceConfig = new KinesisStreamSourceConfig();
+            kinesisStreamSourceConfig.setKinesisConnectionConfigDTO(JsonUtil.deserialize(kinesisConnectionConfig,
+                    KinesisConnectionConfigDTO.class));
+            kinesisStreamSourceConfig.setKinesisConsumerConfigDTO(JsonUtil.deserialize(kinesisConsumerConfig,
+                    KinesisConsumerConfigDTO.class));
+        } catch (IOException e) {
+            logger.error("Kinesis stream source config clone failed: ", e);
+        }
+        return kinesisStreamSourceConfig;
     }
 
     @Override
