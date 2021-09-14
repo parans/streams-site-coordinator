@@ -1,6 +1,5 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
@@ -26,8 +25,7 @@ import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-
-@Service("KAFKA" + ServiceConstants.SYSTEM_LOOKUP_SERVICE_BEAN_NAME_SUFFIX)
+@Service
 public class KafkaLookupService implements EventStreamingSystemService {
     private static final Logger logger = LoggerFactory.getLogger(KafkaLookupService.class);
     // TODO Evaluate if passing password this is a security vulnerability

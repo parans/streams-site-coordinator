@@ -10,7 +10,6 @@ import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
-import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
@@ -19,7 +18,6 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamSourceConfig;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import com.teradata.streams.sitecoordinator.util.AWSUtil;
-import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,8 +26,7 @@ import org.springframework.stereotype.Service;
 import java.text.MessageFormat;
 import java.util.List;
 
-@Service("KINESIS" + ServiceConstants.SYSTEM_LOOKUP_SERVICE_BEAN_NAME_SUFFIX)
-@Slf4j
+@Service
 public class KinesisLookupService implements EventStreamingSystemService {
     private static final Logger logger = LoggerFactory.getLogger(KinesisLookupService.class);
 

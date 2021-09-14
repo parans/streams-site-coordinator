@@ -1,6 +1,5 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.*;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO.DataFormat;
@@ -11,9 +10,9 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
+import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -42,7 +41,7 @@ public class StreamValidationService {
     private DBConnectionPool databaseConnectionPool;
 
     @Autowired
-    private BeanFactory beanFactory;
+    private EventStreamingSystemServiceFactory eventStreamingSystemServiceFactory;
 
     @Autowired
     private SystemMetadataService systemMetadataService;
@@ -307,10 +306,8 @@ public class StreamValidationService {
         logger.debug("Validating Event streaming system config");
 
         StartStreamRequestDTO.SystemType eventStreamingSystemType = stream.getSourceConfig().getSystemType();
-        final String eventStreamingSystemServiceBeanName =
-                eventStreamingSystemType.name() + ServiceConstants.SYSTEM_LOOKUP_SERVICE_BEAN_NAME_SUFFIX;
-        EventStreamingSystemService eventStreamingSystemService = (EventStreamingSystemService)
-                beanFactory.getBean(eventStreamingSystemServiceBeanName);
+        EventStreamingSystemService eventStreamingSystemService =
+                eventStreamingSystemServiceFactory.get(eventStreamingSystemType);
 
         eventStreamingSystemService.validateConfig(stream);
     }

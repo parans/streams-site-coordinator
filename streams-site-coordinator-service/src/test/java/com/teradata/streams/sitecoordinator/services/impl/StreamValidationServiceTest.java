@@ -10,6 +10,7 @@ import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
+import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -306,7 +307,7 @@ class StreamValidationServiceTest {
 	StreamValidationService streamValidationService;
 
 	@Spy
-	BeanFactory beanFactory;
+	EventStreamingSystemServiceFactory eventStreamingSystemServiceFactory;
 
 	@Spy
 	DBConnectionPool databaseConnectionPool;
@@ -362,7 +363,7 @@ class StreamValidationServiceTest {
 	@Test
 	void testValidateEventStreamingSystemConfig_KafkaSystem_success() throws IOException, InvalidConfigException {
 		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
-		when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		Stream stream = new StreamResource(startStreamRequestDTO);
@@ -379,9 +380,9 @@ class StreamValidationServiceTest {
 	@Test
 	void testValidateEventStreamingSystemConfig_KinesisSystem_success() throws IOException, InvalidConfigException {
 		EventStreamingSystemService eventStreamingSystemService = mock(KinesisLookupService.class);
-		when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KINESIS)).thenReturn(eventStreamingSystemService);
 
-		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
 		Stream stream = new StreamResource(startStreamRequestDTO);
 		doNothing().when(eventStreamingSystemService).validateConfig(any());
 
@@ -397,9 +398,9 @@ class StreamValidationServiceTest {
 	void testValidateEventStreamingSystemConfig_kinesisLookupServiceException_throwsInvalidConfigException() throws IOException,
 			InvalidConfigException {
 		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
-		when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KINESIS)).thenReturn(eventStreamingSystemService);
 
-		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
 		Stream stream = new StreamResource(startStreamRequestDTO);
 		doThrow(InvalidConfigException.class).when(eventStreamingSystemService).validateConfig(any());
 
@@ -565,25 +566,25 @@ class StreamValidationServiceTest {
 		columnVal = "invalid";
 		assertFalse(StreamValidationService.validateMatchingColumnType(val, columnVal));
 	}
-	
+
 	@Test
 	void testValidateColumnConfigValidatesRawBinarySuccessfully() throws Exception {
 		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "BLOB", 0, 
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "BLOB", 0,
 				false, 1024, 0, 1024);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", 0, 
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", 0,
 				false, 1024, 0, 1024);
 		dbColumns.add(column1);
 		dbColumns.add(column2);
-		
+
 		StreamValidationService validationService = spy(streamValidationService);
 		doReturn(dbColumns).when(validationService)
 				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
 
 		assertDoesNotThrow(() -> validationService.validateColumnConfig(stream));
 	}
-	
+
 	@Test
 	void testValidateColumnConfigThrowsExceptionWhenRawBinaryBodyColumnIsWrongType() throws Exception {
 		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
@@ -601,7 +602,7 @@ class StreamValidationServiceTest {
 
 		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
 	}
-	
+
 	@Test
 	void testValidateColumnConfigThrowsExceptionWhenRawBinaryTimestampColumnIsWrongType() throws Exception {
 		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
@@ -637,7 +638,7 @@ class StreamValidationServiceTest {
 
 		assertDoesNotThrow(() -> validationService.validateColumnConfig(stream));
 	}
-	
+
 	@Test
 	void testValidateColumnConfigThrowsExceptionWhenExpectedForRawText() throws Exception {
 		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
@@ -650,7 +651,7 @@ class StreamValidationServiceTest {
 		doReturn(dbColumns).when(validationService)
 				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
 
-		assertThrows(InvalidConfigException.class, 
+		assertThrows(InvalidConfigException.class,
 				() -> validationService.validateColumnConfig(stream));
 	}
 
@@ -689,44 +690,44 @@ class StreamValidationServiceTest {
 
 		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
 	}
-	
+
 	@Test
 	void testValidateErrorTableColumnConfigAcceptsValidStream() throws Exception {
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("RecordTimestamp", "TIMESTAMP", 0, 
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("RecordTimestamp", "TIMESTAMP", 0,
 				false, null, null, 10);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("Contents", "BLOB", 0, 
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("Contents", "BLOB", 0,
 				false, null, null, 2097088000);
-		DBTableColumnMetadata column3 = new DBTableColumnMetadata("Topic", "VARCHAR", 0, 
+		DBTableColumnMetadata column3 = new DBTableColumnMetadata("Topic", "VARCHAR", 0,
 				false, null, null, 255);
 		DBTableColumnMetadata column4 = new DBTableColumnMetadata("Partition", "VARCHAR", 0,
 				false, null, null, 128);
-		DBTableColumnMetadata column5 = new DBTableColumnMetadata("Offset", "VARCHAR", 0, 
+		DBTableColumnMetadata column5 = new DBTableColumnMetadata("Offset", "VARCHAR", 0,
 				false, null, null, 128);
-		DBTableColumnMetadata column6 = new DBTableColumnMetadata("StreamId", "VARCHAR", 0, 
+		DBTableColumnMetadata column6 = new DBTableColumnMetadata("StreamId", "VARCHAR", 0,
 				false, null, null, 36);
 		DBTableColumnMetadata column7 = new DBTableColumnMetadata("ErrorType", "VARCHAR", 0,
 				false, null, null, 64);
-		DBTableColumnMetadata column8 = new DBTableColumnMetadata("ErrorMessage", "VARCHAR", 0, 
+		DBTableColumnMetadata column8 = new DBTableColumnMetadata("ErrorMessage", "VARCHAR", 0,
 				false, null, null, 255);
-		
+
 		dbColumns.addAll(List.of(column1, column2, column3, column4, column5, column6, column7, column8));
-		
+
 		StreamValidationService validationService = spy(streamValidationService);
 		doReturn(dbColumns).when(validationService)
 				.getTableColumnMetadata(any(), eq("ERROR_RECORDS_TABLE"));
-		
+
 		assertDoesNotThrow(() -> validationService.validateErrorTableColumnConfig(stream));
 	}
-	
+
 	@Test
 	void testValidateErrorTableColumnIsOkWhenStreamDoesNotHaveErrorConfig() throws Exception {
 		Stream stream = MockModels.getInstance().getStreamWithPlanAndNoErrorConfig();
 		StreamValidationService validationService = spy(streamValidationService);
 		assertDoesNotThrow(() -> validationService.validateErrorTableColumnConfig(stream));
 	}
-	
+
 	@Test
 	void testValidateErrorTableColumnThrowsInvalidConfigExceptionWhenErrorTableIsWrong() throws Exception {
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
@@ -736,10 +737,10 @@ class StreamValidationServiceTest {
 		doReturn(dbColumns).when(validationService)
 				.getTableColumnMetadata(any(), eq("ERROR_RECORDS_TABLE"));
 
-		assertThrows(InvalidConfigException.class, 
+		assertThrows(InvalidConfigException.class,
 				() -> validationService.validateErrorTableColumnConfig(stream));
 	}
-	
+
 	@Test
 	void testGetTableColumnMetadataThrowsInvalidConfigExceptionWhenSqlExceptionIsThrown() throws Exception {
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
@@ -747,10 +748,10 @@ class StreamValidationServiceTest {
 		when(databaseConnectionPool.getFreshJDBCConnection(any(), any()))
 				.thenThrow(SQLException.class);
 
-		assertThrows(InvalidConfigException.class, 
+		assertThrows(InvalidConfigException.class,
 				() -> streamValidationService.getTableColumnMetadata(stream, tableName));
 	}
-	
+
 	@Test
 	void testGetTableColumnMetadataReturnsColumnMetadata() throws Exception {
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
@@ -760,19 +761,19 @@ class StreamValidationServiceTest {
 		String helpQuery = String.format("help table %s.%s", user, tableName);
 		String primaryIndexQuery = String.format("select ColumnName from DBC.IndicesV where uniqueflag='Y' " +
 				"and DatabaseName='%s' and TableName='%s'", "user1", "table");
-		
+
 		Connection mockConnection = mock(Connection.class);
-		
+
 		PreparedStatement tableStatement = mock(PreparedStatement.class);
 		ResultSet selectStarResultSet = mock(ResultSet.class);
 		ResultSetMetaData rsMetadata = mock(ResultSetMetaData.class);
-		
+
 		PreparedStatement helpStatement = mock(PreparedStatement.class);
 		ResultSet helpTableResultSet = mock(ResultSet.class);
-		
+
 		PreparedStatement indexStatement = mock(PreparedStatement.class);
 		ResultSet primaryIndexResultSet = mock(ResultSet.class);
-		
+
 		when(databaseConnectionPool.getFreshJDBCConnection(any(), any()))
 				.thenReturn(mockConnection);
 		when(mockConnection.prepareStatement(selectQuery))
@@ -787,7 +788,7 @@ class StreamValidationServiceTest {
 				.thenReturn(helpTableResultSet);
 		when(indexStatement.executeQuery())
 				.thenReturn(primaryIndexResultSet);
-		
+
 		when(selectStarResultSet.getMetaData())
 				.thenReturn(rsMetadata);
 		when(rsMetadata.getColumnCount())
@@ -816,8 +817,8 @@ class StreamValidationServiceTest {
 				.thenReturn(0);
 		when(rsMetadata.isNullable(2))
 				.thenReturn(ResultSetMetaData.columnNoNulls);
-		
-		List<DBTableColumnMetadata> columnMetadata 
+
+		List<DBTableColumnMetadata> columnMetadata
 				= streamValidationService.getTableColumnMetadata(stream, "table");
 		assertEquals(2, columnMetadata.size());
 	}

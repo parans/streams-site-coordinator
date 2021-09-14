@@ -7,6 +7,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
+import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 
@@ -36,7 +38,7 @@ public class DefaultProvisionerServiceTest {
     private DefaultProvisionerService defaultProvisionerService;
 
     @Spy
-    BeanFactory beanFactory;
+    EventStreamingSystemServiceFactory eventStreamingSystemServiceFactory;
 
     @Test
     public void testStreamAllocationPlan() {
@@ -104,7 +106,7 @@ public class DefaultProvisionerServiceTest {
             IOException {
         // setup
         EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KafkaLookupService.class);
-        when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+        when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
         when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(6);
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
@@ -124,7 +126,7 @@ public class DefaultProvisionerServiceTest {
             IOException {
         // setup
         EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KafkaLookupService.class);
-        when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+        when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
         when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(0);
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
@@ -142,10 +144,10 @@ public class DefaultProvisionerServiceTest {
             IOException {
         // setup
         EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KinesisLookupService.class);
-        when(beanFactory.getBean(anyString())).thenReturn(eventStreamingSystemService);
+        when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KINESIS)).thenReturn(eventStreamingSystemService);
         when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(3);
 
-        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
         StreamAllocationPlan streamAllocationPlan =
