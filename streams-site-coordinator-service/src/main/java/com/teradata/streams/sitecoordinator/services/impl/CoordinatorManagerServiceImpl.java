@@ -117,8 +117,8 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
                 .stream()
                 .map(entry -> {
                     PartitionOffsetsDTO offsetsDTO = new PartitionOffsetsDTO();
-                    offsetsDTO.setPartition(Integer.parseInt( entry.getKey()));
-                    offsetsDTO.setStartOffset(Long.parseLong(entry.getValue()));
+                    offsetsDTO.setPartition(entry.getKey());
+                    offsetsDTO.setStartOffset(entry.getValue());
                     return offsetsDTO;
                 })
                 .collect(Collectors.toList());

@@ -12,7 +12,7 @@ public class PartitionOffsetsDTO {
     @Schema(name = "partition",
             example = "0",
             description = "Kafka Partition Id")
-    private Integer partition;
+    private String partition;
 
     @NotNull(message = "PartitionOffsets->startOffset should not be null")
     @Schema(name = "startOffset",
@@ -21,7 +21,7 @@ public class PartitionOffsetsDTO {
             description = "The partition start offset for reading records." +
                     " A value of -1 means that the Consumer OR Site Coordinator" +
                     " should use the defaultStartOffset logic to determine the startOffset")
-    private Long startOffset;
+    private String startOffset;
 
     @Override
     public String toString() {
@@ -31,19 +31,19 @@ public class PartitionOffsetsDTO {
                 '}';
     }
 
-    public Integer getPartition() {
+    public String getPartition() {
         return partition;
     }
 
-    public void setPartition(Integer partition) {
+    public void setPartition(String partition) {
         this.partition = partition;
     }
 
-    public Long getStartOffset() {
+    public String getStartOffset() {
         return startOffset;
     }
 
-    public void setStartOffset(Long startOffset) {
+    public void setStartOffset(String startOffset) {
         this.startOffset = startOffset;
     }
 }

@@ -1,7 +1,9 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
-import com.teradata.streams.sitecoordinator.dto.stream.*;
+import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamRecordParsingConfigDTO.DataFormat;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.DBTableColumnMetadata;
@@ -19,8 +21,17 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.sql.*;
-import java.util.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -300,7 +311,6 @@ public class StreamValidationService {
             throw new InvalidConfigException("Failed to validate ERROR Table", invalidConfigException);
         }
     }
-
 
     public void validateEventStreamingSystemConfig(Stream stream) throws InvalidConfigException {
         logger.debug("Validating Event streaming system config");

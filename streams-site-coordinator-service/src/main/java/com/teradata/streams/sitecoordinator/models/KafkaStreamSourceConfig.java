@@ -39,8 +39,8 @@ public class KafkaStreamSourceConfig extends StreamSourceConfig {
 		partitionIds.forEach(p -> {
 			if(lastCommittedOffsets.containsKey(p)) {
 				PartitionOffsetsDTO pdto = new PartitionOffsetsDTO();
-				pdto.setPartition(Integer.parseInt(p));
-				pdto.setStartOffset(Long.parseLong(lastCommittedOffsets.get(p)));
+				pdto.setPartition(p);
+				pdto.setStartOffset(lastCommittedOffsets.get(p));
 				plist.add(pdto);
 			}
 		});

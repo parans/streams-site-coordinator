@@ -81,7 +81,7 @@ class CoordinatorManagerServiceImplTest {
         // SetUp
         Stream stream = getDummyStream();
         // Execute
-        stream.getStreamStatus().updateOffset("0","5789");
+        stream.getStreamStatus().updateLastCommittedOffsets("0","5789");
         // report status
         coordinatorManagerService.reportStreamOffsets(stream);
         // Verify

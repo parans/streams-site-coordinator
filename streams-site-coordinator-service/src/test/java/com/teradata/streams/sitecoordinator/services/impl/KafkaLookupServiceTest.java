@@ -245,10 +245,11 @@ class KafkaLookupServiceTest {
 		assertNotNull(kafkaConsumerConfig.getPartitionOffsets());
 
 		// Test update existing offsets
-		long startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
+		String startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
+		String expectedOffset = String.valueOf(Long.parseLong(startOffset) + 1);
 		kafkaLookupService.updateOffsets(stream.getSourceConfig());
-		long updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
-		assertEquals(startOffset + 1,updatedStartOffset);
+		String updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
+		assertEquals(expectedOffset,updatedStartOffset);
 	}
 
 	@Test
@@ -272,11 +273,13 @@ class KafkaLookupServiceTest {
 		kafkaConsumerConfig.setPartitionOffsets(null);
 		kafkaLookupService.updateOffsets(stream.getSourceConfig());
 		assertNotNull(kafkaConsumerConfig.getPartitionOffsets());
+
 		// Test update existing offsets
-		long startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
+		String startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
+		String expectedOffset = String.valueOf(Long.parseLong(startOffset) + 1);
 		kafkaLookupService.updateOffsets(stream.getSourceConfig());
-		long updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
-		assertEquals(startOffset + 1,updatedStartOffset);
+		String updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
+		assertEquals(expectedOffset,updatedStartOffset);
 	}
 
 	@Test
@@ -325,12 +328,13 @@ class KafkaLookupServiceTest {
 		kafkaConsumerConfig.setPartitionOffsets(null);
 		kafkaLookupService.updateOffsets(stream.getSourceConfig());
 		assertNotNull(kafkaConsumerConfig.getPartitionOffsets());
-		// Test update existing offsets
-		long startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
-		kafkaLookupService.updateOffsets(stream.getSourceConfig());
-		long updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
-		assertEquals(startOffset + 1,updatedStartOffset);
 
+		// Test update existing offsets
+		String startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
+		String expectedOffset = String.valueOf(Long.parseLong(startOffset) + 1);
+		kafkaLookupService.updateOffsets(stream.getSourceConfig());
+		String updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
+		assertEquals(expectedOffset,updatedStartOffset);
 	}
 
 	@Test

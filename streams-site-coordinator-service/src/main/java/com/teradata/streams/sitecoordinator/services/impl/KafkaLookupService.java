@@ -101,8 +101,8 @@ public class KafkaLookupService implements EventStreamingSystemService {
                 .getPartitionOffsets()
                 .stream()
                 .forEach(offsetDto -> {
-					stream.getStreamStatus().updateLastCommittedOffsets(Integer.toString(offsetDto.getPartition()),
-							Long.toString(offsetDto.getStartOffset()));
+					stream.getStreamStatus().updateLastCommittedOffsets(offsetDto.getPartition(),
+							offsetDto.getStartOffset());
                 });
     }
 
@@ -201,8 +201,10 @@ public class KafkaLookupService implements EventStreamingSystemService {
 							kafkaConsumerConfigDTO
 									.getPartitionOffsets()
 									.stream()
-									.collect(Collectors.toMap(PartitionOffsetsDTO::getPartition,
-											PartitionOffsetsDTO::getStartOffset))
+									.collect(Collectors.toMap(
+											e -> Integer.parseInt(e.getPartition()),
+											e -> Long.parseLong(e.getStartOffset())
+									))
 							: new HashMap<>();
 
 			//This is for the case when mgmt plane provides partitions which are not in source
@@ -240,8 +242,8 @@ public class KafkaLookupService implements EventStreamingSystemService {
 							.stream()
 							.map(partitionOffsetEntry -> {
 								PartitionOffsetsDTO partitionOffsetsDTO = new PartitionOffsetsDTO();
-								partitionOffsetsDTO.setPartition(partitionOffsetEntry.getKey());
-								partitionOffsetsDTO.setStartOffset(partitionOffsetEntry.getValue());
+								partitionOffsetsDTO.setPartition(String.valueOf(partitionOffsetEntry.getKey()));
+								partitionOffsetsDTO.setStartOffset(String.valueOf(partitionOffsetEntry.getValue()));
 								return partitionOffsetsDTO;
 							})
 							.collect(Collectors.toList()));
