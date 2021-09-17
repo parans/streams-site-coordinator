@@ -49,9 +49,6 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
 
     @Autowired
     private MeterRegistry meterRegistry;
-    
-    private static final String MAX_LATENCY_KEY = "max_latency_ms";
-    private static final String AVERAGE_LATENCY_KEY = "avg_latency_ms";
 
     @Override
     public void reportStreamStatus(Stream stream) throws CoordinatorManagerException {
@@ -91,23 +88,6 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
         metricEventDto.setSiteId(siteId);
         metricEventDto.setType(MetricEventType.STREAM_OFFSETS);
 
-        addMetricStatistics(stream, metricEventDto);
-
-        String message;
-        try {
-            message = JsonUtil.serializeAsString(metricEventDto);
-            logger.debug("Stats reported:{}", message);
-            String url = managementPlaneBaseUrl.concat(metricsUrl);
-            httpUtil.postMessage(message, url);
-        } catch (URISyntaxException | IOException | InterruptedException e) {
-            logger.error("Status not reported for streamId {} due to {}", stream.getId(), e.getMessage());
-            //This is to satisfy sonar, doing as recommended
-            Thread.currentThread().interrupt();
-            throw new CoordinatorManagerException(e.getMessage(), e);
-        }
-    }
-    
-    private void addMetricStatistics(Stream stream, MetricEventDto metricEventDto) {
         MetricEventDto.MetricStatistic metricStatistic = new MetricEventDto.MetricStatistic();
         metricStatistic.setKey("offsets");
         List<PartitionOffsetsDTO> partitionOffsets = stream
@@ -124,16 +104,18 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
                 .collect(Collectors.toList());
         metricStatistic.setValue(partitionOffsets);
         metricEventDto.addStatistic(metricStatistic);
-        
-        MetricEventDto.MetricStatistic maxLatency = new MetricEventDto.MetricStatistic();
-        maxLatency.setKey(MAX_LATENCY_KEY);
-        maxLatency.setValue(stream.getStreamStatus().getMaxLatencyMs());
-        metricEventDto.addStatistic(maxLatency);
-
-        MetricEventDto.MetricStatistic averageLatency = new MetricEventDto.MetricStatistic();
-        averageLatency.setKey(AVERAGE_LATENCY_KEY);
-        averageLatency.setValue(stream.getStreamStatus().getAverageLatencyMs());
-        metricEventDto.addStatistic(averageLatency);
+        String message;
+        try {
+            message = JsonUtil.serializeAsString(metricEventDto);
+            logger.debug("Stats reported:{}", message);
+            String url = managementPlaneBaseUrl.concat(metricsUrl);
+            httpUtil.postMessage(message, url);
+        } catch (URISyntaxException | IOException | InterruptedException e) {
+            logger.error("Status not reported for streamId {} due to {}", stream.getId(), e.getMessage());
+            //This is to satisfy sonar, doing as recommended
+            Thread.currentThread().interrupt();
+            throw new CoordinatorManagerException(e.getMessage(), e);
+        }
     }
 
     @Override

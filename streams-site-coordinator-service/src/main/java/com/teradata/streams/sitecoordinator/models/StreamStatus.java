@@ -1,10 +1,12 @@
 package com.teradata.streams.sitecoordinator.models;
 
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+import org.apache.commons.lang3.tuple.MutablePair;
 
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -46,6 +48,7 @@ public class StreamStatus {
         this.errorCounts = new EnumMap<>(StreamRuntimeError.class);
         this.currentIngestedOffsets = new HashMap<>();
         this.lastCommitedOffsets = new HashMap<>();
+        this.workerToStreamStats = new HashMap<>();
     }
     private AtomicReference<STATE> currentState;
     // Timestamps
@@ -60,6 +63,10 @@ public class StreamStatus {
     private Map<StreamRuntimeError,StreamErrorCount> errorCounts;
     private Map<String, String> currentIngestedOffsets;
     private Map<String, String> lastCommitedOffsets;
+    
+    // The Left part of the pair is the running stats for the stream, the Right part of the pair 
+    // is for the current export occurring. 
+    private final Map<String, MutablePair<StreamStatistics, StreamStatistics>> workerToStreamStats;
 
     public Map<String, String> getCurrentIngestedOffsets() {
         return currentIngestedOffsets;
@@ -136,21 +143,37 @@ public class StreamStatus {
     /**
      * Store timestamps for the current transfer to help calculate latency. 
      * @param workerId WorkerId
-     * @param oldestTimestamp Timestamp of oldest record exported by worker
-     * @param averageTimestamp Timestamp of average record exported by worker
+     * @param oldestTimestamp Timestamp of oldest record exported by worker (in epoch milliseconds)
+     * @param averageTimestamp Timestamp of average record exported by worker (in epoch milliseconds)
      * @param recordsExported Number of records exported by the worker
      */
     public void updateLatencyStats(String workerId, long oldestTimestamp, long averageTimestamp,
                                    long recordsExported) {
-        // TODO - STREAMING-1353 (report latency/throughput)
+        StreamStatistics stats = new StreamStatistics(oldestTimestamp, averageTimestamp, recordsExported);
+        // First time reporting for this worker
+        workerToStreamStats.putIfAbsent(workerId, new MutablePair<>(null, null));
+        
+        // Store these new stats in the Pair
+        MutablePair<StreamStatistics, StreamStatistics> workerStats = workerToStreamStats.get(workerId);
+        workerStats.setRight(stats);
     }
 
     /**
      * Sets the finish time of the export. At this point, latency can be calculated. 
-     * @param recordsExportedTimestamp Timestamp of when the Insert Select query completed
+     * @param recordsExportedTimestamp Timestamp of when the Insert Select query completed (in milliseconds)
      */
     public void setRecordsExportedTimestamp(long recordsExportedTimestamp) {
-        // TODO - STREAMING-1353 (report latency/throughput)
+        workerToStreamStats.forEach((workerId, pair) -> {
+            // Update stats for current export, then update overall stream stats
+            pair.getRight().setExportFinishedTimestamp(recordsExportedTimestamp);
+            // The left side is null if this in the first export
+            if (pair.getLeft() == null) {
+                pair.setLeft(pair.getRight());
+            } else {
+                pair.setLeft(StreamStatistics.averageStats(pair.getLeft(), pair.getRight()));
+            }
+            pair.setRight(null);
+        });
     }
 
     /**
@@ -158,8 +181,12 @@ public class StreamStatus {
      * @return max latency in milliseconds
      */
     public long getMaxLatencyMs() {
-        // TODO - STREAMING-1353 (report latency/throughput)
-        return 0L;
+        return workerToStreamStats.values().stream()
+                .map(MutablePair::getLeft)
+                .filter(Objects::nonNull)
+                .mapToLong(StreamStatistics::getMaxLatencyMs)
+                .max()
+                .orElse(0);
     }
 
     /**
@@ -167,8 +194,42 @@ public class StreamStatus {
      * @return average latency in milliseconds
      */
     public long getAverageLatencyMs() {
-        // TODO - STREAMING-1353 (report latency/throughput)
-        return 0L;
+        // Need to sum all worker averages and divide by total records
+        long totalRecords = 0;
+        double latency = 0.0;
+        for (MutablePair<StreamStatistics, StreamStatistics> pair : workerToStreamStats.values()) {
+            StreamStatistics stats = pair.getLeft();
+            if (stats == null) {
+                continue;
+            }
+            totalRecords += stats.getRecordsExported();
+            latency += (stats.getRecordsExported() * stats.getAverageLatencyMs());
+        }
+        if (totalRecords == 0) {
+            return 0L;
+        }
+        return Math.round(latency / totalRecords);
+    }
+
+    /**
+     * Returns the throughput for this stream
+     * @return throughput in records per second
+     */
+    public long getThroughput() {
+        long totalRecords = 0;
+        double throughput = 0.0;
+        for (MutablePair<StreamStatistics, StreamStatistics> pair: workerToStreamStats.values()) {
+            StreamStatistics stats = pair.getLeft();
+            if (stats == null) {
+                continue;
+            }
+            totalRecords += stats.getRecordsExported();
+            throughput += (stats.getThroughput() * stats.getRecordsExported());
+        }
+        if (totalRecords == 0) {
+            return 0L;
+        }
+        return Math.round(throughput / totalRecords);
     }
 
     public void updateLastCommittedOffsets(String shardOrPartition, String offsetValue) {

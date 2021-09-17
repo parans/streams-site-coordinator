@@ -13,6 +13,7 @@ import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Timer;
+import org.apache.commons.lang3.tuple.Triple;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +22,10 @@ import org.springframework.stereotype.Service;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 @Service("dataIngestQueryManager")
@@ -30,6 +34,16 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
 
     @Autowired
     private MetricService metricService;
+
+    private static final String MAX_LATENCY_KEY = "Max_Latency_Milliseconds";
+    private static final String AVERAGE_LATENCY_KEY = "Average_Latency_Milliseconds";
+    private static final String THROUGHPUT_KEY = "Ingest_Rate_Count_Records_Per_Second";
+
+    /**
+     * Micrometer needs an object to track so this map holds the latency/throughput stats. 
+     * Order is (max latency, average latency, throughput)
+     */
+    private Map<String, Triple<AtomicLong, AtomicLong, AtomicLong>> streamGauges = new HashMap<>();
 
     public DataIngestQueryManagerImpl(MeterRegistry meterRegistry) {
        super(meterRegistry);
@@ -92,18 +106,68 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     }
 
     @Override
-    protected void updateSteamIngestStatus(String streamId, final int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
-        streamManager.updateIngestStatus(streamId, ingestedCount, 0, streamRuntimeError);
+    protected void updateSteamIngestStatus(Stream stream, final int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
+        if (ingestedCount > 0) {
+            stream.getStreamStatus().setRecordsExportedTimestamp(System.currentTimeMillis());
+        }
+        streamManager.updateIngestStatus(stream.getId(), ingestedCount, 0, streamRuntimeError);
     }
 
     @Override
-    protected void postIngestMetrics(String streamId, int ingestedCount) {
+    protected void postIngestMetrics(Stream stream, int ingestedCount) {
         logger.trace("Ingested {} valid records", ingestedCount);
         MetricEventDto.MetricStatistic statistic =
                 metricService.generateMetricStatistic(MetricServiceImpl.INGESTED_COUNT_STATISTICS_KEY,
                         ingestedCount);
-        MetricEventDto metricEventDto = metricService.generateMetricEventDto(streamId, null, statistic);
+        MetricEventDto metricEventDto = metricService.generateMetricEventDto(stream.getId(), null, statistic);
+        addMetricStatistics(stream, metricEventDto);
         logger.trace("Posting ingestion metrics to Management plane {}", metricEventDto);
         metricService.postMetric(metricEventDto);
     }
+    
+    private void addMetricStatistics(Stream stream, MetricEventDto metricEventDto) {
+        long maxLatency = stream.getStreamStatus().getMaxLatencyMs();
+        long averageLatency = stream.getStreamStatus().getAverageLatencyMs();
+        long throughput = stream.getStreamStatus().getThroughput();
+
+        addMicrometerMetrics(maxLatency, averageLatency, throughput, stream.getId());
+
+        MetricEventDto.MetricStatistic maxLatencyStat = new MetricEventDto.MetricStatistic();
+        maxLatencyStat.setKey(MAX_LATENCY_KEY);
+        maxLatencyStat.setValue((int) maxLatency);
+        metricEventDto.addStatistic(maxLatencyStat);
+
+        MetricEventDto.MetricStatistic averageLatencyStat = new MetricEventDto.MetricStatistic();
+        averageLatencyStat.setKey(AVERAGE_LATENCY_KEY);
+        averageLatencyStat.setValue((int) averageLatency);
+        metricEventDto.addStatistic(averageLatencyStat);
+
+        MetricEventDto.MetricStatistic throughputStat = new MetricEventDto.MetricStatistic();
+        throughputStat.setKey(THROUGHPUT_KEY);
+        throughputStat.setValue((int) throughput);
+        metricEventDto.addStatistic(throughputStat);
+
+        logger.debug("maxLatency={}, averageLatency={}, throughput={}, streamId={}", maxLatency, averageLatency,
+                throughput, stream.getId());
+    }
+
+    private void addMicrometerMetrics(long maxLatency, long averageLatency, long throughput, String streamId) {
+        if (streamGauges.containsKey(streamId)) {
+            Triple<AtomicLong, AtomicLong, AtomicLong> stats = streamGauges.get(streamId);
+            stats.getLeft().set(maxLatency);
+            stats.getMiddle().set(averageLatency);
+            stats.getRight().set(throughput);
+        } else {
+            AtomicLong maxLatencyLong = new AtomicLong(maxLatency);
+            AtomicLong averageLatencyLong = new AtomicLong(averageLatency);
+            AtomicLong throughputLong = new AtomicLong(throughput);
+            streamGauges.put(streamId, Triple.of(maxLatencyLong, averageLatencyLong, throughputLong));
+
+            List<Tag> tags = List.of(Tag.of("stream.id", streamId));
+            meterRegistry.gauge("latency.max", tags, maxLatencyLong);
+            meterRegistry.gauge("latency.avg", tags, averageLatencyLong);
+            meterRegistry.gauge("throughput", tags, throughputLong);
+        }
+    }
+
 }

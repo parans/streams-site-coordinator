@@ -70,19 +70,19 @@ public class ErrorIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl 
     }
 
     @Override
-    protected void updateSteamIngestStatus(String streamId, final int ingestedCount, StreamRuntimeError streamRuntimeError)
+    protected void updateSteamIngestStatus(Stream stream, final int ingestedCount, StreamRuntimeError streamRuntimeError)
             throws InvalidConfigException {
-        streamManager.updateIngestStatus(streamId, 0, ingestedCount, streamRuntimeError);
+        streamManager.updateIngestStatus(stream.getId(), 0, ingestedCount, streamRuntimeError);
     }
 
     @Override
-    protected void postIngestMetrics(String streamId, int ingestedCount) {
+    protected void postIngestMetrics(Stream stream, int ingestedCount) {
         logger.trace("Ingested {} error records", ingestedCount);
         MetricEventDto.MetricStatistic statistic =
                 metricService.generateMetricStatistic(MetricServiceImpl.ERROR_COUNT_STATISTICS_KEY,
                         ingestedCount);
 
-        MetricEventDto metricEventDto = metricService.generateMetricEventDto(streamId, null, statistic);
+        MetricEventDto metricEventDto = metricService.generateMetricEventDto(stream.getId(), null, statistic);
         logger.trace("Posting ingestion metrics to Management plane {}", metricEventDto);
         metricService.postMetric(metricEventDto);
     }

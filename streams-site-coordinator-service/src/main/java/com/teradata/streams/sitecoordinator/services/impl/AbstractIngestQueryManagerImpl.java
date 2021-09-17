@@ -56,9 +56,9 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
     
     protected abstract int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, IngestExecutionException;
     
-    protected abstract void updateSteamIngestStatus(String streamId, int ingestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
+    protected abstract void updateSteamIngestStatus(Stream stream, int ingestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
 
-    protected abstract void postIngestMetrics(String streamId, int ingestedCount);
+    protected abstract void postIngestMetrics(Stream stream, int ingestedCount);
     /**
      * This method is used to escape embedded double-quotes in object names based on Teradata's convention
      */
@@ -107,10 +107,10 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
                     streamRuntimeError);
         }
         // Update ingest status in stream
-        updateSteamIngestStatus(streamId, ingestCount, streamRuntimeError);
+        updateSteamIngestStatus(stream, ingestCount, streamRuntimeError);
 
         // Post ingest metrics
-        postIngestMetrics(streamId, ingestCount);
+        postIngestMetrics(stream, ingestCount);
 
         return new IngestQueryStatus(ingestCount, streamRuntimeError);
     }

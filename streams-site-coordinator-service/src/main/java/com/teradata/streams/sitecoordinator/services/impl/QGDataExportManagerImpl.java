@@ -122,8 +122,10 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                 .entrySet()
                 .stream()
                 .forEach(entry-> streamStatus.updateOffset(entry.getKey(), entry.getValue()));
-        streamStatus.updateLatencyStats(workerId, ingestTransferTaskStatusDTO.getOldestTimestampMs(), 
-                ingestTransferTaskStatusDTO.getAverageTimestampMs(), ingestTransferTaskStatusDTO.getTransferredCount());
+        if (ingestTransferTaskStatusDTO.getTransferredCount() > 0) {
+            streamStatus.updateLatencyStats(workerId, ingestTransferTaskStatusDTO.getOldestTimestampMs(),
+                    ingestTransferTaskStatusDTO.getAverageTimestampMs(), ingestTransferTaskStatusDTO.getTransferredCount());
+        }
         logger.debug("updateStream() stream offsets now - streamId: {}, offsets: {}. Oldest timestamp = {}, " 
                         +  "Average timestamp = {}", streamId, streamStatus.getCurrentIngestedOffsets(), 
                 ingestTransferTaskStatusDTO.getOldestTimestampMs(), ingestTransferTaskStatusDTO.getAverageTimestampMs());

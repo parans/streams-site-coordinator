@@ -6,6 +6,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +24,9 @@ import java.net.URISyntaxException;
 
 @ExtendWith(MockitoExtension.class)
 class CoordinatorManagerServiceImplTest {
+    @Mock
+    MeterRegistry meterRegistry;
+    
     @InjectMocks
     CoordinatorManagerServiceImpl coordinatorManagerService;
 
