@@ -30,7 +30,7 @@ import java.util.List;
 public class KinesisLookupService implements EventStreamingSystemService {
     private static final Logger logger = LoggerFactory.getLogger(KinesisLookupService.class);
 
-    @Value("${snow.customer-id:CUSTOMER-ID}")
+    @Value("${streams.customer-id:CUSTOMER-ID}")
     private String externalId;
 
     public void validateConfig(Stream stream) throws InvalidConfigException {

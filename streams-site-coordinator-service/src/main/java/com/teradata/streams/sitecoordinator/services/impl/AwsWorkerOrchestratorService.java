@@ -139,6 +139,9 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${management.metrics.export.statsd.host:172.17.0.1}")
     private String workerDatadogHost;
 
+    @Value("${streams.customer-id:CUSTOMER-ID}")
+    private String streamsCustomerId;
+
     private static final String IDEMPOTENCY_ERROR = "idempotent";
 
     public static final String IW_TASK = "ingest-worker";
@@ -170,6 +173,8 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     public static final String TYPE = "type";
 
     public static final String WORKER_JAVA_OPTIONS = "JDK_JAVA_OPTIONS";
+
+    public static final String STREAMS_CUSTOMER_ID = "STREAMS_CUSTOMER-ID";
 
     private static final Tag INGEST_WORKER_TAG = new Tag().withKey(TYPE).withValue(IW_TASK);
     
@@ -261,6 +266,11 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         kvPair = new KeyValuePair()
             .withName(WORKER_JAVA_OPTIONS)
             .withValue(ingestWorkerJavaFlags);
+        kValuePairs.add(kvPair);
+
+        kvPair = new KeyValuePair()
+                .withName(STREAMS_CUSTOMER_ID)
+                .withValue(streamsCustomerId);
         kValuePairs.add(kvPair);
 
         List<MountPoint> mountPoints = new LinkedList<>();
