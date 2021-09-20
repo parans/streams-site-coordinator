@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.amazonaws.services.ecs.model.*;
 import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
+import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,8 +77,9 @@ public class AwsWorkerOrchestratorServiceTest {
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
         Service service = Mockito.mock(Service.class);
         StreamStatus internalStatus = new StreamStatus();
+
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1, 
-                new DefaultStreamAllocationStrategy(1));
+                new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
         RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
         CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
         ListTasksResult listTasksResult = mock(ListTasksResult.class);
@@ -125,7 +128,7 @@ public class AwsWorkerOrchestratorServiceTest {
         Service service = Mockito.mock(Service.class);
         StreamStatus internalStatus = new StreamStatus();
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
-                new DefaultStreamAllocationStrategy(1));
+                new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
         RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
         CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
         ListTasksResult listTasksResult = mock(ListTasksResult.class);
@@ -170,7 +173,7 @@ public class AwsWorkerOrchestratorServiceTest {
     @Test
     public void testSpawnWorkers_registerTaskDefinitionThrowsServerException_shouldThrowWorkerOrchestratorException() {
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
-                new DefaultStreamAllocationStrategy(1));
+                new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
 
         when(stream.getId()).thenReturn("demostream");
 
@@ -189,7 +192,7 @@ public class AwsWorkerOrchestratorServiceTest {
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
 
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
-                new DefaultStreamAllocationStrategy(1));
+                new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
         RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
         CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
 
@@ -222,7 +225,7 @@ public class AwsWorkerOrchestratorServiceTest {
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
 
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
-                new DefaultStreamAllocationStrategy(1));
+                new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
         RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
 
         when(stream.getId()).thenReturn("demostream");
@@ -252,7 +255,7 @@ public class AwsWorkerOrchestratorServiceTest {
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
         Service service = Mockito.mock(Service.class);
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
-                new DefaultStreamAllocationStrategy(1));
+                new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
         RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
         CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
         ListTasksResult listTasksResult = mock(ListTasksResult.class);
@@ -327,7 +330,7 @@ public class AwsWorkerOrchestratorServiceTest {
         Service service = mock(Service.class);
         ListTasksResult listTasksResult = mock(ListTasksResult.class);
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1, 
-                new DefaultStreamAllocationStrategy(1));
+                new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
         
         when(stream.getId()).thenReturn("demostream"); 
         when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);

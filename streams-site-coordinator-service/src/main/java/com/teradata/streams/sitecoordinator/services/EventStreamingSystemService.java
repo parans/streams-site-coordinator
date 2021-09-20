@@ -45,6 +45,7 @@ public interface EventStreamingSystemService {
      * Returns the number of partitions/shards available in the Event streaming system topic.
      *
      * @param sourceConfig contains source connection properties
+     * @return
      */
-    int getTopicPartitionCount(StreamSourceConfig sourceConfig) throws InvalidConfigException;
+    List<String> getTopicPartitionList(StreamSourceConfig sourceConfig) throws InvalidConfigException;
 }

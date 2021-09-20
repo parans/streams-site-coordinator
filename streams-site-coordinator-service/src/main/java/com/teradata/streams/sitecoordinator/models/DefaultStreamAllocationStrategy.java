@@ -5,12 +5,12 @@ import java.util.List;
 
 public class DefaultStreamAllocationStrategy implements StreamAllocationStrategy {
 
-    int numberOfPartitions;
     List<String> workerIds;
+    List<String> partitionList;
     int limit;
 
-    public DefaultStreamAllocationStrategy(int partitionSize) {
-        this.numberOfPartitions = partitionSize;
+    public DefaultStreamAllocationStrategy(List<String> partitionList) {
+        this.partitionList = partitionList;
     }
 
     public void setWorkerIds(List<String> workerIds) {
@@ -19,7 +19,7 @@ public class DefaultStreamAllocationStrategy implements StreamAllocationStrategy
         }
         this.workerIds = workerIds;
         int workerSize = this.workerIds.size();
-        this.limit = (this.numberOfPartitions + workerSize - 1)/ workerSize;
+        this.limit = (this.partitionList.size() + workerSize - 1)/ workerSize;
     }
 
     @Override
@@ -29,8 +29,8 @@ public class DefaultStreamAllocationStrategy implements StreamAllocationStrategy
         }
         List<String> partitions = new LinkedList<>();
         int idx = workerIds.indexOf(workerId);
-        for (int i = idx * limit; i < numberOfPartitions && i < (idx * limit) + limit; i++) {
-            partitions.add(Integer.toString(i));
+        for (int i = idx * limit; i < partitionList.size() && i < (idx * limit) + limit; i++) {
+            partitions.add(partitionList.get(i));
         }
         return partitions;
     }

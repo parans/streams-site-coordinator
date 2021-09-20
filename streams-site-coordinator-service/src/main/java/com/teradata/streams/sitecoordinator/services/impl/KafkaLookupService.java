@@ -90,8 +90,8 @@ public class KafkaLookupService implements EventStreamingSystemService {
         String topic = kafkaConsumerConfigDTO.getTopicName();
 
         // Validate that topic exits
-        int partitionCount = getTopicPartitionCount(stream.getSourceConfig());
-        logger.info("Validated Kafka Config - topic: {}, partitionCount: {}", topic, partitionCount);
+        List<String> partitions = getTopicPartitionList(stream.getSourceConfig());
+        logger.info("Validated Kafka Config - topic: {}, partitionCount: {}", topic, partitions.size());
 
         // TODO: move update offset logic outside of validation code
         // Update consume partition offsets
@@ -107,7 +107,7 @@ public class KafkaLookupService implements EventStreamingSystemService {
     }
 
 	@Override
-	public int getTopicPartitionCount(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
+	public List<String> getTopicPartitionList(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
 		logger.info("getTopicPartitionCount() begin");
 		KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) streamSourceConfig;
 		KafkaConnectionConfigDTO kafkaConnectionConfig = kafkaStreamSourceConfig.getConnectionConfig();
@@ -121,11 +121,10 @@ public class KafkaLookupService implements EventStreamingSystemService {
 			logger.info("getTopicPartitionCount() found partitions -topicName: {}, partitions: {}", topicName,
 					partitions);
 			if (partitions == null) {
-
 				throw new InvalidConfigException("Topic lookup failed due to null partitions");
 			}
 
-			return partitions.size();
+			return partitions.stream().map(partitionInfo -> Integer.toString(partitionInfo.partition())).collect(Collectors.toList());
 
 		} catch (AuthenticationException | AuthorizationException e) {
 			logger.error("Kafka error " + e);

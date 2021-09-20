@@ -15,7 +15,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.BeanFactory;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -26,7 +25,6 @@ import java.util.stream.IntStream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
@@ -43,7 +41,7 @@ public class DefaultProvisionerServiceTest {
     @Test
     public void testStreamAllocationPlan() {
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demo",
-                4, 2, new DefaultStreamAllocationStrategy(4));
+                4, 2, new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(4)));
         List<String> workers = Arrays.asList("worker0", "worker1");
         streamAllocationPlan.setWorkerIds(workers);
         final List<String> partitionIds = streamAllocationPlan.allocatePartitions("worker0");
@@ -55,7 +53,7 @@ public class DefaultProvisionerServiceTest {
         assertEquals(2, pids.size());
 
         streamAllocationPlan = new StreamAllocationPlan("demo",
-                5, 2, new DefaultStreamAllocationStrategy(5));
+                5, 2, new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(5)));
         streamAllocationPlan.setWorkerIds(workers);
         pids = streamAllocationPlan.allocatePartitions("worker0");
         assertEquals(3, pids.size());
@@ -63,7 +61,7 @@ public class DefaultProvisionerServiceTest {
         assertEquals(2, pids.size());
 
         streamAllocationPlan = new StreamAllocationPlan("demo",
-                6, 2, new DefaultStreamAllocationStrategy(6));
+                6, 2, new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(6)));
         streamAllocationPlan.setWorkerIds(workers);
         pids = streamAllocationPlan.allocatePartitions("worker0");
         assertEquals(3, pids.size());
@@ -71,7 +69,7 @@ public class DefaultProvisionerServiceTest {
         assertEquals(3, pids.size());
 
         streamAllocationPlan = new StreamAllocationPlan("demo",
-                6, 2, new DefaultStreamAllocationStrategy(6));
+                6, 2, new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(6)));
         streamAllocationPlan.setWorkerIds(workers);
         pids = streamAllocationPlan.allocatePartitions("worker0");
         assertEquals(3, pids.size());
@@ -79,7 +77,7 @@ public class DefaultProvisionerServiceTest {
         assertEquals(3, pids.size());
 
         streamAllocationPlan = new StreamAllocationPlan("demo",
-                7, 2, new DefaultStreamAllocationStrategy(7));
+                7, 2, new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(7)));
         streamAllocationPlan.setWorkerIds(workers);
         pids = streamAllocationPlan.allocatePartitions("worker0");
         assertEquals(4, pids.size());
@@ -87,7 +85,7 @@ public class DefaultProvisionerServiceTest {
         assertEquals(3, pids.size());
 
         streamAllocationPlan = new StreamAllocationPlan("demo",
-                4, 2, new DefaultStreamAllocationStrategy(4));
+                4, 2, new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(4)));
         streamAllocationPlan.setWorkerIds(workers);
         pids = streamAllocationPlan.allocatePartitions("worker0");
         assertEquals(2, pids.size());
@@ -95,7 +93,7 @@ public class DefaultProvisionerServiceTest {
         assertEquals(2, pids.size());
 
         final StreamAllocationPlan sap = new StreamAllocationPlan("demo",
-                0, 0, new DefaultStreamAllocationStrategy(0));
+                0, 0, new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(0)));
         assertThrows(IllegalArgumentException.class, () -> sap.setWorkerIds(workers));
         assertThrows(IllegalArgumentException.class, () -> sap.setWorkerIds(new ArrayList<>()));
     }
@@ -105,9 +103,18 @@ public class DefaultProvisionerServiceTest {
             throws InvalidConfigException,
             IOException {
         // setup
+
+        List<String> partitionList = new ArrayList<>();
+        partitionList.add(Integer.toString(0));
+        partitionList.add(Integer.toString(1));
+        partitionList.add(Integer.toString(2));
+        partitionList.add(Integer.toString(3));
+        partitionList.add(Integer.toString(4));
+        partitionList.add(Integer.toString(5));
+
         EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KafkaLookupService.class);
         when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
-        when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(6);
+        when(eventStreamingSystemService.getTopicPartitionList(any())).thenReturn(partitionList);
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
@@ -125,9 +132,10 @@ public class DefaultProvisionerServiceTest {
     public void testProvision_kafkaPartitionCountZero_shouldThrowInvalidConfigException() throws InvalidConfigException,
             IOException {
         // setup
+        List<String> partitionList = new ArrayList<>();
         EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KafkaLookupService.class);
         when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
-        when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(0);
+        when(eventStreamingSystemService.getTopicPartitionList(any())).thenReturn(partitionList);
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
@@ -143,9 +151,13 @@ public class DefaultProvisionerServiceTest {
             throws InvalidConfigException,
             IOException {
         // setup
+        List<String> partitionList = new ArrayList<>();
+        partitionList.add(Integer.toString(0));
+        partitionList.add(Integer.toString(1));
+        partitionList.add(Integer.toString(2));
         EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KinesisLookupService.class);
         when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KINESIS)).thenReturn(eventStreamingSystemService);
-        when(eventStreamingSystemService.getTopicPartitionCount(any())).thenReturn(3);
+        when(eventStreamingSystemService.getTopicPartitionList(any())).thenReturn(partitionList);
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);

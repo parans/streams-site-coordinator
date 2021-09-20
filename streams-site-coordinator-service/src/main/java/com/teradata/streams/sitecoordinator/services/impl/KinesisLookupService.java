@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class KinesisLookupService implements EventStreamingSystemService {
@@ -37,9 +38,9 @@ public class KinesisLookupService implements EventStreamingSystemService {
         KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) stream.getSourceConfig();
         KinesisConsumerConfigDTO kinesisConsumerConfig = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
 
-        int partitionCount = getTopicPartitionCount(kinesisStreamSourceConfig);
+        List<String> partitionList = getTopicPartitionList(kinesisStreamSourceConfig);
         logger.info("Validated Kinesis Config - topic: {}, partitionCount: {}",kinesisConsumerConfig.getStreamName(),
-                partitionCount);
+                partitionList.size());
 
     }
 
@@ -68,7 +69,7 @@ public class KinesisLookupService implements EventStreamingSystemService {
 
     }
 
-    public int getTopicPartitionCount(StreamSourceConfig sourceConfig) throws InvalidConfigException {
+    public List<String> getTopicPartitionList(StreamSourceConfig sourceConfig) throws InvalidConfigException {
         KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) sourceConfig;
         KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
         KinesisConsumerConfigDTO kinesisConsumerConfig = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
@@ -76,14 +77,12 @@ public class KinesisLookupService implements EventStreamingSystemService {
         try {
             AmazonKinesis kinesisClient = getKinesisClient(kinesisConnectionConfig);
 
-            DescribeStreamSummaryRequest describeStreamSummaryRequest =
-                    new DescribeStreamSummaryRequest()
-                            .withStreamName(kinesisConsumerConfig.getStreamName());
+            ListShardsRequest request = new ListShardsRequest();
+            request.setStreamName(kinesisConsumerConfig.getStreamName());
 
-            DescribeStreamSummaryResult describeStreamSummaryResult =
-                    kinesisClient.describeStreamSummary(describeStreamSummaryRequest);
+            ListShardsResult result = kinesisClient.listShards(request);
 
-            return describeStreamSummaryResult.getStreamDescriptionSummary().getOpenShardCount();
+            return result.getShards().stream().map(shard -> shard.getShardId()).collect(Collectors.toList());
 
         } catch (ResourceNotFoundException ex) {
             logger.error("Could not find kinesis stream", ex);

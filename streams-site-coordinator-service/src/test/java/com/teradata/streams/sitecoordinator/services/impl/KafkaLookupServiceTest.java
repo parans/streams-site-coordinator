@@ -19,7 +19,6 @@ import org.apache.kafka.common.errors.AuthenticationException;
 import org.apache.kafka.common.errors.AuthorizationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -115,7 +114,7 @@ class KafkaLookupServiceTest {
 	@Test
 	void testValidateConfig_success() throws IOException, InvalidConfigException {
 		// setup
-		doReturn(1).when(kafkaLookupService).getTopicPartitionCount(any());
+		doReturn(MockModels.getInstance().getPartitions(1)).when(kafkaLookupService).getTopicPartitionList(any());
 		doNothing().when(kafkaLookupService).updateOffsets(any());
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
@@ -126,7 +125,7 @@ class KafkaLookupServiceTest {
 			kafkaLookupService.validateConfig(stream);
 		});
 
-		verify(kafkaLookupService, times(1)).getTopicPartitionCount(any());
+		verify(kafkaLookupService, times(1)).getTopicPartitionList(any());
 		verify(kafkaLookupService, times(1)).updateOffsets(any());
 	}
 
@@ -134,7 +133,7 @@ class KafkaLookupServiceTest {
 	void testValidateConfig_getPartitionCountThrowsException_throwsInvalidConfigException() throws IOException,
 			InvalidConfigException {
 		// setup
-		doThrow(InvalidConfigException.class).when(kafkaLookupService).getTopicPartitionCount(any());
+		doThrow(InvalidConfigException.class).when(kafkaLookupService).getTopicPartitionList(any());
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		Stream stream = new StreamResource(startStreamRequestDTO);
@@ -144,7 +143,7 @@ class KafkaLookupServiceTest {
 			kafkaLookupService.validateConfig(stream);
 		});
 
-		verify(kafkaLookupService, times(1)).getTopicPartitionCount(any());
+		verify(kafkaLookupService, times(1)).getTopicPartitionList(any());
 		verify(kafkaLookupService, times(0)).updateOffsets(any());
 	}
 
@@ -152,7 +151,7 @@ class KafkaLookupServiceTest {
 	void testValidateConfig_updateOffsetsThrowsException_throwsInvalidConfigException() throws IOException,
 			InvalidConfigException {
 		// setup
-		doReturn(1).when(kafkaLookupService).getTopicPartitionCount(any());
+		doReturn(MockModels.getInstance().getPartitions(1)).when(kafkaLookupService).getTopicPartitionList(any());
 		doThrow(InvalidConfigException.class).when(kafkaLookupService).updateOffsets(any());
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
@@ -163,7 +162,7 @@ class KafkaLookupServiceTest {
 			kafkaLookupService.validateConfig(stream);
 		});
 
-		verify(kafkaLookupService, times(1)).getTopicPartitionCount(any());
+		verify(kafkaLookupService, times(1)).getTopicPartitionList(any());
 		verify(kafkaLookupService, times(1)).updateOffsets(any());
 	}
 
@@ -177,7 +176,7 @@ class KafkaLookupServiceTest {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		Stream stream = new StreamResource(startStreamRequestDTO);
 
-		assertEquals(1,kafkaLookupService.getTopicPartitionCount(stream.getSourceConfig()));
+		assertEquals(1,kafkaLookupService.getTopicPartitionList(stream.getSourceConfig()).size());
 	}
 
 	@Test
@@ -190,7 +189,7 @@ class KafkaLookupServiceTest {
 		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
 		when(consumer.partitionsFor(anyString())).thenThrow(new AuthenticationException("dummy"));
 		assertThrows(InvalidConfigException.class,()->{
-			kafkaLookupService.getTopicPartitionCount(stream.getSourceConfig());
+			kafkaLookupService.getTopicPartitionList(stream.getSourceConfig());
 		});
 	}
 
@@ -204,7 +203,7 @@ class KafkaLookupServiceTest {
 		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
 		when(consumer.partitionsFor(anyString())).thenThrow(new KafkaException("dummy"));
 		assertThrows(InvalidConfigException.class, ()->{
-			kafkaLookupService.getTopicPartitionCount(stream.getSourceConfig());
+			kafkaLookupService.getTopicPartitionList(stream.getSourceConfig());
 		});
 	}
 
@@ -218,7 +217,7 @@ class KafkaLookupServiceTest {
 		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
 		when(consumer.partitionsFor(anyString())).thenThrow(new IllegalArgumentException("dummy"));
 		assertThrows(IllegalArgumentException.class,()->{
-			kafkaLookupService.getTopicPartitionCount(stream.getSourceConfig());
+			kafkaLookupService.getTopicPartitionList(stream.getSourceConfig());
 		});
 	}
 

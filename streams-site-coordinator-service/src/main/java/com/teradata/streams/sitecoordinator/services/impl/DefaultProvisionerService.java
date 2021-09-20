@@ -37,7 +37,8 @@ public class DefaultProvisionerService implements ProvisionerService {
 		StartStreamRequestDTO.SystemType eventStreamingSystemType = stream.getSourceConfig().getSystemType();
 		EventStreamingSystemService eventStreamingSystemService =
 				eventStreamingSystemServiceFactory.get(eventStreamingSystemType);
-		int partitionCount = eventStreamingSystemService.getTopicPartitionCount(stream.getSourceConfig());
+		List<String> partitionList = eventStreamingSystemService.getTopicPartitionList(stream.getSourceConfig());
+		int partitionCount = partitionList.size();
 
 		List<String> workers = new LinkedList<>();
 		int workerCount = throughputScheme.numberOfWorkers(partitionCount);
@@ -51,7 +52,7 @@ public class DefaultProvisionerService implements ProvisionerService {
 		IntStream.range(0, workerCount).forEach(idx -> workers.add("worker" + idx));
 
 		StreamAllocationPlan sap =  new StreamAllocationPlan(streamId, partitionCount, workerCount,
-				new DefaultStreamAllocationStrategy(partitionCount));
+				new DefaultStreamAllocationStrategy(partitionList));
 		sap.setWorkerIds(workers);
 		return sap;
 	}

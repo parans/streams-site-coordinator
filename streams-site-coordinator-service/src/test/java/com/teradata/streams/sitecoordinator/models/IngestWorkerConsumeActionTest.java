@@ -14,6 +14,7 @@ import org.mockito.Mockito;
 
 import java.io.IOException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,7 +29,9 @@ class IngestWorkerConsumeActionTest {
 
     @BeforeEach
     void setup() {
-        StreamAllocationStrategy strategy = new DefaultStreamAllocationStrategy(1);
+        List<String> partitionList = new ArrayList<>();
+        partitionList.add(Integer.toString(0));
+        StreamAllocationStrategy strategy = new DefaultStreamAllocationStrategy(partitionList);
         strategy.setWorkerIds(List.of(workerId));
         streamAllocationPlan = new StreamAllocationPlan(streamId, 1, 1, strategy);
     }
@@ -69,9 +72,12 @@ class IngestWorkerConsumeActionTest {
 
     @Test
     void testIngestWorkerConsumeAction_kafka_WithErrorShredding() {
+        List<String> partitionList = new ArrayList<>();
+        partitionList.add(Integer.toString(0));
+
         StartStreamRequestDTO startStreamRequestDTO = new StartStreamRequestDTO();
         startStreamRequestDTO.setStreamId(streamId);
-        StreamAllocationStrategy strategy = new DefaultStreamAllocationStrategy(1);
+        StreamAllocationStrategy strategy = new DefaultStreamAllocationStrategy(partitionList);
         strategy.setWorkerIds(List.of(workerId));
 
         startStreamRequestDTO.setSourceSystemType(StartStreamRequestDTO.SystemType.KAFKA);

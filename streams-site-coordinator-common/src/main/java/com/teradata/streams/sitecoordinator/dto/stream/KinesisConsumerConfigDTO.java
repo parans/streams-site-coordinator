@@ -11,6 +11,7 @@ import java.util.List;
         name = "KinesisConsumerConfig",
         description = "Configuration with kinesis stream name, shard iterator type and optional map <partition - offset>")
 public class KinesisConsumerConfigDTO {
+
     public enum ShardIteratorType {TRIM_HORIZON, LATEST, AT_TIMESTAMP}
 
     @NotBlank(message = "streamName is a required field")

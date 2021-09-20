@@ -30,21 +30,10 @@ public class KafkaStreamSourceConfig extends StreamSourceConfig {
 	public void setConsumerConfig(KafkaConsumerConfigDTO kafkaConsumerConfigDTO) {
 		this.consumerConfig = kafkaConsumerConfigDTO;
 	}
+
 	@Override
 	public void setPartitonsForWorker(Stream stream, String workerId) {
-		StreamAllocationPlan streamAllocationPlan = stream.getStreamAllocationPlan();
-		final List<String> partitionIds = streamAllocationPlan.allocatePartitions(workerId);
-		List<PartitionOffsetsDTO> plist = new LinkedList<>();
-		Map<String, String> lastCommittedOffsets = stream.getStreamStatus().getLastCommitedOffsets();
-		partitionIds.forEach(p -> {
-			if(lastCommittedOffsets.containsKey(p)) {
-				PartitionOffsetsDTO pdto = new PartitionOffsetsDTO();
-				pdto.setPartition(p);
-				pdto.setStartOffset(lastCommittedOffsets.get(p));
-				plist.add(pdto);
-			}
-		});
-		getConsumerConfig().setPartitionOffsets(plist);
+		getConsumerConfig().setPartitionOffsets(fetchPartitionListForWorker(stream, workerId));
 	}
 
 	@Override

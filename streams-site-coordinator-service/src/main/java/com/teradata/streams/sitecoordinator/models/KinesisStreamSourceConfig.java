@@ -29,10 +29,10 @@ public class KinesisStreamSourceConfig extends StreamSourceConfig {
     public void setKinesisConsumerConfigDTO(KinesisConsumerConfigDTO kinesisConsumerConfigDTO) {
         this.kinesisConsumerConfigDTO = kinesisConsumerConfigDTO;
     }
+
     @Override
     public void setPartitonsForWorker(Stream stream, String workerId) {
-        // TODO: Add support for KINESIS
-        logger.warn("Not setting kinesis shards for workers as the method is not implemented");
+        getKinesisConsumerConfigDTO().setShardSequenceNumbers(fetchPartitionListForWorker(stream, workerId));
     }
 
     @Override

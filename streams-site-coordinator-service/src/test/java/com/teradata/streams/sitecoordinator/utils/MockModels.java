@@ -9,7 +9,9 @@ import com.teradata.streams.sitecoordinator.models.StreamResource;
 
 import java.io.IOException;
 import java.io.InvalidObjectException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 public class MockModels {
 	private static final MockModels singleton = new MockModels();
@@ -97,12 +99,20 @@ public class MockModels {
 		stream.setStreamAllocationPlan(getPlan(stream.getId()));
 		return stream;
 	}
+
+	public List<String> getPartitions(int value){
+		List<String> partitionList = new ArrayList<>();
+		for(int i=0; i<value; i++){
+			partitionList.add(Integer.toString(i));
+		}
+		return partitionList;
+	}
 	
 	public StreamAllocationPlan getPlan(String streamId){
 		StreamAllocationPlan sap = new StreamAllocationPlan(
 				streamId,
 				1,
-				1, new DefaultStreamAllocationStrategy(1));
+				1, new DefaultStreamAllocationStrategy(getPartitions(1)));
 		sap.setWorkerIds(Collections.singletonList("worker0"));
 		return sap;
 	}

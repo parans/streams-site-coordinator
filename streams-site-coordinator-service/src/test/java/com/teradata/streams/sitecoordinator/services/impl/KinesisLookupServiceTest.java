@@ -4,8 +4,11 @@ import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.services.kinesis.AmazonKinesis;
 import com.amazonaws.services.kinesis.AmazonKinesisClientBuilder;
 import com.amazonaws.services.kinesis.model.DescribeStreamSummaryResult;
+import com.amazonaws.services.kinesis.model.ListShardsRequest;
+import com.amazonaws.services.kinesis.model.ListShardsResult;
 import com.amazonaws.services.kinesis.model.ListStreamsResult;
 import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
+import com.amazonaws.services.kinesis.model.Shard;
 import com.amazonaws.services.kinesis.model.StreamDescriptionSummary;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
@@ -31,6 +34,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.io.IOException;
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -71,7 +75,7 @@ class KinesisLookupServiceTest {
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
-        doReturn(2).when(kinesisLookupService).getTopicPartitionCount(any());
+        doReturn(MockModels.getInstance().getPartitions(2)).when(kinesisLookupService).getTopicPartitionList(any());
 
         assertDoesNotThrow(() -> kinesisLookupService.validateConfig(stream));
     }
@@ -82,7 +86,7 @@ class KinesisLookupServiceTest {
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
-        doThrow(InvalidConfigException.class).when(kinesisLookupService).getTopicPartitionCount(any());
+        doThrow(InvalidConfigException.class).when(kinesisLookupService).getTopicPartitionList(any());
 
         assertThrows(InvalidConfigException.class, () -> kinesisLookupService.validateConfig(stream));
     }
@@ -142,6 +146,11 @@ class KinesisLookupServiceTest {
     void testGetTopicPartitionCount_validKinesisStreamDetails_returnsPartitionCount() throws IOException,
             InvalidConfigException {
         //setup
+        List<Shard> shardList = new ArrayList<>();
+        Shard shard1 = mock(Shard.class);
+        Shard shard2 = mock(Shard.class);
+        shardList.add(shard1);
+        shardList.add(shard2);
         ReflectionTestUtils.setField(kinesisLookupService, "externalId", "dummyCustomerId");
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
@@ -149,18 +158,16 @@ class KinesisLookupServiceTest {
         AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
         AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        DescribeStreamSummaryResult mockDescribeStreamSummaryResult = mock(DescribeStreamSummaryResult.class);
-        when(amazonKinesis.describeStreamSummary(any())).thenReturn(mockDescribeStreamSummaryResult);
+        ListShardsResult listShardsResult = mock(ListShardsResult.class);
+        when(amazonKinesis.listShards(any())).thenReturn(listShardsResult);
 
-        StreamDescriptionSummary streamDescriptionSummary = mock(StreamDescriptionSummary.class);
-        when(mockDescribeStreamSummaryResult.getStreamDescriptionSummary()).thenReturn(streamDescriptionSummary);
-        when(streamDescriptionSummary.getOpenShardCount()).thenReturn(2);
+        when(listShardsResult.getShards()).thenReturn(shardList);
 
         // execute
-        int partitionCount = kinesisLookupService.getTopicPartitionCount(stream.getSourceConfig());
+        List<String> topicPartitionList = kinesisLookupService.getTopicPartitionList(stream.getSourceConfig());
 
         // verify
-        assertEquals(2, partitionCount);
+        assertEquals(2, topicPartitionList.size());
 
     }
 
@@ -180,7 +187,7 @@ class KinesisLookupServiceTest {
 
         // execute and verify
         Exception ex = assertThrows(InvalidConfigException.class, () ->
-                kinesisLookupService.getTopicPartitionCount(stream.getSourceConfig()));
+                kinesisLookupService.getTopicPartitionList(stream.getSourceConfig()));
 
         String
                 expectedErrorMessage =
@@ -208,11 +215,11 @@ class KinesisLookupServiceTest {
 
         AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
         AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
-        when(amazonKinesis.describeStreamSummary(any())).thenThrow(ResourceNotFoundException.class);
+        when(amazonKinesis.listShards(any())).thenThrow(ResourceNotFoundException.class);
 
         // execute
         Exception ex = assertThrows(InvalidConfigException.class, () ->
-                kinesisLookupService.getTopicPartitionCount(stream.getSourceConfig()));
+                kinesisLookupService.getTopicPartitionList(stream.getSourceConfig()));
 
         String expectedErrorMessage = MessageFormat.format("Could not find kinesis stream - {0} in {1} region." +
                 " Please check the system and stream settings.",
