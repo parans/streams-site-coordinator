@@ -20,7 +20,7 @@ public class SourceSystemMetadataFactory {
             case "KINESIS":
                 return kinesisMetadataService;
             default:
-                throw new UnsupportedOperationException("Cannot perform the operation because system type is invalid.");
+                throw new UnsupportedOperationException(String.format("System type %s is not supported", systemType));
         }
 
     }

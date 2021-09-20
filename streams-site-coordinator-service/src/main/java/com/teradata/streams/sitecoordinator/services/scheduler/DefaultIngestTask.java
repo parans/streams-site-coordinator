@@ -1,13 +1,14 @@
 package com.teradata.streams.sitecoordinator.services.scheduler;
 
+import java.math.BigInteger;
 import java.sql.Connection;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
+import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.IngestQueryStatus;
@@ -24,26 +25,26 @@ import com.teradata.streams.sitecoordinator.services.DataIngestQueryManager;
 /**
  * Implementation of IngestTask. This implementation is a period based
  * IngestTask
- * 
+ *
  * @author sp186129
  *
  */
 public class DefaultIngestTask extends AbstractIngestTask {
     private static Logger logger = LoggerFactory.getLogger(DefaultIngestTask.class);
-    
+
     private static long DEFAULT_INGEST_INTERVAL_MS = 500L;
     private long periodInMs;
     private long deadline;
     private CoordinatorManagerService coordinatorManagerService;
     private StreamManager streamManager;
-    
+
     private void init(long periodInMs, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
         this.periodInMs = periodInMs;
         this.deadline = periodInMs + System.currentTimeMillis();
         this.coordinatorManagerService = coordinatorManagerService;
         this.streamManager = streamManager;
     }
-    
+
     public DefaultIngestTask(Stream stream, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
         super(stream);
         init(DEFAULT_INGEST_INTERVAL_MS, streamManager, coordinatorManagerService);
@@ -93,7 +94,7 @@ public class DefaultIngestTask extends AbstractIngestTask {
             logger.debug("Task added to queue:{}, {}", this.getStream().getId(), getIngestTaskStatus());
         }
     }
-    
+
     protected List<DataIngestQueryManager> queryManagers(Stream stream) {
         List<DataIngestQueryManager> qmList = new LinkedList<>();
         if (stream.getStreamStatus().getReadyForIngestRecordCount().get() != 0) {
@@ -117,9 +118,10 @@ public class DefaultIngestTask extends AbstractIngestTask {
         Map<String, String> mapErrorOffsets = offsetList.get(1);
         mapDataOffsets.entrySet().forEach(entry -> {
             if(mapErrorOffsets.containsKey(entry.getKey())) {
-                int errorOffset = Integer.parseInt(mapErrorOffsets.get(entry.getKey()));
-                int dataOffset = Integer.parseInt(entry.getValue());
-                reconciledOffsets.put(entry.getKey(), Integer.toString(Math.min(dataOffset, errorOffset)));
+                String errorOffset = mapErrorOffsets.get(entry.getKey());
+                String dataOffset = entry.getValue();
+                reconciledOffsets.put(entry.getKey(), getMinimumOffset(dataOffset, errorOffset,
+                        getStream().getSourceConfig().getSystemType()));
             } else {
                 reconciledOffsets.put(entry.getKey(), entry.getValue());
             }
@@ -131,6 +133,19 @@ public class DefaultIngestTask extends AbstractIngestTask {
             }
         });
         return reconciledOffsets;
+    }
+
+    private String getMinimumOffset(String dataOffset, String errorOffset, StartStreamRequestDTO.SystemType systemType){
+        switch (systemType){
+            case KAFKA:
+                return Integer.toString(Math.min(Integer.parseInt(dataOffset), Integer.parseInt(errorOffset)));
+            case KINESIS:
+                BigInteger dataOffsetSequenceNumber = new BigInteger(dataOffset);
+                BigInteger errorOffsetSequenceNumber = new BigInteger(errorOffset);
+                return dataOffsetSequenceNumber.min(errorOffsetSequenceNumber).toString();
+            default:
+                throw new UnsupportedOperationException(String.format("System type %s is not supported", systemType));
+        }
     }
 
     @Override

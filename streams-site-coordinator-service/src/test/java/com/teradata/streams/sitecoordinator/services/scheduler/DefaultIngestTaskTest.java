@@ -405,4 +405,58 @@ public class DefaultIngestTaskTest {
                 .handleStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
         assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
     }
+
+    @Test
+    public void testReconcileOffsets_KinesisStream_shouldReturnMiniumOffset() throws IOException {
+        stream = MockModels.getInstance().getKinesisStreamWithPlan();
+        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
+        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateOffset("0", "0");
+        stream.getStreamStatus().updateOffset("1", "0");
+
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        List<Map<String, String>> offsetList = new LinkedList<>();
+        Map<String, String> dataOffsets = new HashMap<>();
+        dataOffsets.put("shardId-000000000000", "49621794309562052098577634185865805942638218447157198866");
+        dataOffsets.put("shardId-000000000001", "49621794309562052098577634185868223794277447705506611218");
+
+        Map<String, String> errorOffsets = new HashMap<>();
+        errorOffsets.put("shardId-000000000000", "49621794309562052098577634185867014868457833076331905042");
+        errorOffsets.put("shardId-000000000001", "49621794309562052098577634185873059497555906222205435922");
+
+        offsetList.add(dataOffsets);
+        offsetList.add(errorOffsets);
+
+        // Execute
+        Map<String, String> reportedOffsets = ingestTask.reconcileOffsets(offsetList);
+
+        // Verify
+        assertEquals("49621794309562052098577634185865805942638218447157198866", reportedOffsets.get("shardId-000000000000"));
+        assertEquals("49621794309562052098577634185868223794277447705506611218", reportedOffsets.get("shardId-000000000001"));
+    }
+
+    @Test
+    public void testReconcileOffsets_KinesisStreamWithoutErrorOffsets_shouldReturnDataOffset() throws IOException {
+        stream = MockModels.getInstance().getKinesisStreamWithPlan();
+        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
+        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateOffset("0", "0");
+        stream.getStreamStatus().updateOffset("1", "0");
+
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        List<Map<String, String>> offsetList = new LinkedList<>();
+        Map<String, String> dataOffsets = new HashMap<>();
+        dataOffsets.put("shardId-000000000000", "49621794309562052098577634185865805942638218447157198866");
+        dataOffsets.put("shardId-000000000001", "49621794309562052098577634185868223794277447705506611218");
+
+        offsetList.add(dataOffsets);
+
+        // Execute
+        Map<String, String> reportedOffsets = ingestTask.reconcileOffsets(offsetList);
+
+        // Verify
+        assertEquals("49621794309562052098577634185865805942638218447157198866", reportedOffsets.get("shardId-000000000000"));
+        assertEquals("49621794309562052098577634185868223794277447705506611218", reportedOffsets.get("shardId-000000000001"));
+    }
+
 }

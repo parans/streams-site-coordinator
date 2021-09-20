@@ -91,6 +91,13 @@ public class MockModels {
 		stream.setStreamAllocationPlan(getPlan(stream.getId()));
 		return stream;
 	}
+
+	public StreamResource getKinesisStreamWithPlan() throws IOException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
+		StreamResource stream = new StreamResource(startStreamRequestDTO);
+		stream.setStreamAllocationPlan(getPlan(stream.getId()));
+		return stream;
+	}
 	
 	public StreamResource getStreamWithPlanAndNoErrorConfig() throws IOException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
