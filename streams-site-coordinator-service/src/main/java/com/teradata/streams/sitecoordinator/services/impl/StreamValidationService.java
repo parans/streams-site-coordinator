@@ -485,6 +485,19 @@ public class StreamValidationService {
                 return;
             }
 
+            // min/max length reconciliation
+            if (recordFieldTranslationRuleDTO.getDataType().equals("VARCHAR") || recordFieldTranslationRuleDTO.getDataType().equals("CHAR")) {
+                // if there's no user-provided max length, use the column length from the database for validation
+                if (recordFieldTranslationRuleDTO.getMaxLength() == null) {
+                    recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getLength());
+                }
+                // use the column's max length in bytes as the field size
+                recordFieldTranslationRuleDTO.setMaxLengthInBytes(tableColumnInfo.getMaxLengthInBytes());
+            } else if (recordFieldTranslationRuleDTO.getMaxLength() == null) {
+                // all other data types use the data type's maximum size as the field size
+                recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getLength());
+            }
+            
             // At this point the rule is valid.
             // Matching the translation rule precision and scale to the one coming from Database table
             // metadata
@@ -494,7 +507,7 @@ public class StreamValidationService {
             if (recordFieldTranslationRuleDTO.getScale() == null) {
                 recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
             }
-            recordFieldTranslationRuleDTO.setMaxLength(tableColumnInfo.getLength());
+
             recordFieldTranslationRuleDTO.setRuleValid(true);
             // Save java.Sql.Type code for later use
             recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
