@@ -114,6 +114,14 @@ public class MockModels {
 		}
 		return partitionList;
 	}
+
+	public List<String> getKinesisPartitions(int value){
+		List<String> partitionList = new ArrayList<>();
+		for(int i=0; i<value; i++){
+			partitionList.add(String.format("shardId-00000000000%s",i));
+		}
+		return partitionList;
+	}
 	
 	public StreamAllocationPlan getPlan(String streamId){
 		StreamAllocationPlan sap = new StreamAllocationPlan(

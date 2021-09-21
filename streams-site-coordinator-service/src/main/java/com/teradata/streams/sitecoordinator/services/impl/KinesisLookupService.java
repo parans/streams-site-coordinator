@@ -1,18 +1,19 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.amazonaws.auth.AWSCredentialsProvider;
-
 import com.amazonaws.services.kinesis.AmazonKinesis;
 import com.amazonaws.services.kinesis.AmazonKinesisClientBuilder;
-
-import com.amazonaws.services.kinesis.model.*;
+import com.amazonaws.services.kinesis.model.ListShardsRequest;
+import com.amazonaws.services.kinesis.model.ListShardsResult;
+import com.amazonaws.services.kinesis.model.ListStreamsResult;
 import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
-import com.teradata.streams.sitecoordinator.exceptions.*;
-
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
-import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
+import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
+import com.teradata.streams.sitecoordinator.exceptions.AWSAssumeRoleException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
+import com.teradata.streams.sitecoordinator.exceptions.InvalidKinesisConfigException;
 import com.teradata.streams.sitecoordinator.models.KinesisStreamSourceConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamSourceConfig;
@@ -24,7 +25,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -39,8 +43,15 @@ public class KinesisLookupService implements EventStreamingSystemService {
         KinesisConsumerConfigDTO kinesisConsumerConfig = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
 
         List<String> partitionList = getTopicPartitionList(kinesisStreamSourceConfig);
-        logger.info("Validated Kinesis Config - topic: {}, partitionCount: {}",kinesisConsumerConfig.getStreamName(),
+        logger.info("Validated Kinesis Config - topic: {}, partitionCount: {}", kinesisConsumerConfig.getStreamName(),
                 partitionList.size());
+
+        updateOffsets(stream.getSourceConfig());
+
+        kinesisConsumerConfig.getShardSequenceNumbers().stream().forEach(partitionOffsetsDTO -> {
+            stream.getStreamStatus().updateLastCommittedOffsets(partitionOffsetsDTO.getPartition(),
+                    partitionOffsetsDTO.getStartOffset());
+        });
 
     }
 
@@ -54,7 +65,7 @@ public class KinesisLookupService implements EventStreamingSystemService {
             ListStreamsResult listStreamsResult = kinesisClient.listStreams();
             return listStreamsResult.getStreamNames();
 
-        }  catch (AWSAssumeRoleException ex) {
+        } catch (AWSAssumeRoleException ex) {
             logger.error("Could not assume role.", ex);
 
             String errorMessage = MessageFormat.format(ErrorMessageTemplates.ASSUME_ROLE_ERROR_MESSAGE,
@@ -64,9 +75,52 @@ public class KinesisLookupService implements EventStreamingSystemService {
         }
     }
 
-    public void updateOffsets(StreamSourceConfig sourceConfig) {
-        throw new UnsupportedOperationException("KinesisLookupService method not implemented");
+    public void updateOffsets(StreamSourceConfig sourceConfig) throws InvalidConfigException {
+        logger.info("updateOffsets beging for Kinesis");
+        KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) sourceConfig;
+        KinesisConsumerConfigDTO kinesisConsumerConfigDTO = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
+        String streamName = kinesisConsumerConfigDTO.getStreamName();
+        Map<String, PartitionOffsetsDTO> partitionOffsetsDTOMap =
+                kinesisConsumerConfigDTO.getShardSequenceNumbers() != null ?
+                        kinesisConsumerConfigDTO
+                                .getShardSequenceNumbers()
+                                .stream()
+                                .collect(Collectors.toMap(
+                                        PartitionOffsetsDTO::getPartition,
+                                        e -> e
+                                ))
+                        : new HashMap<>();
 
+        List<String> partitionList = getTopicPartitionList(sourceConfig);
+        // TODO: This logic will no longer requied when we implement resharding for decreasing shards
+        if (!partitionOffsetsDTOMap.isEmpty()) {
+            for (String partitionId : partitionOffsetsDTOMap.keySet()) {
+                if (!partitionList.contains(partitionId)) {
+                    String errorMessage = String.format("Invalid input partition %s for stream %s", partitionId,
+                            streamName);
+                    logger.error(errorMessage);
+                    throw new IllegalArgumentException(errorMessage);
+                }
+            }
+        }
+        // If user started the stream first time, offset for all shards will be set to null.
+        // So user will use user provided shard iterator type instead of AFTER_SEQUENCE_NUMBER
+        // Similarly,
+        // If new shard has been added after stream stopped last time,
+        // offset for that will be passed as null and based on that IW will use user provided
+        // shard iterator.
+        //
+        for (String shardId : partitionList) {
+            if (!partitionOffsetsDTOMap.containsKey(shardId)) {
+                PartitionOffsetsDTO partitionOffsetsDTO = new PartitionOffsetsDTO();
+                partitionOffsetsDTO.setPartition(shardId);
+                partitionOffsetsDTO.setStartOffset(null);
+                partitionOffsetsDTOMap.put(shardId, partitionOffsetsDTO);
+            }
+        }
+        kinesisConsumerConfigDTO.setShardSequenceNumbers(
+                new ArrayList<>(partitionOffsetsDTOMap
+                        .values()));
     }
 
     public List<String> getTopicPartitionList(StreamSourceConfig sourceConfig) throws InvalidConfigException {
@@ -87,7 +141,7 @@ public class KinesisLookupService implements EventStreamingSystemService {
         } catch (ResourceNotFoundException ex) {
             logger.error("Could not find kinesis stream", ex);
             String errorMessage = MessageFormat.format("Could not find kinesis stream - {0} in {1} region. Please " +
-                    "check the system and stream settings.",
+                            "check the system and stream settings.",
                     kinesisConsumerConfig.getStreamName(), kinesisConnectionConfig.getRegion());
 
             throw new InvalidConfigException(errorMessage);

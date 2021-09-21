@@ -16,12 +16,12 @@
     "shardIteratorType": "TRIM_HORIZON",
     "shardSequenceNumbers": [
       {
-        "partition": "1",
-        "startOffset": "53122"
+        "partition": "shardId-000000000000",
+        "startOffset": "49621794309562052098577634185864597016818603817982492690"
       },
       {
-        "partition": "2",
-        "startOffset": "53300"
+        "partition": "shardId-000000000001",
+        "startOffset": "49621794309562052098577634185871850571736291593030729746"
       }
     ],
     "sequenceTimestamp": "2016-04-04T19:58:46.480Z"

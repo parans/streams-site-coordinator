@@ -12,6 +12,7 @@ import com.amazonaws.services.kinesis.model.Shard;
 import com.amazonaws.services.kinesis.model.StreamDescriptionSummary;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.AWSAssumeRoleException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -75,7 +76,7 @@ class KinesisLookupServiceTest {
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
-        doReturn(MockModels.getInstance().getPartitions(2)).when(kinesisLookupService).getTopicPartitionList(any());
+        doReturn(MockModels.getInstance().getKinesisPartitions(2)).when(kinesisLookupService).getTopicPartitionList(any());
 
         assertDoesNotThrow(() -> kinesisLookupService.validateConfig(stream));
     }
@@ -143,7 +144,7 @@ class KinesisLookupServiceTest {
     }
 
     @Test
-    void testGetTopicPartitionCount_validKinesisStreamDetails_returnsPartitionCount() throws IOException,
+    void testGetTopicPartitionCount_validKinesisStreamDetails_returnsPartitionList() throws IOException,
             InvalidConfigException {
         //setup
         List<Shard> shardList = new ArrayList<>();
@@ -200,7 +201,7 @@ class KinesisLookupServiceTest {
     }
 
     @Test
-    void testGetTopicPartitionCount_describeStreamSummaryThrowsResourceNotFoundException_throwsInvalidConfigException()
+    void testGetTopicPartitionCount_ListShardsThrowsResourceNotFoundException_throwsInvalidConfigException()
             throws IOException {
         //setup
         ReflectionTestUtils.setField(kinesisLookupService, "externalId", "dummyCustomerId");
@@ -230,12 +231,69 @@ class KinesisLookupServiceTest {
     }
 
     @Test
-    void testUpdateOffsets() throws IOException {
-        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+    void testUpdateOffsets_lessPartitionsCompareToMP_throwsIllegalArgumentException() throws IOException,
+            InvalidConfigException {
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
-        assertThrows(UnsupportedOperationException.class,
+        doReturn(MockModels.getInstance().getKinesisPartitions(1)).when(kinesisLookupService).getTopicPartitionList(any());
+
+        assertThrows(IllegalArgumentException.class,
                 () -> kinesisLookupService.updateOffsets(stream.getSourceConfig()));
+    }
+
+
+    @Test
+    void testUpdateOffsets_withActualPartitions_shouldUpdateObject() throws IOException,
+            InvalidConfigException {
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
+        Stream stream = new StreamResource(startStreamRequestDTO);
+
+        doReturn(MockModels.getInstance().getKinesisPartitions(2)).when(kinesisLookupService).getTopicPartitionList(any());
+
+        // Execute
+        kinesisLookupService.updateOffsets(stream.getSourceConfig());
+
+        // Verify
+        List<PartitionOffsetsDTO> partitionOffsetsDTOList =
+                ((KinesisStreamSourceConfig)stream.getSourceConfig()).getKinesisConsumerConfigDTO().getShardSequenceNumbers();
+        assertEquals(2, partitionOffsetsDTOList.size());
+    }
+
+    @Test
+    void testUpdateOffsets_withNoPartitionsFromMP_shouldUpdateObject() throws IOException,
+            InvalidConfigException {
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
+        startStreamRequestDTO.getKinesisConsumerConfig().setShardSequenceNumbers(null);
+        Stream stream = new StreamResource(startStreamRequestDTO);
+
+        doReturn(MockModels.getInstance().getKinesisPartitions(2)).when(kinesisLookupService).getTopicPartitionList(any());
+
+        // Execute
+        kinesisLookupService.updateOffsets(stream.getSourceConfig());
+
+        // Verify
+        List<PartitionOffsetsDTO> partitionOffsetsDTOList =
+                ((KinesisStreamSourceConfig)stream.getSourceConfig()).getKinesisConsumerConfigDTO().getShardSequenceNumbers();
+        assertEquals(2, partitionOffsetsDTOList.size());
+        assertEquals(null, partitionOffsetsDTOList.get(0).getStartOffset());
+    }
+
+    @Test
+    void testUpdateOffsets_withLessPartitionsFromMP_shouldUpdateObject() throws IOException,
+            InvalidConfigException {
+        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
+        Stream stream = new StreamResource(startStreamRequestDTO);
+
+        doReturn(MockModels.getInstance().getKinesisPartitions(4)).when(kinesisLookupService).getTopicPartitionList(any());
+
+        // Execute
+        kinesisLookupService.updateOffsets(stream.getSourceConfig());
+
+        // Verify
+        List<PartitionOffsetsDTO> partitionOffsetsDTOList =
+                ((KinesisStreamSourceConfig)stream.getSourceConfig()).getKinesisConsumerConfigDTO().getShardSequenceNumbers();
+        assertEquals(4, partitionOffsetsDTOList.size());
     }
 
     private static AmazonKinesis getMockedAmazonKinesisClient(AWSCredentialsProvider awsCredentialsProvider) {
