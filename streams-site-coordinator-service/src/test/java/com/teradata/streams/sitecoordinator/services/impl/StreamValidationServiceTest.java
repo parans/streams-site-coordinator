@@ -303,6 +303,56 @@ class StreamValidationServiceTest {
 		assertEquals(0,rftrd.getScale());
 	}
 
+	@Test
+	void testValidateTranslationRulesAgainstTableColumnInfo_user_set_min_max_lengths() throws InvalidConfigException {
+		
+		// VARCHAR
+		List<RecordFieldTranslationRuleDTO> rules = new ArrayList<>();
+
+		RecordFieldTranslationRuleDTO rule = new RecordFieldTranslationRuleDTO("NAME","VARCHAR",true,null);
+		RecordFieldTranslationRuleDTO rule1 = new RecordFieldTranslationRuleDTO("int","INTEGER",true,null);
+		RecordFieldTranslationRuleDTO rule2 = new RecordFieldTranslationRuleDTO("dec","DECIMAL",true,null);
+
+		rules.add(rule);
+		rules.add(rule1);
+		rules.add(rule2);
+
+		List<DBTableColumnMetadata> columns = new ArrayList<>();
+		columns.add(new DBTableColumnMetadata("NAME", "VARCHAR", 12, false, 0, 0, 20));
+		columns.add(new DBTableColumnMetadata("int", "INTEGER", 4, true, 10, 0, 7));
+		columns.add(new DBTableColumnMetadata("dec", "DECIMAL", 3, true, 4, 2, 9));
+
+		// test: rule with no min/max len; field is 20; expect: max:20, min:null
+		StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream", columns, rules);
+		assertEquals(20,rule.getMaxLength());
+		assertEquals(null,rule.getMinLength());
+
+		// no values were explicitly set - pull them to db info
+		assertEquals(7,rule1.getMaxLength());
+		assertEquals(9,rule2.getMaxLength());
+
+		rules.clear();
+		rule = new RecordFieldTranslationRuleDTO("NAME","VARCHAR",true,12);
+		rule.setMinLength(5);
+		rule.setMaxLength(10);
+		rules.add(rule);
+
+		rule1 = new RecordFieldTranslationRuleDTO("int","INTEGER",true,3);
+		rule2 = new RecordFieldTranslationRuleDTO("dec","DECIMAL",true,5);
+		rules.add(rule1);
+		rules.add(rule2);
+
+		// test: rule with min:5 and max:10; field is 20; expect: max:10, min:5
+		StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream", columns, rules);
+		// respect settings in the rules values
+		assertEquals(10,rule.getMaxLength());
+		assertEquals(5,rule.getMinLength());
+
+		// values should be equal to db settings
+		assertEquals(3,rule1.getMaxLength());
+		assertEquals(5,rule2.getMaxLength());
+	}
+
 	@InjectMocks
 	StreamValidationService streamValidationService;
 
