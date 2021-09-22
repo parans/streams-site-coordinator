@@ -164,15 +164,19 @@ public class StreamStatus {
      */
     public void setRecordsExportedTimestamp(long recordsExportedTimestamp) {
         workerToStreamStats.forEach((workerId, pair) -> {
-            // Update stats for current export, then update overall stream stats
-            pair.getRight().setExportFinishedTimestamp(recordsExportedTimestamp);
-            // The left side is null if this in the first export
-            if (pair.getLeft() == null) {
-                pair.setLeft(pair.getRight());
-            } else {
-                pair.setLeft(StreamStatistics.averageStats(pair.getLeft(), pair.getRight()));
+            // Current stats may be null for a worker if it didn't export any records during the Insert Select. This
+            // sometimes happens with multiple workers consuming data from an almost empty topic/partition. 
+            if (pair.getRight() != null) {
+                // Update stats for current export, then update overall stream stats
+                pair.getRight().setExportFinishedTimestamp(recordsExportedTimestamp);
+                // The left side is null if this in the first export
+                if (pair.getLeft() == null) {
+                    pair.setLeft(pair.getRight());
+                } else {
+                    pair.setLeft(StreamStatistics.averageStats(pair.getLeft(), pair.getRight()));
+                }
+                pair.setRight(null);
             }
-            pair.setRight(null);
         });
     }
 

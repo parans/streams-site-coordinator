@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class StreamStatusTest {
@@ -119,6 +120,30 @@ class StreamStatusTest {
         assertEquals(5000, streamStatus.getMaxLatencyMs());
         assertEquals(751, streamStatus.getThroughput());
         assertEquals(1032, streamStatus.getAverageLatencyMs());
+    }
+    
+    @Test
+    void testSetRecordsExportedTimestampDoesNotThrowExceptionWithMultipleWorkers() {
+        StreamStatus streamStatus = new StreamStatus();
+        String worker1 = "worker1";
+        String worker2 = "worker2";
+        
+        Instant oldestTimestamp = Instant.ofEpochMilli(1632343441000L);
+        Instant averageTimestamp = oldestTimestamp.plusSeconds(3);
+        int recordsExported = 1000;
+        streamStatus.updateLatencyStats(worker1, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                recordsExported);
+        streamStatus.updateLatencyStats(worker2, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                recordsExported);
+        
+        Instant finishedTimestamp = averageTimestamp.plusSeconds(2);
+        streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli());
+        
+        // Run another export where one worker doesn't transfer records and verify an NPE isn't thrown
+        streamStatus.updateLatencyStats(worker1, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                500);
+        
+        assertDoesNotThrow(() -> streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli()));
     }
 
 }
