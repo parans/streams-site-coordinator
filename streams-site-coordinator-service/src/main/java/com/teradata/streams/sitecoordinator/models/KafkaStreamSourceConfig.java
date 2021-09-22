@@ -37,6 +37,11 @@ public class KafkaStreamSourceConfig extends StreamSourceConfig {
 	}
 
 	@Override
+	public String getTopicName() {
+		return consumerConfig.getTopicName();
+	}
+
+	@Override
 	public StreamSourceConfig copy() {
 		KafkaStreamSourceConfig kafkaStreamSourceConfig = null;
 		try {

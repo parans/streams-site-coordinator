@@ -36,6 +36,11 @@ public class KinesisStreamSourceConfig extends StreamSourceConfig {
     }
 
     @Override
+    public String getTopicName() {
+        return kinesisConsumerConfigDTO.getStreamName();
+    }
+
+    @Override
     public StreamSourceConfig copy() {
         KinesisStreamSourceConfig kinesisStreamSourceConfig = null;
         try {

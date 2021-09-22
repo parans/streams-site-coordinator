@@ -40,6 +40,7 @@ public abstract class StreamSourceConfig {
 		return plist;
 	}
 
+	public abstract String getTopicName();
 
 	public abstract StreamSourceConfig copy();
 }

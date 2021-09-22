@@ -6,8 +6,8 @@ import java.util.Map;
 import java.sql.SQLException;
 import java.sql.Connection;
 
-import com.teradata.streams.sitecoordinator.models.KafkaStreamSourceConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.StreamSourceConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -64,14 +64,14 @@ public class QueryBandBuilder {
         this();
 
         // we may want to revisit/augment this 'Kafka' specific aspects when 'Kinesis' comes online
-        KafkaStreamSourceConfig kafka = (KafkaStreamSourceConfig) stream.getSourceConfig();
-        String topic = kafka.getConsumerConfig().getTopicName();
+        StreamSourceConfig streamSourceConfig = stream.getSourceConfig();
+        String topic = streamSourceConfig.getTopicName();
 
         add(VS_STREAM_ID, stream.getId());
 
         // todo: consider setting VS_STREAM_NAME value, once it becomes available
 
-        add(VS_SOURCE, kafka.getConnectionConfig().getSystemName());
+        add(VS_SOURCE, streamSourceConfig.getSystemType().toString());
         add(VS_TOPIC, topic);
     }
 
