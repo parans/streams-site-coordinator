@@ -67,7 +67,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${site-coordinator.site.launchType:EC2}")
     private String ecsLaunchType;
     
-    @Value("${site-coordinator.site.worker.cpus:2048}")
+    @Value("${site-coordinator.site.worker.cpus:1024}")
     private String cpus;
     
     @Value("${site-coordinator.site.worker.memory:2048}")
