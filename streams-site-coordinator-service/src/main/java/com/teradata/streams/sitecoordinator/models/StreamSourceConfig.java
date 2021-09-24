@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
@@ -40,6 +41,7 @@ public abstract class StreamSourceConfig {
 		return plist;
 	}
 
+	@JsonIgnore
 	public abstract String getTopicName();
 
 	public abstract StreamSourceConfig copy();
