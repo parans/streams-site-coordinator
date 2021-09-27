@@ -203,8 +203,8 @@ class StreamValidationServiceTest {
 		// define table (metadata)
 		List<DBTableColumnMetadata> metadata = new ArrayList<>();
 		metadata.add(new DBTableColumnMetadata("Decimal", "DECIMAL", 3, true, 6, 3, 0));
-		metadata.add(new DBTableColumnMetadata("Dec",     "DEC",     3, true, 6, 3, 0));
-		metadata.add(new DBTableColumnMetadata("Numeric", "NUMERIC", 3, true, 6, 3, 0));
+		metadata.add(new DBTableColumnMetadata("Dec",     "DECIMAL",     3, true, 6, 3, 0));
+		metadata.add(new DBTableColumnMetadata("Numeric", "DECIMAL", 3, true, 6, 3, 0));
 		metadata.add(new DBTableColumnMetadata("Number",  "NUMBER",  3, true, 6, 3, 0));
 		metadata.add(new DBTableColumnMetadata("Big",     "NUMBER",  3, true, null, 3, 0));
 		metadata.add(new DBTableColumnMetadata("Star",     "NUMBER",  3, true,-128, 3, 0));
@@ -221,7 +221,7 @@ class StreamValidationServiceTest {
 		}
 
 		{
-			RecordFieldTranslationRuleDTO rule = new RecordFieldTranslationRuleDTO("Dec", "DEC", true, 20);
+			RecordFieldTranslationRuleDTO rule = new RecordFieldTranslationRuleDTO("Dec", "DECIMAL", true, 20);
 			rule.setMinValue("-1000");
 			List<RecordFieldTranslationRuleDTO> rules = Collections.singletonList(rule);
 
@@ -234,7 +234,7 @@ class StreamValidationServiceTest {
 		}
 
 		{
-			RecordFieldTranslationRuleDTO rule = new RecordFieldTranslationRuleDTO("Numeric","NUMERIC",true,20);
+			RecordFieldTranslationRuleDTO rule = new RecordFieldTranslationRuleDTO("Numeric","DECIMAL",true,20);
 			rule.setMaxValue("9999999");
 			List<RecordFieldTranslationRuleDTO> rules = Collections.singletonList(rule);
 
