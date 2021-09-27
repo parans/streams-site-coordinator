@@ -15,6 +15,7 @@ import org.mockito.Mockito;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -114,7 +115,7 @@ class IngestWorkerConsumeActionTest {
 
         KinesisConsumerConfigDTO actionConsumerConfig =
                 ((KinesisStreamSourceConfig) action.getStreamSourceConfig()).getKinesisConsumerConfigDTO();
-        assertEquals(Instant.parse("2016-04-04T19:58:46.480Z"), actionConsumerConfig.getSequenceTimestamp());
+        assertEquals("2016-04-04T19:58:46.480Z", actionConsumerConfig.getSequenceTimestamp().toInstant().toString());
 
         assertTrue(action.getEnableErrorRecords());
     }
@@ -139,7 +140,7 @@ class IngestWorkerConsumeActionTest {
 
         KinesisConsumerConfigDTO actionConsumerConfig =
                 ((KinesisStreamSourceConfig) action.getStreamSourceConfig()).getKinesisConsumerConfigDTO();
-        assertEquals(Instant.parse("2016-04-04T19:58:46.480Z"), actionConsumerConfig.getSequenceTimestamp());
+        assertEquals("2016-04-04T19:58:46.480Z", actionConsumerConfig.getSequenceTimestamp().toInstant().toString());
 
         assertFalse(action.getEnableErrorRecords());
     }
@@ -164,7 +165,7 @@ class IngestWorkerConsumeActionTest {
 
         KinesisConsumerConfigDTO actionConsumerConfig =
                 ((KinesisStreamSourceConfig) action.getStreamSourceConfig()).getKinesisConsumerConfigDTO();
-        assertEquals(Instant.parse("2016-04-04T19:58:46.480Z"), actionConsumerConfig.getSequenceTimestamp());
+        assertEquals("2016-04-04T19:58:46.480Z", actionConsumerConfig.getSequenceTimestamp().toInstant().toString());
 
         KinesisConnectionConfigDTO actionConnectionConfig =
                 ((KinesisStreamSourceConfig) action.getStreamSourceConfig()).getKinesisConnectionConfigDTO();
