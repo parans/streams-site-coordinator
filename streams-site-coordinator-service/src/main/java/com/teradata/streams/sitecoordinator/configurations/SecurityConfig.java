@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.configurations;
 
 import com.teradata.streams.sitecoordinator.advices.RestAuthenticationEntryPoint;
 import com.teradata.streams.sitecoordinator.interceptors.CustomJwtAuthenticationConverter;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -12,7 +13,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.MessageDigestPasswordEncoder;
 
 @EnableWebSecurity
 @EnableGlobalMethodSecurity(prePostEnabled = true, securedEnabled = true, proxyTargetClass = true)
@@ -30,6 +31,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
 
         @Autowired
         private RestAuthenticationEntryPoint restAuthenticationEntryPoint;
+
 
        /**
         * Ignore security:
@@ -52,13 +54,15 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
          * -----------------------------------------------
          * Validates user provided credentials against the in-memory username/password configured here.
          * Note: The password must be encoded with BCryptPasswordEncoder before storing it in the secrets manager.
-         * Spring security 5 does not recommend storing passwords in plain text. NoOpPasswordEncoder is thus deprecated.
-         * For more info: @see https://www.baeldung.com/spring-security-5-default-password-encoder
+         * 
+         * Encode passwords using a SHA-256 hash.  This is a tradeoff between performance and security
+         * since password checks from the Ingest Workers are done quite often.  See STREAMING-1529 for more details.
          */
         @Override
+        @SuppressWarnings("deprecation")
         public void configure(AuthenticationManagerBuilder auth) throws Exception {
             auth.inMemoryAuthentication()
-                    .passwordEncoder(new BCryptPasswordEncoder())
+                    .passwordEncoder(new MessageDigestPasswordEncoder("SHA-256"))
                     .withUser(serviceUserName)
                     .password(encodedServiceUserPassword)
                     .roles("WORKER");
