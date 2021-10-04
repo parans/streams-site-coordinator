@@ -4,7 +4,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
-import java.util.Date;
+import java.time.Instant;
 import java.util.List;
 
 @Schema(
@@ -38,7 +38,7 @@ public class KinesisConsumerConfigDTO {
             description = "The time stamp of the data record from which to start reading. Used with shard iterator " +
                     "type AT_TIMESTAMP. A time stamp is the Unix epoch date with precision in milliseconds",
             example = "2016-04-04T19:58:46.480Z")
-    private Date sequenceTimestamp;
+    private Instant sequenceTimestamp;
 
     @Override
     public String toString() {
@@ -76,11 +76,11 @@ public class KinesisConsumerConfigDTO {
         this.shardSequenceNumbers = shardSequenceNumbers;
     }
 
-    public Date getSequenceTimestamp() {
+    public Instant getSequenceTimestamp() {
         return sequenceTimestamp;
     }
 
-    public void setSequenceTimestamp(Date sequenceTimestamp) {
+    public void setSequenceTimestamp(Instant sequenceTimestamp) {
         this.sequenceTimestamp = sequenceTimestamp;
     }
 }
