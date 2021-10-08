@@ -204,6 +204,7 @@ pipeline {
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
                                     ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
                                     ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
@@ -226,6 +227,7 @@ pipeline {
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
                                     ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
                                     ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
