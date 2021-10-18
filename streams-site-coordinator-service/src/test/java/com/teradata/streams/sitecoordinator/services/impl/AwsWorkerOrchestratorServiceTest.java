@@ -44,6 +44,7 @@ import static org.mockito.Mockito.*;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public class AwsWorkerOrchestratorServiceTest {
 
+    private static final String WORKER_PREFIX = "streams-worker-";
     public static AmazonECS amazonEcs = Mockito.mock(AmazonECS.class);
     
     private Stream stream;
@@ -723,7 +724,7 @@ public class AwsWorkerOrchestratorServiceTest {
         when(stream.getId()).thenReturn("stream12345");
         
         UpdateServiceRequest updateServiceRequest = new UpdateServiceRequest().withCluster("")
-                .withDesiredCount(0).withService("stream12345");
+                .withDesiredCount(0).withService(WORKER_PREFIX.concat("stream12345"));
         when(amazonEcs.updateService(updateServiceRequest))
                 .thenThrow(ServiceNotActiveException.class);
         
@@ -780,7 +781,7 @@ public class AwsWorkerOrchestratorServiceTest {
         when(stream.getId()).thenReturn("doesNotExist");
 
         UpdateServiceRequest updateServiceRequest = new UpdateServiceRequest().withCluster("")
-                .withDesiredCount(0).withService("doesNotExist");
+                .withDesiredCount(0).withService(WORKER_PREFIX.concat("doesNotExist"));
         UpdateServiceResult updateServiceResult = Mockito.mock(UpdateServiceResult.class);
 
         SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
@@ -790,7 +791,8 @@ public class AwsWorkerOrchestratorServiceTest {
         
         when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_OK);
         
-        DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest().withService("doesNotExist")
+        DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest().withService(
+                WORKER_PREFIX.concat("doesNotExist"))
                 .withCluster("").withForce(true);
         when(amazonEcs.deleteService(deleteServiceRequest))
                 .thenThrow(ServiceNotFoundException.class);

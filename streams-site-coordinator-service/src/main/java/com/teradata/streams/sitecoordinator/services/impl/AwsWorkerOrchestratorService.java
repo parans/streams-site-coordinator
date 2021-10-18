@@ -145,6 +145,8 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private static final String IDEMPOTENCY_ERROR = "idempotent";
 
     public static final String IW_TASK = "ingest-worker";
+
+    public static final String WORKER_PREFIX = "streams-worker";
     
     private static final String SITE_COORDINATOR_URL_ENV = "SITE_COORDINATOR_URL"; 
     
@@ -322,8 +324,12 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     }
     
     private String taskDefinitionName(String streamId) {
-        return streamId.concat("-").concat(IW_TASK);
+        return WORKER_PREFIX.concat("-").concat(streamId);
     }
+    private String serviceName(String streamId) {
+        return WORKER_PREFIX.concat("-").concat(streamId);
+    }
+
     
     private TaskDefinition createIngestWorkerTaskDefinition(Stream stream,
             ContainerDefinition ingestWorkerContainerDefinition) throws WorkerOrchestratorException {
@@ -382,12 +388,17 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                 .withBase(capacityProviderBase)
                 .withWeight(capacityProviderWeight);
 
+        PlacementStrategy placementStrategy = new PlacementStrategy()
+                .withType(PlacementStrategyType.Binpack)
+                .withField("cpu");
+
         CreateServiceRequest csr = new CreateServiceRequest()
-                .withServiceName(streamId)
+                .withServiceName(serviceName(streamId))
                 .withCluster(ecsCluster)
                 .withDesiredCount(stream.getStreamAllocationPlan().numberOfWorkers())
                 .withTaskDefinition(taskDefinition.getFamily())
-                .withCapacityProviderStrategy(capacityProviderStrategyItem);
+                .withCapacityProviderStrategy(capacityProviderStrategyItem)
+                .withPlacementStrategy(placementStrategy);
 
         csr.setTags(createWorkerTags(streamId));
 
@@ -431,7 +442,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         int retries = 120;
         ListTasksRequest listTasksRequest = new ListTasksRequest()
                 .withCluster(ecsCluster)
-                .withServiceName(streamId)
+                .withServiceName(serviceName(streamId))
                 .withDesiredStatus(desiredStatus);
         ListTasksResult result = null;
         while (true) {
@@ -500,7 +511,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     public void destroyWorkers(String streamId) throws WorkerOrchestratorException {
 
         UpdateServiceRequest req = new UpdateServiceRequest().withCluster(ecsCluster)
-                .withDesiredCount(0).withService(streamId);
+                .withDesiredCount(0).withService(serviceName(streamId));
 
         UpdateServiceResult updateResult = null;
         try {
@@ -532,7 +543,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         // running in the task. This results in a SIGTERM and a 30-second timeout, after which SIGKILL is sent and the containers are forcibly stopped. If the container handles the SIGTERM gracefully and exits within 30 seconds from receiving it, no SIGKILL is sent.
         // source https://sdk.amazonaws.com/java/api/latest/software/amazon/awssdk/services/ecs/EcsClient.html#deleteService-java.util.function.Consumer-
         DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest()
-                .withService(streamId).withCluster(ecsCluster).withForce(true);
+                .withService(serviceName(streamId)).withCluster(ecsCluster).withForce(true);
 
         DeleteServiceResult deleteResult = null;
         try {
