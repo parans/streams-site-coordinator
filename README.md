@@ -9,12 +9,6 @@ Project layout:
 - common: code common to the project
 - client: client API stubs
 - service: the actual service
-  
-  Setup your local Git Hooks to make use of commit-msg lint checker on each commit:
-
-```sh
-git config core.hooksPath .githooks
-```
 
 ## Contribution Guidelines
 
@@ -22,9 +16,24 @@ git config core.hooksPath .githooks
 
 ### Commit Message Format
 
-The **first commit message** included in a PR should follow the *Conventional Commit* format and include the corresponding *JIRA number*.
+The **first commit message** included in a PR should follow the **Conventional Commit** format and include the corresponding **JIRA number**.
 
-Ref: [Conventional Commit Spec](https://www.conventionalcommits.org/en/v1.0.0/)
+When you squash and merge your changes, ensure the **first commit message** is used for the squashed commit message
+
+---
+
+References
+
+- `.githooks/commit-msg` for details on valid types and length
+- [Conventional Commit Spec](https://www.conventionalcommits.org/en/v1.0.0/)
+
+---
+
+Setup your local Git Hooks to make use of commit-msg lint checker on each commit:
+
+```sh
+git config core.hooksPath .githooks
+```
 
 ## Maven Developer Guide
 

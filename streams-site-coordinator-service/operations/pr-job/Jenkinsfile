@@ -32,6 +32,13 @@ pipeline {
                 ])
             }
         }
+        stage('Commit Lint') {
+            steps {
+                sh '''
+                    bash streams-site-coordinator-service/operations/pr-job/commitLint.sh
+                '''
+            }
+        }
         stage('Run Unit Tests') {
             steps {
                 sh '''

@@ -6,7 +6,7 @@
 # 3. conventional commit format is followed
 
 convetional_commit_regex="^(build|chore|ci|docs|feat|fix|perf|refactor|revert|test)(\([a-z \-]+\))?!?: .+$"
-convetional_commit_max_length=$((72-7)) # keep some space for PR number e.g. (#1234)
+convetional_commit_max_length=65 # keep some space for PR number e.g. (#1234) - 72 is git header length limit
 jira_issue_regex='([a-zA-Z]+-[0-9]+)'
 
 # extracts all matches on provided string ($1) against provided regex ($2)
@@ -18,32 +18,51 @@ global_rematch() {
     done
 }
 
-# get the commit message (the parameter we're given is just the path to the
-# temporary file which holds the message).
-commit_message=$(cat "$1")
+if [[ "$1" == *"git/COMMIT_EDITMSG"* ]]; then
+  # get the commit message (the parameter we're given is just the path to the
+  # temporary file which holds the message).
+  commit_message=$(cat "$1")
+  # do not fail local commit msg check regardless
+  failed_return_code=0
+else
+  # the commit message is in the parameter we're given
+  commit_message=$1
+  # fail when validation fails - used for commit lint check
+  failed_return_code=1
+fi
+
+echo Commit message: $commit_message
 
 # find JIRA issue(s) referenced in this commit and ensure at least one is present
-jiraIssues=$(global_rematch "$commit_message" "$jira_issue_regex")
+jira_issues=$(global_rematch "$commit_message" "$jira_issue_regex")
 # remove last character from string (comma)
-jiraIssues=${jiraIssues%?}
-if [[ $jiraIssues == '' ]]
-then
-  echo "***A valid Jira issue number must be included anywhere in the commit message in the following format: ([a-zA-Z]+-[0-9]+)"
-fi
+jira_issues=${jira_issues%?}
 
 # check the commit message is a conventional commit and within the max length limit
 IFS=$'\n' read -rd '' -a y <<<"$commit_message"
 commit_message_header=${y[0]}
-if [[ "$commit_message" =~ $convetional_commit_regex && ${#commit_message_header} -le $convetional_commit_max_length ]]; then
-   echo -e "Commit message meets Conventional Commit standards..."
-   exit 0
+if [[ "$commit_message" =~ $convetional_commit_regex && ${#commit_message_header} -le $convetional_commit_max_length && $jira_issues != '' ]]; then
+  # commit message is valid
+  echo -e "Commit message meets Conventional Commit standards and includes a JIRA issue..."
+  exit 0
 fi
 
-# this is not a conventional commit or commit message is too long..
-echo "***The commit message does not meet the Conventional Commit standard***"
-echo "current commit message: '${commit_message_header}'"
-echo "length: ${#commit_message_header}, max length is: ${convetional_commit_max_length}"
-echo "An example of a valid message is: "
-echo "  feat(login): add the 'remember me' button"
-echo "More details at: https://www.conventionalcommits.org/en/v1.0.0/#summary"
-exit 0
+# commit message failed validation (jira issues missing and/or not valid conventional commit)
+
+if [[ $jira_issues == '' ]]; then
+  # jira issue is missing
+  echo "***A valid Jira issue number must be included anywhere in the commit message in the following format: ([a-zA-Z]+-[0-9]+)" 
+fi
+
+if [[ ! "$commit_message" =~ $convetional_commit_regex || ! ${#commit_message_header} -le $convetional_commit_max_length ]]; then
+  # this is not a conventional commit or commit message is too long..
+  echo "***The commit message does not meet the Conventional Commit standard***"
+  echo "Current commit message: '${commit_message_header}'"
+  echo "Commit message regex: '${convetional_commit_regex}'"
+  echo "Max length: ${convetional_commit_max_length}, current length: ${#commit_message_header}, "
+  echo "An example of a valid message is: "
+  echo "feat(login): add the 'remember me' button"
+  echo "More details at: https://www.conventionalcommits.org/en/v1.0.0/#summary"
+fi
+
+exit $failed_return_code
