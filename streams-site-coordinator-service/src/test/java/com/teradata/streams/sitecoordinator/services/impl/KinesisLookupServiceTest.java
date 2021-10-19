@@ -276,7 +276,7 @@ class KinesisLookupServiceTest {
         List<PartitionOffsetsDTO> partitionOffsetsDTOList =
                 ((KinesisStreamSourceConfig)stream.getSourceConfig()).getKinesisConsumerConfigDTO().getShardSequenceNumbers();
         assertEquals(2, partitionOffsetsDTOList.size());
-        assertEquals(null, partitionOffsetsDTOList.get(0).getStartOffset());
+        assertEquals("-1", partitionOffsetsDTOList.get(0).getStartOffset());
     }
 
     @Test

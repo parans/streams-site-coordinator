@@ -103,18 +103,18 @@ public class KinesisLookupService implements EventStreamingSystemService {
                 }
             }
         }
-        // If user started the stream first time, offset for all shards will be set to null.
+        // If user started the stream first time, offset for all shards will be set to -1.
         // So user will use user provided shard iterator type instead of AFTER_SEQUENCE_NUMBER
         // Similarly,
         // If new shard has been added after stream stopped last time,
-        // offset for that will be passed as null and based on that IW will use user provided
+        // offset for that will be passed as -1 and based on that IW will use user provided
         // shard iterator.
         //
         for (String shardId : partitionList) {
             if (!partitionOffsetsDTOMap.containsKey(shardId)) {
                 PartitionOffsetsDTO partitionOffsetsDTO = new PartitionOffsetsDTO();
                 partitionOffsetsDTO.setPartition(shardId);
-                partitionOffsetsDTO.setStartOffset(null);
+                partitionOffsetsDTO.setStartOffset("-1");
                 partitionOffsetsDTOMap.put(shardId, partitionOffsetsDTO);
             }
         }
