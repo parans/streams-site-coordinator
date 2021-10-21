@@ -38,6 +38,7 @@ pipeline {
                         -Dartifactory.username=${STREAMS_SERVICE_CRED_USR} \
                         -Dartifactory.password=${ARTIFACTORY_API_KEY} \
                         -Dserver.ssl.enabled=true \
+                        -Dhttp.keepAlive=false \
                         -Dserver.ssl.key-store-password=$(aws secretsmanager get-secret-value \
                         --secret-id /vantage-streams/keystore-password | jq '.SecretString' | tr -d '"') \
                         -Dsonar.jacoco.reportPath=streams-api-service/target/jacoco.exec \
