@@ -44,9 +44,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         public void configure(WebSecurity web)  {
             web.ignoring().antMatchers(
                     "/v3/api-docs/**",
-                    "/swagger-ui.html/**",
-                    "/swagger-ui/**",
-                    "/actuator/**"); // TODO: secure actuator endpoint
+                    "/streams-site-coordinator/swagger-ui.html/**",
+                    "/streams-site-coordinator/swagger-ui/**",
+                    "/streams-site-coordinator/actuator/**"); // TODO: secure actuator endpoint
         }
 
         /**
