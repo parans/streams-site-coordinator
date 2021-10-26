@@ -33,8 +33,11 @@ public class CustomJwtAuthenticationConverter implements Converter<Jwt, Abstract
     private Collection<? extends GrantedAuthority> extractAuthorities(final Jwt jwt) {
 
         String sub = jwt.getClaim(serviceUserStandardSubjectClaim);
-
-        return Collections.singletonList(this.mapAuthorities(sub));
+        GrantedAuthority grantedAuthority = this.mapAuthorities(sub);
+        if (grantedAuthority == null) {
+            return Collections.emptyList();
+        }
+        return Collections.singletonList(grantedAuthority);
     }
 
     private SimpleGrantedAuthority mapAuthorities(String sub) {
