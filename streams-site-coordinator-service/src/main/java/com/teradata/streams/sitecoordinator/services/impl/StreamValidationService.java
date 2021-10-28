@@ -51,7 +51,7 @@ public class StreamValidationService {
     @Value("${site-coordinator.stream.db.foreign-server-database:TD_SERVER_DB}")
     private String foreignServerDatabase;
 
-    @Value("${site-coordinator.stream.db.foreign-server-table:stream_server}")
+    @Value("${site-coordinator.stream.db.foreign-server:stream_server}")
     private String foreignServerTable;
 
 

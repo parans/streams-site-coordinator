@@ -66,7 +66,7 @@ public class TaskQueue {
             ingestTask = readyQueue.poll();
         }
         long endTime = System.currentTimeMillis();
-        logger.debug("poll() - time(ms):{}", endTime - startTime);
+        logger.trace("poll() - time(ms):{}", endTime - startTime);
         return ingestTask;
     }
 
