@@ -368,7 +368,7 @@ class StreamValidationServiceTest {
 	@Test
 	void testValidateAccessToForeignServer_foreignServerExists_success() throws InvalidConfigException {
 		when(systemMetadataService.getSqleTables(any(TeradataConnectionConfDTO.class), any(String.class),
-				any(), any())).thenReturn(Arrays.asList("stream_server"));
+				any(), any())).thenReturn(Arrays.asList("stream_server", "pravah_server"));
 
 		ReflectionTestUtils.setField(streamValidationService, "foreignServerDatabase", "TD_SERVER_DB");
 		ReflectionTestUtils.setField(streamValidationService, "foreignServerTable", "stream_server");
@@ -398,7 +398,7 @@ class StreamValidationServiceTest {
 	@Test
 	void testValidateAccessToForeignServer_invalidForeignServerExists_shouldThrowException() throws InvalidConfigException {
 		when(systemMetadataService.getSqleTables(any(TeradataConnectionConfDTO.class), any(String.class),
-				any(), any())).thenReturn(Arrays.asList("streaming_server"));
+				any(), any())).thenReturn(Arrays.asList("streaming_server", "pravah_server"));
 
 		ReflectionTestUtils.setField(streamValidationService, "foreignServerDatabase", "TD_SERVER_DB");
 		ReflectionTestUtils.setField(streamValidationService, "foreignServerTable", "stream_server");

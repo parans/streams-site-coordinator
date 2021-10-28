@@ -25,6 +25,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
+import java.text.MessageFormat;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -255,9 +256,12 @@ public class StreamValidationService {
         List<String> foreignServerTables = systemMetadataService.getSqleTables(stream.getDatabaseConnectionConf(),
                 foreignServerDatabase, TeradataSQLEConstants.AccessRight.RETRIEVE_OR_SELECT,
                 TeradataSQLEConstants.TableKind.FOREIGN_SERVER_OBJECT);
+        logger.trace("User has SELECT privileges on the following foreign tables: {}", foreignServerTables);
 
-        if (foreignServerTables.isEmpty() || !foreignServerTables.get(0).equals(foreignServerTable)) {
-            throw new InvalidConfigException("Failed to validate access to Foreign Server Table");
+        if (!foreignServerTables.contains(foreignServerTable)) {
+            String errorMessage = MessageFormat.format("Failed to validate access to Foreign Server Table - {0}",
+                    foreignServerTable);
+            throw new InvalidConfigException(errorMessage);
         }
     }
 
