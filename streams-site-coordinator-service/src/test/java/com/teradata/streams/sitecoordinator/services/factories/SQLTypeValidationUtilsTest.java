@@ -7,7 +7,6 @@ import com.teradata.streams.sitecoordinator.services.utils.SQLTypeValidationUtil
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
@@ -28,7 +27,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -43,7 +42,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setRuleValid(true);
         dto.setDataType("BYTEINT");
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -62,7 +61,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -79,7 +78,7 @@ public class SQLTypeValidationUtilsTest {
 
         dto.setMinValue(min);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -94,7 +93,7 @@ public class SQLTypeValidationUtilsTest {
 
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -111,7 +110,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("intCol", "BYTEINT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -131,7 +130,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -146,7 +145,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setRuleValid(true);
         dto.setDataType("FLOAT");
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -165,7 +164,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -182,7 +181,7 @@ public class SQLTypeValidationUtilsTest {
 
         dto.setMinValue(min);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -197,7 +196,7 @@ public class SQLTypeValidationUtilsTest {
 
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -214,7 +213,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("floatCol", "FLOAT", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -229,7 +228,7 @@ public class SQLTypeValidationUtilsTest {
         RecordFieldTranslationRuleDTO dto = getBigDecimalRecordTranslationDTO();
         dto.setRuleValid(true);
         dto.setMinValue("-2E308");
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("decimalCol", "NUMBER", null, null, 38, 0, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("decimalCol", "NUMBER", null, null, 38, 0, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
 
@@ -242,7 +241,7 @@ public class SQLTypeValidationUtilsTest {
         RecordFieldTranslationRuleDTO dto = getBigDecimalRecordTranslationDTO();
         dto.setRuleValid(true);
         dto.setMaxValue("2E308");
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("decimalCol", "NUMBER", null, null, 38, 0, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("decimalCol", "NUMBER", null, null, 38, 0, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
 
@@ -255,7 +254,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setRuleValid(true);
         dto.setMinValue("2");
         dto.setMaxValue("1");
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("decimalCol", "NUMBER", null, null, 38, 0, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("decimalCol", "NUMBER", null, null, 38, 0, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
 
@@ -286,7 +285,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -300,7 +299,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setRuleValid(true);
         dto.setDataType("DATE");
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null,null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -321,7 +320,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -342,7 +341,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
 
@@ -360,7 +359,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("dateCol", "DATE", null, null, null, null, null,null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -380,7 +379,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -394,7 +393,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setRuleValid(true);
         dto.setDataType("TIME");
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -416,7 +415,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -441,7 +440,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -459,7 +458,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -473,7 +472,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setRuleValid(true);
         dto.setDataType("TIME_WITH_TIME_ZONE");
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -495,7 +494,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -520,7 +519,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -540,7 +539,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -554,7 +553,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setRuleValid(true);
         dto.setDataType("TIMESTAMP");
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -579,7 +578,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -603,7 +602,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());
@@ -623,7 +622,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
         assertTrue(dto.isRuleValid());
@@ -639,7 +638,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setRuleValid(true);
         dto.setDataType("TIMESTAMP_WITH_TIME_ZONE");
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -661,7 +660,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertTrue(isValid);
 
@@ -683,7 +682,7 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
-        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
         assertFalse(dto.isRuleValid());

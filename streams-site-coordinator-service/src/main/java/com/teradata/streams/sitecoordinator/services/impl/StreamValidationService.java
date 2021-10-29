@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.common.TeradataDataTypeUtils;
 import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
@@ -23,23 +24,16 @@ import org.springframework.stereotype.Service;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.text.MessageFormat;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 public class StreamValidationService {
     private static final Logger logger = LoggerFactory.getLogger(StreamValidationService.class);
-
-    private static final Set<String> SQL_TYPES_WITH_VAR_LENGTH = new HashSet<>(
-            Arrays.asList("CHAR", "VARCHAR","LONGVARCHAR","VARBINARY","LONGVARBINARY"));
 
     @Autowired
     private DBConnectionPool databaseConnectionPool;
@@ -65,57 +59,54 @@ public class StreamValidationService {
     public List<DBTableColumnMetadata> getTableColumnMetadata(Stream stream, String tableName) throws InvalidConfigException {
         String databaseName = AbstractIngestQueryManagerImpl.escapeObjectName(stream.getTargetTableConf().getDatabaseName());
         String queryTableName = AbstractIngestQueryManagerImpl.escapeObjectName(tableName);
-        ResultSetMetaData rsMetadata;
+
         Map<String, DBTableColumnMetadata> columnMetadataMap = new HashMap<>();
-        // @TODO [https://jira.td.teradata.com/jira/browse/STREAMING-248] Revisit the logic to lookup the Table Columns
-        // @TODO https://jira.td.teradata.com/jira/browse/STREAMING-1136 new jira to track this issue
-        String selectQuery = String.format("Select * from %s.%s", databaseName, queryTableName);
+        // for more details on help method and how its being mapped to different types look at 
+        // https://teraworks.teradata.com/pages/viewpage.action?spaceKey=TDMCLOUD&title=STREAMING-1136+Investigation
         String helpTableQuery = String.format("help table %s.%s", databaseName, queryTableName);
         String primaryIndexQuery = String.format("select ColumnName from DBC.IndicesV where uniqueflag='Y' and DatabaseName='%s' and TableName='%s'", stream.getTargetTableConf().getDatabaseName(), tableName);
-        logger.info("Fetching result sets. selectQuery: {}, helpTableQuery: {}, primaryIndexQuery: {}", selectQuery, helpTableQuery, primaryIndexQuery);
+        logger.debug("Fetching result sets , helpTableQuery: {}, primaryIndexQuery: {}", helpTableQuery, primaryIndexQuery);
         try (Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
                 stream.getDatabaseConnectionConf());
-             PreparedStatement preparedStatement1 = connection.prepareStatement(selectQuery);
-             PreparedStatement preparedStatement2 = connection.prepareStatement(helpTableQuery);
+             PreparedStatement helpQueryStatement = connection.prepareStatement(helpTableQuery);
              PreparedStatement primaryIndexPreparedStatement = connection.prepareStatement(primaryIndexQuery);
         ) {
-            preparedStatement1.setMaxRows(0);
-            try (ResultSet selectStarResultSet = preparedStatement1.executeQuery();
-                 ResultSet helpTableResultSet = preparedStatement2.executeQuery();
+            try (ResultSet helpTableResultSet = helpQueryStatement.executeQuery();
                  ResultSet primaryIndexResultSet = primaryIndexPreparedStatement.executeQuery()) {
-                selectStarResultSet.next();
-                // Get Resultset metadata to get Column definitions
-                rsMetadata = selectStarResultSet.getMetaData();
-                logger.info("Got result set with column count {}", rsMetadata.getColumnCount());
-                for (int i = 1; i <= rsMetadata.getColumnCount(); i++) {
-                    String columnName = rsMetadata.getColumnName(i);
-                    String columnSQLType = rsMetadata.getColumnTypeName(i);
-                    int columnSQLTypeCode = rsMetadata.getColumnType(i);
-                    int columnPrecision = rsMetadata.getPrecision(i);
-                    int columnLength = getLength(rsMetadata, i);
-                    int columnScale = rsMetadata.getScale(i);
-                    boolean isNullable = rsMetadata.isNullable(i) == ResultSetMetaData.columnNullable;
-                    columnMetadataMap.put(columnName,
-                            new DBTableColumnMetadata(
+                
+                while(helpTableResultSet.next()) {
+                  
+                    String columnName = helpTableResultSet.getString("Column Name").trim();
+                    Integer columnCharacterType = helpTableResultSet.getInt("Char Type");
+                    boolean isNullable =  helpTableResultSet.getString("Nullable").trim().equals("Y");
+                    String columnSQLType = TeradataDataTypeUtils.getDataTypeFromDataTypeCode(helpTableResultSet.getString("Type").trim()); 
+
+                    int decimalTotalDigits = helpTableResultSet.getInt("Decimal Total Digits");
+                    int decimalFractionDigits =  helpTableResultSet.getInt("Decimal Fractional Digits");
+                    Integer columnPrecision = TeradataDataTypeUtils.getPrecision(columnSQLType, decimalTotalDigits, decimalFractionDigits);
+                    Integer columnScale = TeradataDataTypeUtils.getScale(columnSQLType, decimalFractionDigits);
+
+                    int maxLengthInBytes =  helpTableResultSet.getInt("Max Length");
+                    Integer columnLength = null;
+
+                    if(TeradataDataTypeUtils.isVariableLengthType(columnSQLType)){
+                        columnLength = maxLengthInBytes/TeradataDataTypeUtils.bytesPerCharacter(columnCharacterType);
+                    } else {
+                        columnLength = maxLengthInBytes;
+                    }
+
+                    var columnMetadata = new DBTableColumnMetadata(
                                     columnName,
                                     columnSQLType,
-                                    columnSQLTypeCode,
+                                    columnCharacterType,
                                     isNullable,
                                     columnPrecision,
                                     columnScale,
-                                    columnLength
-                            ));
-                }
-
-                for (;helpTableResultSet.next();) {
-                    String columnName = helpTableResultSet.getString("Column Name").trim();
-                    if(!columnMetadataMap.containsKey(columnName)) {
-                        continue;
-                    }
-                    DBTableColumnMetadata metadata = columnMetadataMap.get(columnName);
-                    metadata.setMaxLengthInBytes(helpTableResultSet.getInt("Max Length"));
-                    Integer characterType = helpTableResultSet.getInt("Char Type");
-                    metadata.setCharacterType(characterType);
+                                    columnLength,
+                                    maxLengthInBytes);
+                    
+                    logger.debug("value returned by help for {} is {}", columnName, columnMetadata);
+                    columnMetadataMap.put(columnName, columnMetadata);
                 }
 
                 for(;primaryIndexResultSet.next();){
@@ -146,7 +137,6 @@ public class StreamValidationService {
                 tableColumnInfo);
         return tableColumnInfo;
     }
-
 
     // rewrite this 
     static void validateTranslationRulesAgainstTableColumnInfo(String streamId,
@@ -187,50 +177,17 @@ public class StreamValidationService {
 
     public static boolean validateMatchingColumnType(String dtoDataType, String tableDataType) {
         // checking for valid pseudonyms.
-        if (isCharacterType(dtoDataType)) {
-            return isCharacterType(tableDataType);
-        } else if (isIntegerType(dtoDataType)) {
-            return isIntegerType(tableDataType);
-        } else if (isDecimalType(dtoDataType)) {
-            return isDecimalType(tableDataType);
-        } else if (isFloatType(dtoDataType)) {
-            return isFloatType(tableDataType);
+        if (TeradataDataTypeUtils.isCharacterType(dtoDataType)) {
+            return TeradataDataTypeUtils.isCharacterType(tableDataType);
+        } else if (TeradataDataTypeUtils.isIntegerType(dtoDataType)) {
+            return TeradataDataTypeUtils.isIntegerType(tableDataType);
+        } else if (TeradataDataTypeUtils.isDecimalType(dtoDataType)) {
+            return TeradataDataTypeUtils.isDecimalType(tableDataType);
+        } else if (TeradataDataTypeUtils.isFloatType(dtoDataType)) {
+            return TeradataDataTypeUtils.isFloatType(tableDataType);
         } else {
             return tableDataType.equalsIgnoreCase(dtoDataType);
         }
-    }
-
-    // CHAR
-    private static boolean isCharacterType(String type) {
-        return (
-            type.equalsIgnoreCase("CHAR")
-        );
-    }
-
-        // INT, INTEGER
-        private static boolean isIntegerType(String type) {
-            return (
-                type.equalsIgnoreCase("INT") ||
-                type.equalsIgnoreCase("INTEGER")
-            );
-        }
-
-    // NUMERIC, DECIMAL, DEC
-    private static boolean isDecimalType(String type) {
-        return (
-            type.equalsIgnoreCase("DECIMAL") ||
-            type.equalsIgnoreCase("DEC") ||
-            type.equalsIgnoreCase("NUMERIC")
-        );
-    }
-
-        // FLOAT, REAL, DOUBLE PRECISION
-    private static boolean isFloatType(String type) {
-        return (
-            type.equalsIgnoreCase("FLOAT") ||
-            type.equalsIgnoreCase("REAL") ||
-            type.equalsIgnoreCase("DOUBLE PRECISION")
-        );
     }
 
     /**
@@ -395,8 +352,6 @@ public class StreamValidationService {
             }
             recordFieldTranslationRuleDTO.setRequired(true);
             recordFieldTranslationRuleDTO.setRuleValid(true);
-            // Save java.Sql.Type code for later use
-            recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
             recordFieldTranslationRuleDTO.setCharacterType(tableColumnInfo.getCharacterType());
         });
     }
@@ -428,7 +383,7 @@ public class StreamValidationService {
             }
             // Check Column length for SQL_TYPES_WITH_VAR_LENGTH types
             if(recordFieldTranslationRuleDTO.getMaxLength() != null &&
-                    SQL_TYPES_WITH_VAR_LENGTH.contains(tableColumnInfo.getSqlType()) &&
+                    TeradataDataTypeUtils.isVariableLengthType(tableColumnInfo.getSqlType()) &&
                     tableColumnInfo.getLength() < recordFieldTranslationRuleDTO.getMaxLength()){
                 recordFieldTranslationRuleDTO.setRuleValid(false);
                 recordFieldTranslationRuleDTO.setValidationError(String.format(
@@ -477,70 +432,8 @@ public class StreamValidationService {
                 recordFieldTranslationRuleDTO.setScale(tableColumnInfo.getScale());
             }
             recordFieldTranslationRuleDTO.setRuleValid(true);
-            // TODO: remove java.Sql.Type code
-            recordFieldTranslationRuleDTO.setDataTypeCode(tableColumnInfo.getSqlTypeCode());
             recordFieldTranslationRuleDTO.setMaxLengthInBytes(tableColumnInfo.getMaxLengthInBytes());
             recordFieldTranslationRuleDTO.setCharacterType(tableColumnInfo.getCharacterType());
         });
-    }
-
-    /**
-     * Returns the length in bytes of the column based on its type. Variable types (such as
-     * varchar) use the column precision, fixed types (like INTEGER) use the number of bytes
-     * to store the data based on the TD docs:
-     * https://docs.teradata.com/r/Ri8d7iL59tIPr1FZNKPLMw/6VjL1JrPzzG8ldVucmN2VA
-     * @param metaData Metadata of the table
-     * @param columnNum Index into the array
-     * @return
-     * @throws SQLException
-     */
-    private static int getLength(ResultSetMetaData metaData, int columnNum) throws SQLException {
-        String columnType = metaData.getColumnTypeName(columnNum);
-        if (SQL_TYPES_WITH_VAR_LENGTH.contains(columnType)) {
-            return metaData.getPrecision(columnNum);
-        }
-
-        switch (columnType) {
-            case "BLOB":
-            case "CLOB":
-                return metaData.getPrecision(columnNum);
-
-            /* DateTime category */
-            case "DATE":
-                return 4;
-            case "TIME":
-                return 6;
-            case "TIMESTAMP":
-                return 10;
-            case "TIME WITH TIME ZONE":
-                return 8;
-            case "TIMESTAMP WITH TIME ZONE":
-                return 12;
-
-            /* Numeric category */
-            case "BYTEINT":
-                return 1;
-            case "SMALLINT":
-                return 2;
-            case "INTEGER":
-                return 4;
-            case "BIGINT":
-                return 8;
-            case "NUMERIC":
-            case "DEC":
-            case "DECIMAL":
-                return 16;
-
-            // 8 byte double
-            case "FLOAT":
-            case "REAL":
-            case "DOUBLE PRECISION":
-                return 8;
-
-            case "NUMBER":
-                return 18;
-            default:
-                return 0;
-        }
-    }
+    } 
 }

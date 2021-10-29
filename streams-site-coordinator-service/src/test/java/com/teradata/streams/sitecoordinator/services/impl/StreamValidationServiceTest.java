@@ -18,7 +18,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.BeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,7 +27,6 @@ import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,6 +35,8 @@ import java.util.List;
 
 @ExtendWith(MockitoExtension.class)
 class StreamValidationServiceTest {
+
+    private static Integer unicodeCharacterType = 2; 
 
 	@Test
 	void testValidateTranslationRulesAgainstTableColumnInfo_InvalidTable() throws IOException {
@@ -58,16 +58,16 @@ class StreamValidationServiceTest {
 				= startStreamRequestDTO.getTransformationRules();
 
 		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", 12, true, 255, 0, 255));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", unicodeCharacterType, true, 255, 0, 255, 255));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", null, true, 4, 2, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", null, true, 6, 3, 0, 0));
 
 		StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
 				mockDBTableColumnInfo,
@@ -83,17 +83,16 @@ class StreamValidationServiceTest {
 
 		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
 		// mock Event_Id column is VARCHAR but specified sqlType is INTEGER in transformation rule
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "INTEGER", 12,
-				true, 12, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", 12, true, 255, 0, 255));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
+        mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "INTEGER", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", unicodeCharacterType, true, 255, 0, 255, 255));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", null, true, 4, 2, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", null, true, 6, 3, 0, 0));
 
 		assertThrows(InvalidConfigException.class,()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
@@ -111,15 +110,15 @@ class StreamValidationServiceTest {
 
 		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
 		// mock Event_Id column is missing but specified in transformation rule
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", 12, true, 255, 0, 255));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", unicodeCharacterType, true, 255, 0, 255, 255));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", null, true, 4, 2, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", null, true, 6, 3, 0, 0));
 
 		assertThrows(InvalidConfigException.class,()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
@@ -137,17 +136,16 @@ class StreamValidationServiceTest {
 
 		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
 		// mock Event_Id column length is 1 here but the maxLength in transformation rule is 16
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "VARCHAR", 12,
-				true, 12, 0, 1));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", 12, true, 255, 0, 255));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "VARCHAR", unicodeCharacterType, true, 32, 0, 1, 2));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", unicodeCharacterType, true, 255, 0, 255, 255));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", null, true, 4, 2, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", null, true, 6, 3, 0, 0));
 
 		assertThrows(InvalidConfigException.class,()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
@@ -164,18 +162,16 @@ class StreamValidationServiceTest {
 				= startStreamRequestDTO.getTransformationRules();
 
 		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", 4, true, 10, 0, 0));
-		// Mapping rule says First_name is not required but Table column is not nullable
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR",
-				12, false, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", 12, true, 255, 0, 255));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", 4, true, 10, 0, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", 12, true, 32, 0, 32));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, 4, 2, 0));
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", 3, true, 6, 3, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Event_Id", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Venue_Id", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("First_Name", "VARCHAR", unicodeCharacterType, false, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Last_Name", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Comments", "VARCHAR", unicodeCharacterType, true, 255, 0, 255, 255));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Seat", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Gate", "INTEGER", null, true, 10, 0, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("Section", "VARCHAR", unicodeCharacterType, true, 32, 0, 32, 32));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", null, true, 4, 2, 0, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NullPrecisionScale", "DECIMAL", null, true, 6, 3, 0, 0));
 
 		assertThrows(InvalidConfigException.class,()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
@@ -192,7 +188,7 @@ class StreamValidationServiceTest {
 
 		// null precision/scale is acceptable (they are ignored now)
 		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", 3, true, null, null, 0));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("FloatingPoint", "DECIMAL", null, true, null, null, 0, 0));
 
 		assertDoesNotThrow(()->{
 			StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
@@ -202,12 +198,12 @@ class StreamValidationServiceTest {
 
 		// define table (metadata)
 		List<DBTableColumnMetadata> metadata = new ArrayList<>();
-		metadata.add(new DBTableColumnMetadata("Decimal", "DECIMAL", 3, true, 6, 3, 0));
-		metadata.add(new DBTableColumnMetadata("Dec",     "DECIMAL",     3, true, 6, 3, 0));
-		metadata.add(new DBTableColumnMetadata("Numeric", "DECIMAL", 3, true, 6, 3, 0));
-		metadata.add(new DBTableColumnMetadata("Number",  "NUMBER",  3, true, 6, 3, 0));
-		metadata.add(new DBTableColumnMetadata("Big",     "NUMBER",  3, true, null, 3, 0));
-		metadata.add(new DBTableColumnMetadata("Star",     "NUMBER",  3, true,-128, 3, 0));
+		metadata.add(new DBTableColumnMetadata("Decimal", "DECIMAL", null, true, 6, 3, 0, 0));
+		metadata.add(new DBTableColumnMetadata("Dec",     "DECIMAL", null, true, 6, 3, 0, 0));
+		metadata.add(new DBTableColumnMetadata("Numeric", "DECIMAL", null, true, 6, 3, 0, 0));
+		metadata.add(new DBTableColumnMetadata("Number",  "NUMBER",  null, true, 6, 3, 0, 0));
+		metadata.add(new DBTableColumnMetadata("Big",     "NUMBER",  null, true, null, 3, 0, 0));
+		metadata.add(new DBTableColumnMetadata("Star",     "NUMBER",  null, true,-128, 3, 0, 0));
 
 		{
 			RecordFieldTranslationRuleDTO rule = new RecordFieldTranslationRuleDTO("Decimal", "DECIMAL", true, 20);
@@ -294,7 +290,7 @@ class StreamValidationServiceTest {
 
 		List<DBTableColumnMetadata> mockDBTableColumnInfo = new ArrayList<>();
 		// For FloatingPoint precision = 6 and Scale is 6 in Database table column
-		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NAME", "VARCHAR", 12, false, 0, 0, 20));
+		mockDBTableColumnInfo.add(new DBTableColumnMetadata("NAME", "VARCHAR", unicodeCharacterType, false, 0, 0, 20, 0));
 
 		StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream",
 				mockDBTableColumnInfo,
@@ -318,9 +314,9 @@ class StreamValidationServiceTest {
 		rules.add(rule2);
 
 		List<DBTableColumnMetadata> columns = new ArrayList<>();
-		columns.add(new DBTableColumnMetadata("NAME", "VARCHAR", 12, false, 0, 0, 20));
-		columns.add(new DBTableColumnMetadata("int", "INTEGER", 4, true, 10, 0, 7));
-		columns.add(new DBTableColumnMetadata("dec", "DECIMAL", 3, true, 4, 2, 9));
+		columns.add(new DBTableColumnMetadata("NAME", "VARCHAR", unicodeCharacterType, false, 0, 0, 20, 0));
+		columns.add(new DBTableColumnMetadata("int", "INTEGER", unicodeCharacterType, true, 10, 0, 7, 0));
+		columns.add(new DBTableColumnMetadata("dec", "DECIMAL", unicodeCharacterType, true, 4, 2, 9, 0));
 
 		// test: rule with no min/max len; field is 20; expect: max:20, min:null
 		StreamValidationService.validateTranslationRulesAgainstTableColumnInfo("demostream", columns, rules);
@@ -621,10 +617,8 @@ class StreamValidationServiceTest {
 	void testValidateColumnConfigValidatesRawBinarySuccessfully() throws Exception {
 		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "BLOB", 0,
-				false, 1024, 0, 1024);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", 0,
-				false, 1024, 0, 1024);
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "BLOB", unicodeCharacterType, false, 1024, 0, 1024, 0);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", unicodeCharacterType,false, 1024, 0, 1024, 1024);
 		dbColumns.add(column1);
 		dbColumns.add(column2);
 
@@ -639,10 +633,8 @@ class StreamValidationServiceTest {
 	void testValidateColumnConfigThrowsExceptionWhenRawBinaryBodyColumnIsWrongType() throws Exception {
 		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "SMALLINT", 0,
-				false, 1024, 0, 1024);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", 0,
-				false, 1024, 0, 1024);
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "SMALLINT", unicodeCharacterType, false, 1024, 0, 1024, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", unicodeCharacterType, false, 1024, 0, 1024, 1024);
 		dbColumns.add(column1);
 		dbColumns.add(column2);
 
@@ -657,10 +649,8 @@ class StreamValidationServiceTest {
 	void testValidateColumnConfigThrowsExceptionWhenRawBinaryTimestampColumnIsWrongType() throws Exception {
 		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "BLOB", 0,
-				false, 1024, 0, 1024);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "VARBYTE", 0,
-				false, 1024, 0, 1024);
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "BLOB", unicodeCharacterType, false, 1024, 0, 1024, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "VARBYTE", unicodeCharacterType, false, 1024, 0, 1024, 1024);
 		dbColumns.add(column1);
 		dbColumns.add(column2);
 
@@ -675,10 +665,8 @@ class StreamValidationServiceTest {
 	void testValidateColumnConfigValidatesRawTextSuccessfully() throws Exception {
 		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "CLOB", 0,
-				false, 1024, 0, 1024);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", 0,
-				false, 1024, 0, 1024);
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "CLOB", unicodeCharacterType, false, 1024, 0, 1024, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", unicodeCharacterType, false, 1024, 0, 1024, 1024);
 		dbColumns.add(column1);
 		dbColumns.add(column2);
 
@@ -693,8 +681,7 @@ class StreamValidationServiceTest {
 	void testValidateColumnConfigThrowsExceptionWhenExpectedForRawText() throws Exception {
 		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", 0,
-				false, 1024, 0, 1024);
+		DBTableColumnMetadata column = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", unicodeCharacterType, false, 1024, 0, 1024, 1024);
 		dbColumns.add(column);
 
 		StreamValidationService validationService = spy(streamValidationService);
@@ -709,10 +696,8 @@ class StreamValidationServiceTest {
 	void testValidateColumnConfigThrowsExceptionWhenRawTextBodyColumnIsWrongType() throws Exception {
 		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "SMALLINT", 0,
-				false, 1024, 0, 1024);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", 0,
-				false, 1024, 0, 1024);
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "SMALLINT", unicodeCharacterType, false, 1024, 0, 1024, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", unicodeCharacterType, false, 1024, 0, 1024, 1024);
 		dbColumns.add(column1);
 		dbColumns.add(column2);
 
@@ -727,10 +712,8 @@ class StreamValidationServiceTest {
 	void testValidateColumnConfigThrowsExceptionWhenRawTextTimestampColumnIsWrongType() throws Exception {
 		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "BLOB", 0,
-				false, 1024, 0, 1024);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "VARBYTE", 0,
-				false, 1024, 0, 1024);
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "BLOB", unicodeCharacterType, false, 1024, 0, 1024, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "VARBYTE", unicodeCharacterType,false, 1024, 0, 1024, 1024);
 		dbColumns.add(column1);
 		dbColumns.add(column2);
 
@@ -745,22 +728,14 @@ class StreamValidationServiceTest {
 	void testValidateErrorTableColumnConfigAcceptsValidStream() throws Exception {
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
-		DBTableColumnMetadata column1 = new DBTableColumnMetadata("RecordTimestamp", "TIMESTAMP", 0,
-				false, null, null, 10);
-		DBTableColumnMetadata column2 = new DBTableColumnMetadata("Contents", "BLOB", 0,
-				false, null, null, 2097088000);
-		DBTableColumnMetadata column3 = new DBTableColumnMetadata("Topic", "VARCHAR", 0,
-				false, null, null, 255);
-		DBTableColumnMetadata column4 = new DBTableColumnMetadata("Partition", "VARCHAR", 0,
-				false, null, null, 128);
-		DBTableColumnMetadata column5 = new DBTableColumnMetadata("Offset", "VARCHAR", 0,
-				false, null, null, 128);
-		DBTableColumnMetadata column6 = new DBTableColumnMetadata("StreamId", "VARCHAR", 0,
-				false, null, null, 36);
-		DBTableColumnMetadata column7 = new DBTableColumnMetadata("ErrorType", "VARCHAR", 0,
-				false, null, null, 64);
-		DBTableColumnMetadata column8 = new DBTableColumnMetadata("ErrorMessage", "VARCHAR", 0,
-				false, null, null, 255);
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("RecordTimestamp", "TIMESTAMP", unicodeCharacterType, false, null, null, 10, 10);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("Contents", "BLOB", unicodeCharacterType, false, null, null, 2097088000, 2097088000);
+		DBTableColumnMetadata column3 = new DBTableColumnMetadata("Topic", "VARCHAR", unicodeCharacterType, false, null, null, 255, 255);
+		DBTableColumnMetadata column4 = new DBTableColumnMetadata("Partition", "VARCHAR", unicodeCharacterType, false, null, null, 128, 128);
+		DBTableColumnMetadata column5 = new DBTableColumnMetadata("Offset", "VARCHAR", unicodeCharacterType, false, null, null, 128, 128);
+		DBTableColumnMetadata column6 = new DBTableColumnMetadata("StreamId", "VARCHAR", unicodeCharacterType, false, null, null, 36, 36);
+		DBTableColumnMetadata column7 = new DBTableColumnMetadata("ErrorType", "VARCHAR", unicodeCharacterType, false, null, null, 64, 64);
+		DBTableColumnMetadata column8 = new DBTableColumnMetadata("ErrorMessage", "VARCHAR", unicodeCharacterType, false, null, null, 255, 255);
 
 		dbColumns.addAll(List.of(column1, column2, column3, column4, column5, column6, column7, column8));
 
@@ -807,16 +782,11 @@ class StreamValidationServiceTest {
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
 		String user = "\"user1\"";
 		String tableName = "\"table\"";
-		String selectQuery = String.format("Select * from %s.%s", user, tableName);
 		String helpQuery = String.format("help table %s.%s", user, tableName);
 		String primaryIndexQuery = String.format("select ColumnName from DBC.IndicesV where uniqueflag='Y' " +
 				"and DatabaseName='%s' and TableName='%s'", "user1", "table");
 
 		Connection mockConnection = mock(Connection.class);
-
-		PreparedStatement tableStatement = mock(PreparedStatement.class);
-		ResultSet selectStarResultSet = mock(ResultSet.class);
-		ResultSetMetaData rsMetadata = mock(ResultSetMetaData.class);
 
 		PreparedStatement helpStatement = mock(PreparedStatement.class);
 		ResultSet helpTableResultSet = mock(ResultSet.class);
@@ -826,51 +796,40 @@ class StreamValidationServiceTest {
 
 		when(databaseConnectionPool.getFreshJDBCConnection(any(), any()))
 				.thenReturn(mockConnection);
-		when(mockConnection.prepareStatement(selectQuery))
-				.thenReturn(tableStatement);
 		when(mockConnection.prepareStatement(helpQuery))
 				.thenReturn(helpStatement);
 		when(mockConnection.prepareStatement(primaryIndexQuery))
 				.thenReturn(indexStatement);
-		when(tableStatement.executeQuery())
-				.thenReturn(selectStarResultSet);
 		when(helpStatement.executeQuery())
 				.thenReturn(helpTableResultSet);
 		when(indexStatement.executeQuery())
 				.thenReturn(primaryIndexResultSet);
+        when(helpTableResultSet.next())
+                .thenReturn(true)
+                .thenReturn(false);
 
-		when(selectStarResultSet.getMetaData())
-				.thenReturn(rsMetadata);
-		when(rsMetadata.getColumnCount())
+        when(helpTableResultSet.getString("Column Name"))
+                .thenReturn("column");
+        when(helpTableResultSet.getInt("Char Type"))
 				.thenReturn(2);
-		when(rsMetadata.getColumnName(1))
-				.thenReturn("column");
-		when(rsMetadata.getColumnTypeName(1))
-				.thenReturn("VARCHAR");
-		when(rsMetadata.getColumnType(1))
-				.thenReturn(0);
-		when(rsMetadata.getPrecision(1))
-				.thenReturn(1024);
-		when(rsMetadata.getScale(1))
-				.thenReturn(0);
-		when(rsMetadata.isNullable(1))
-				.thenReturn(ResultSetMetaData.columnNullable);
-		when(rsMetadata.getColumnName(2))
-				.thenReturn("column2");
-		when(rsMetadata.getColumnTypeName(2))
-				.thenReturn("TIMESTAMP");
-		when(rsMetadata.getColumnType(2))
-				.thenReturn(0);
-		when(rsMetadata.getPrecision(2))
-				.thenReturn(0);
-		when(rsMetadata.getScale(2))
-				.thenReturn(0);
-		when(rsMetadata.isNullable(2))
-				.thenReturn(ResultSetMetaData.columnNoNulls);
+        when(helpTableResultSet.getString("Nullable"))
+                .thenReturn("Y");
+
+        when(helpTableResultSet.getString("Type"))
+                .thenReturn("BF");
+
+        when(helpTableResultSet.getInt("Decimal Total Digits"))
+                .thenReturn(1);
+
+        when(helpTableResultSet.getInt("Decimal Fractional Digits"))
+                .thenReturn(1);
+        
+        when(helpTableResultSet.getInt("Max Length"))
+                .thenReturn(8);
 
 		List<DBTableColumnMetadata> columnMetadata
 				= streamValidationService.getTableColumnMetadata(stream, "table");
-		assertEquals(2, columnMetadata.size());
+		assertEquals(1, columnMetadata.size());
 	}
 
 }

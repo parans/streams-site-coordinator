@@ -6,7 +6,6 @@ package com.teradata.streams.sitecoordinator.models;
 public class DBTableColumnMetadata {
     private String name;
     private String sqlType;
-    private Integer sqlTypeCode;
     private Boolean nullable;
     private Integer precision;
     private Integer scale;
@@ -15,15 +14,16 @@ public class DBTableColumnMetadata {
     private boolean isPrimaryKeyColumn;
     private Integer characterType;
 
-    public DBTableColumnMetadata(String name, String sqlType, Integer sqlTypeCode, Boolean nullable, Integer precision
-            , Integer scale, Integer length) {
+    public DBTableColumnMetadata(String name, String sqlType, Integer characterType, Boolean nullable, Integer precision
+            , Integer scale, Integer length, Integer maxLengthInBytes) {
         this.name = name;
         this.sqlType = sqlType;
-        this.sqlTypeCode = sqlTypeCode;
+        this.characterType = characterType;
         this.nullable = nullable;
         this.precision = precision;
         this.scale = scale;
         this.length = length;
+        this.maxLengthInBytes = maxLengthInBytes;
     }
 
     public String getName() {
@@ -32,10 +32,6 @@ public class DBTableColumnMetadata {
 
     public String getSqlType() {
         return sqlType;
-    }
-
-    public Integer getSqlTypeCode() {
-        return sqlTypeCode;
     }
 
     public Boolean getNullable() {
@@ -87,7 +83,6 @@ public class DBTableColumnMetadata {
         StringBuffer stringBuffer = new StringBuffer("DBTableColumnMetadata{");
         stringBuffer.append("name=\'").append(name).append("\'");
         stringBuffer.append(", sqlType=\'").append(sqlType).append("\'");
-        stringBuffer.append(", sqlTypeCode=").append(sqlTypeCode);
         stringBuffer.append(", nullable=").append(nullable);
         stringBuffer.append(", precision=").append(precision);
         stringBuffer.append(", scale=").append(scale);
