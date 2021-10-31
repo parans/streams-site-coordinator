@@ -250,10 +250,10 @@ pipeline {
                     echo "\$TASK_DEFINITION"
                     set +x                       
 
-                    aws ecs update-service --cluster streams-${params.SITE_ID} --service streams-service-${params.SITE_ID} \
+                    aws ecs update-service --cluster streams-${params.SITE_ID} --service streams-sc-${params.SITE_ID} \
                         --task-definition \$TASK_DEFINITION --force-new-deployment
                         
-                    export TASK_ID=\$(aws ecs list-tasks --cluster streams-${params.SITE_ID} --service streams-service-${params.SITE_ID} \
+                    export TASK_ID=\$(aws ecs list-tasks --cluster streams-${params.SITE_ID} --service streams-sc-${params.SITE_ID} \
                         | jq -r '.taskArns[]')
                         
                     aws ecs stop-task --task \$TASK_ID --cluster streams-${params.SITE_ID}
@@ -277,10 +277,10 @@ pipeline {
                     echo "\$TASK_DEFINITION"
                     set +x                       
 
-                    aws ecs update-service --cluster streams-${params.SITE_ID} --service streams-service-${params.SITE_ID} \
+                    aws ecs update-service --cluster streams-${params.SITE_ID} --service streams-sc-${params.SITE_ID} \
                         --task-definition \$TASK_DEFINITION --force-new-deployment
                         
-                    export TASK_ID=\$(aws ecs list-tasks --cluster streams-${params.SITE_ID} --service streams-service-${params.SITE_ID} \
+                    export TASK_ID=\$(aws ecs list-tasks --cluster streams-${params.SITE_ID} --service streams-sc-${params.SITE_ID} \
                         | jq -r '.taskArns[]')
                         
                     aws ecs stop-task --task \$TASK_ID --cluster streams-${params.SITE_ID}
