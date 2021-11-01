@@ -292,12 +292,17 @@ pipeline {
                 script{
                     println "Waiting for deployment completion ..."
                     sleep 120
+
                     def retryCount = 10
                     while(retryCount-- > 0){
-                        def serviceVersion = sh(script: """curl -X GET https://${params.EXTERNAL_LOAD_BALANCER_DNS}/streams-site-coordinator/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
-                        if(params.SC_RELEASE_VERSION == serviceVersion){
-                            println "Build deployed successfully"
-                            break
+                        try {
+                            def serviceVersion = sh(script: """curl -X GET https://${params.EXTERNAL_LOAD_BALANCER_DNS}/streams-site-coordinator/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
+                            if(params.SC_RELEASE_VERSION == serviceVersion) {
+                                println "Build deployed successfully"
+                                break
+                            }
+                        } catch(err) {
+                            println "Getting invalid output for version check.."
                         }
                         sleep 20
                     }
