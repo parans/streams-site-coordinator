@@ -84,7 +84,6 @@ public class KafkaLookupService implements EventStreamingSystemService {
 
     @Override
     public void validateConfig(Stream stream) throws InvalidConfigException {
-        // TODO: Remove this once update offset code is moved outside validation code
         KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) stream.getSourceConfig();
         KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
         String topic = kafkaConsumerConfigDTO.getTopicName();
@@ -92,18 +91,6 @@ public class KafkaLookupService implements EventStreamingSystemService {
         // Validate that topic exits
         List<String> partitions = getTopicPartitionList(stream.getSourceConfig());
         logger.info("Validated Kafka Config - topic: {}, partitionCount: {}", topic, partitions.size());
-
-        // TODO: move update offset logic outside of validation code
-        // Update consume partition offsets
-        updateOffsets(stream.getSourceConfig());
-        //update the offsets in the StreamStatus for this stream
-        kafkaConsumerConfigDTO
-                .getPartitionOffsets()
-                .stream()
-                .forEach(offsetDto -> {
-					stream.getStreamStatus().updateLastCommittedOffsets(offsetDto.getPartition(),
-							offsetDto.getStartOffset());
-                });
     }
 
 	@Override
@@ -141,9 +128,9 @@ public class KafkaLookupService implements EventStreamingSystemService {
 	}
 
 	@Override
-	public void updateOffsets(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
+	public void updateInitialOffsets(Stream stream, List<String> activePartitions) throws InvalidConfigException {
 		logger.info("updateOffsets() begin");
-		KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) streamSourceConfig;
+		KafkaStreamSourceConfig kafkaStreamSourceConfig = ((KafkaStreamSourceConfig) stream.getSourceConfig());
 		KafkaConnectionConfigDTO kafkaConnectionConfig = kafkaStreamSourceConfig.getConnectionConfig();
 		KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
 
@@ -151,13 +138,11 @@ public class KafkaLookupService implements EventStreamingSystemService {
 		Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 		// Get Kafka consumer
 		try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
-			// Fetch Partitions for the topic
-			List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
 			// Construct partition list for querying the offsets
 			List<TopicPartition> topicPartitionList =
-					partitions
+					activePartitions
 							.stream()
-							.map(partitionInfo -> new TopicPartition(topicName, partitionInfo.partition()))
+							.map(partition -> new TopicPartition(topicName, Integer.parseInt(partition)))
 							.collect(Collectors.toList());
 			// Default begin offsets for the partition computed using the default start offset flag and
 			// current partition offsets in Kafka
@@ -246,6 +231,12 @@ public class KafkaLookupService implements EventStreamingSystemService {
 								return partitionOffsetsDTO;
 							})
 							.collect(Collectors.toList()));
+
+			kafkaConsumerConfigDTO
+					.getPartitionOffsets()
+					.stream()
+					.forEach(offsetDto -> stream.getStreamStatus().updateLastCommittedOffsets(offsetDto.getPartition(),
+							offsetDto.getStartOffset()));
 
 		} catch (AuthenticationException | AuthorizationException e) {
 			logger.info("updateOffsets()  - failure due to security, topicName: {} ", topicName);

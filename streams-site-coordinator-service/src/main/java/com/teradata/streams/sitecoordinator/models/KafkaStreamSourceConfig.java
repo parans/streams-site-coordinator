@@ -1,12 +1,9 @@
 package com.teradata.streams.sitecoordinator.models;
 
 import java.io.IOException;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
+
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
-import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.SystemType;
 import com.teradata.streams.sitecoordinator.util.JsonUtil;
@@ -60,7 +57,7 @@ public class KafkaStreamSourceConfig extends StreamSourceConfig {
 	public SystemType getSystemType() {
 		return SystemType.KAFKA;
 	}
-	
+
 	public static KafkaStreamSourceConfig from(StartStreamRequestDTO startStreamRequestDTO) {
 		KafkaStreamSourceConfig kafkaStreamSourceConfig = new KafkaStreamSourceConfig();
 		kafkaStreamSourceConfig.setConnectionConfig(startStreamRequestDTO.getKafkaConnectionConfig());

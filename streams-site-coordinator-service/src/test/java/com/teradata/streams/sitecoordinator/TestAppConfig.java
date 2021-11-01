@@ -49,7 +49,7 @@ public class TestAppConfig {
 				mock(ProvisionerService.class);
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
 		when(provisionerService
-				.provision(any(Stream.class)))
+				.provision(any(Stream.class), anyList()))
 				.thenReturn(stream.getStreamAllocationPlan());
 		return  provisionerService;
 	}

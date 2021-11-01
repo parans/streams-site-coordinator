@@ -5,7 +5,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import javax.validation.constraints.NotBlank;
 import javax.validation.constraints.NotNull;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Schema(
         name = "KinesisConsumerConfig",
@@ -82,5 +85,16 @@ public class KinesisConsumerConfigDTO {
 
     public void setSequenceTimestamp(Instant sequenceTimestamp) {
         this.sequenceTimestamp = sequenceTimestamp;
+    }
+
+    public Map<String, PartitionOffsetsDTO> convertShardSequenceNumbersToHashmap() {
+        return shardSequenceNumbers != null ?
+                                shardSequenceNumbers
+                                .stream()
+                                .collect(Collectors.toMap(
+                                        PartitionOffsetsDTO::getPartition,
+                                        e -> e
+                                ))
+                        : new HashMap<>();
     }
 }

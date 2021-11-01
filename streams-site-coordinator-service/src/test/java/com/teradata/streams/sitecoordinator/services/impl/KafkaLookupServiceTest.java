@@ -24,6 +24,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -40,7 +41,6 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyCollection;
 import static org.mockito.Mockito.anyMap;
 import static org.mockito.Mockito.anyString;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.spy;
@@ -115,7 +115,6 @@ class KafkaLookupServiceTest {
 	void testValidateConfig_success() throws IOException, InvalidConfigException {
 		// setup
 		doReturn(MockModels.getInstance().getPartitions(1)).when(kafkaLookupService).getTopicPartitionList(any());
-		doNothing().when(kafkaLookupService).updateOffsets(any());
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		Stream stream = new StreamResource(startStreamRequestDTO);
@@ -126,7 +125,6 @@ class KafkaLookupServiceTest {
 		});
 
 		verify(kafkaLookupService, times(1)).getTopicPartitionList(any());
-		verify(kafkaLookupService, times(1)).updateOffsets(any());
 	}
 
 	@Test
@@ -144,26 +142,6 @@ class KafkaLookupServiceTest {
 		});
 
 		verify(kafkaLookupService, times(1)).getTopicPartitionList(any());
-		verify(kafkaLookupService, times(0)).updateOffsets(any());
-	}
-
-	@Test
-	void testValidateConfig_updateOffsetsThrowsException_throwsInvalidConfigException() throws IOException,
-			InvalidConfigException {
-		// setup
-		doReturn(MockModels.getInstance().getPartitions(1)).when(kafkaLookupService).getTopicPartitionList(any());
-		doThrow(InvalidConfigException.class).when(kafkaLookupService).updateOffsets(any());
-
-		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		Stream stream = new StreamResource(startStreamRequestDTO);
-
-		// verify
-		assertThrows(InvalidConfigException.class, () -> {
-			kafkaLookupService.validateConfig(stream);
-		});
-
-		verify(kafkaLookupService, times(1)).getTopicPartitionList(any());
-		verify(kafkaLookupService, times(1)).updateOffsets(any());
 	}
 
 	@Test
@@ -180,7 +158,7 @@ class KafkaLookupServiceTest {
 	}
 
 	@Test
-	void testGetTopicPartitionCount_exceptions_Auth() throws IOException, InvalidConfigException {
+	void testGetTopicPartitionCount_exceptions_Auth() throws IOException {
 		KafkaConsumer<String,String> consumer = Mockito.mock(KafkaConsumer.class);
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
@@ -225,8 +203,9 @@ class KafkaLookupServiceTest {
 	void testUpdateOffsets_earliest() throws IOException, InvalidConfigException {
 		KafkaConsumer<String,String> consumer = Mockito.mock(KafkaConsumer.class);
 		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
-		when(consumer.partitionsFor(anyString())).thenReturn(Collections.singletonList(
-				new PartitionInfo("arrivals.topic",0,null,null,null)));
+
+		List<String> activePartitions = new ArrayList<>();
+		activePartitions.add("0");
 		when(consumer.beginningOffsets(anyCollection())).thenReturn(Collections.singletonMap(
 				new TopicPartition("arrivals.topic",0),1000L
 		));
@@ -240,23 +219,27 @@ class KafkaLookupServiceTest {
 
 		// Test update missing offsets
 		kafkaConsumerConfig.setPartitionOffsets(null);
-		kafkaLookupService.updateOffsets(stream.getSourceConfig());
+		kafkaLookupService.updateInitialOffsets(stream, activePartitions);
 		assertNotNull(kafkaConsumerConfig.getPartitionOffsets());
 
 		// Test update existing offsets
 		String startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
 		String expectedOffset = String.valueOf(Long.parseLong(startOffset) + 1);
-		kafkaLookupService.updateOffsets(stream.getSourceConfig());
+		kafkaLookupService.updateInitialOffsets(stream, activePartitions);
 		String updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
 		assertEquals(expectedOffset,updatedStartOffset);
+
+		assertEquals(1, stream.getStreamStatus().getLastCommitedOffsets().size());
+
 	}
 
 	@Test
 	void testUpdateOffsets_latest() throws IOException, InvalidConfigException {
 		KafkaConsumer<String,String> consumer = Mockito.mock(KafkaConsumer.class);
 		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
-		when(consumer.partitionsFor(anyString())).thenReturn(Collections.singletonList(
-				new PartitionInfo("arrivals.topic",0,null,null,null)));
+
+		List<String> activePartitions = new ArrayList<>();
+		activePartitions.add("0");
 		when(consumer.endOffsets(anyCollection())).thenReturn(Collections.singletonMap(
 				new TopicPartition("arrivals.topic",0),9000L
 		));
@@ -270,23 +253,27 @@ class KafkaLookupServiceTest {
 
 		// Test update missing offsets
 		kafkaConsumerConfig.setPartitionOffsets(null);
-		kafkaLookupService.updateOffsets(stream.getSourceConfig());
+		kafkaLookupService.updateInitialOffsets(stream, activePartitions);
 		assertNotNull(kafkaConsumerConfig.getPartitionOffsets());
 
 		// Test update existing offsets
 		String startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
 		String expectedOffset = String.valueOf(Long.parseLong(startOffset) + 1);
-		kafkaLookupService.updateOffsets(stream.getSourceConfig());
+		kafkaLookupService.updateInitialOffsets(stream, activePartitions);
 		String updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
 		assertEquals(expectedOffset,updatedStartOffset);
+
+		assertEquals(1, stream.getStreamStatus().getLastCommitedOffsets().size());
+
 	}
 
 	@Test
 	void testUpdateOffsets_latest_auth_error() throws IOException {
 		KafkaConsumer<String,String> consumer = Mockito.mock(KafkaConsumer.class);
 		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
-		when(consumer.partitionsFor(anyString())).thenReturn(Collections.singletonList(
-				new PartitionInfo("arrivals.topic",0,null,null,null)));
+
+		List<String> activePartitions = new ArrayList<>();
+		activePartitions.add("0");
 		when(consumer.endOffsets(anyCollection())).thenThrow(new AuthenticationException("dummuy"));
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
@@ -299,16 +286,18 @@ class KafkaLookupServiceTest {
 		// Test update missing offsets
 		kafkaConsumerConfig.setPartitionOffsets(null);
 		assertThrows(InvalidConfigException.class,()->{
-			kafkaLookupService.updateOffsets(stream.getSourceConfig());
+			kafkaLookupService.updateInitialOffsets(stream, activePartitions);
 		});
+		assertEquals(0, stream.getStreamStatus().getLastCommitedOffsets().size());
+
 	}
 
 	@Test
 	void testUpdateOffsets_atTime() throws IOException, InvalidConfigException {
 		KafkaConsumer<String,String> consumer = Mockito.mock(KafkaConsumer.class);
 		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
-		when(consumer.partitionsFor(anyString())).thenReturn(Collections.singletonList(
-				new PartitionInfo("arrivals.topic",0,null,null,null)));
+		List<String> activePartitions = new ArrayList<>();
+		activePartitions.add("0");
 		when(consumer.offsetsForTimes(anyMap())).thenReturn(Collections.singletonMap(
 				new TopicPartition("arrivals.topic",0),
 				new OffsetAndTimestamp(5000L,1_621_000_000_000L)
@@ -325,15 +314,18 @@ class KafkaLookupServiceTest {
 
 		// Test update missing offsets
 		kafkaConsumerConfig.setPartitionOffsets(null);
-		kafkaLookupService.updateOffsets(stream.getSourceConfig());
+		kafkaLookupService.updateInitialOffsets(stream, activePartitions);
 		assertNotNull(kafkaConsumerConfig.getPartitionOffsets());
 
 		// Test update existing offsets
 		String startOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
 		String expectedOffset = String.valueOf(Long.parseLong(startOffset) + 1);
-		kafkaLookupService.updateOffsets(stream.getSourceConfig());
+		kafkaLookupService.updateInitialOffsets(stream, activePartitions);
 		String updatedStartOffset = kafkaConsumerConfig.getPartitionOffsets().get(0).getStartOffset();
 		assertEquals(expectedOffset,updatedStartOffset);
+
+		assertEquals(1, stream.getStreamStatus().getLastCommitedOffsets().size());
+
 	}
 
 	@Test
@@ -341,8 +333,8 @@ class KafkaLookupServiceTest {
 		// setup
 		KafkaConsumer<String,String> consumer = Mockito.mock(KafkaConsumer.class);
 		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
-		when(consumer.partitionsFor(anyString())).thenReturn(Collections.singletonList(
-				new PartitionInfo("arrivals.topic",0,null,null,null)));
+		List<String> activePartitions = new ArrayList<>();
+		activePartitions.add("0");
 
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		Stream stream = new StreamResource(startStreamRequestDTO);
@@ -356,8 +348,11 @@ class KafkaLookupServiceTest {
 
 		// verify
 		assertThrows(InvalidConfigException.class,()->{
-			kafkaLookupService.updateOffsets(stream.getSourceConfig());
+			kafkaLookupService.updateInitialOffsets(stream, activePartitions);
 		}) ;
+
+		assertEquals(0, stream.getStreamStatus().getLastCommitedOffsets().size());
+
 	}
 
 	@Test

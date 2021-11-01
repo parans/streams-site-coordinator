@@ -6,13 +6,11 @@ import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrate
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
-import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
-import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -24,9 +22,6 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.when;
 
 
 @ExtendWith(MockitoExtension.class)
@@ -99,28 +94,24 @@ public class DefaultProvisionerServiceTest {
     }
 
     @Test
-    public void testProvision_kafkaDefaultThroughputScheme_shouldReturnStreamAllocationPlan()
+    public void testProvision_defaultThroughputScheme_shouldReturnStreamAllocationPlan()
             throws InvalidConfigException,
             IOException {
         // setup
 
-        List<String> partitionList = new ArrayList<>();
-        partitionList.add(Integer.toString(0));
-        partitionList.add(Integer.toString(1));
-        partitionList.add(Integer.toString(2));
-        partitionList.add(Integer.toString(3));
-        partitionList.add(Integer.toString(4));
-        partitionList.add(Integer.toString(5));
-
-        EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KafkaLookupService.class);
-        when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
-        when(eventStreamingSystemService.getTopicPartitionList(any())).thenReturn(partitionList);
+        List<String> activePartitionList = new ArrayList<>();
+        activePartitionList.add(Integer.toString(0));
+        activePartitionList.add(Integer.toString(1));
+        activePartitionList.add(Integer.toString(2));
+        activePartitionList.add(Integer.toString(3));
+        activePartitionList.add(Integer.toString(4));
+        activePartitionList.add(Integer.toString(5));
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
         StreamAllocationPlan streamAllocationPlan =
-                defaultProvisionerService.provision(stream);
+                defaultProvisionerService.provision(stream, activePartitionList);
 
         // verify
         assertEquals(2, streamAllocationPlan.numberOfWorkers(),
@@ -129,45 +120,17 @@ public class DefaultProvisionerServiceTest {
     }
 
     @Test
-    public void testProvision_kafkaPartitionCountZero_shouldThrowInvalidConfigException() throws InvalidConfigException,
+    public void testProvision_partitionCountZero_shouldThrowInvalidConfigException() throws InvalidConfigException,
             IOException {
         // setup
-        List<String> partitionList = new ArrayList<>();
-        EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KafkaLookupService.class);
-        when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
-        when(eventStreamingSystemService.getTopicPartitionList(any())).thenReturn(partitionList);
+        List<String> activePartitionList = new ArrayList<>();
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
         // execute and verify
         assertThrows(InvalidConfigException.class,
-                () -> defaultProvisionerService.provision(stream));
-
-    }
-
-    @Test
-    public void testProvision_kinesisDefaultThroughputScheme_shouldReturnStreamAllocationPlan()
-            throws InvalidConfigException,
-            IOException {
-        // setup
-        List<String> partitionList = new ArrayList<>();
-        partitionList.add(Integer.toString(0));
-        partitionList.add(Integer.toString(1));
-        partitionList.add(Integer.toString(2));
-        EventStreamingSystemService eventStreamingSystemService = Mockito.mock(KinesisLookupService.class);
-        when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KINESIS)).thenReturn(eventStreamingSystemService);
-        when(eventStreamingSystemService.getTopicPartitionList(any())).thenReturn(partitionList);
-
-        StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
-        Stream stream = new StreamResource(startStreamRequestDTO);
-
-        StreamAllocationPlan streamAllocationPlan =
-                defaultProvisionerService.provision(stream);
-
-        // verify
-        assertEquals(1, streamAllocationPlan.numberOfWorkers(),
-                "1 worker gets 3 partitions");
+                () -> defaultProvisionerService.provision(stream, activePartitionList));
 
     }
 }

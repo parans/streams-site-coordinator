@@ -4,6 +4,8 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 
+import java.util.List;
+
 /**
  * An service to provision a stream and devise a provisioning plan for a stream
  * @author sp186129
@@ -16,5 +18,5 @@ public interface ProvisionerService {
 	 * @param stream
 	 * @return
 	 */
-	StreamAllocationPlan provision(Stream stream) throws InvalidConfigException;
+	StreamAllocationPlan provision(Stream stream, List<String> activePartitions) throws InvalidConfigException;
 }

@@ -4,14 +4,10 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.IntStream;
 
-import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.models.*;
 
-import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
-import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -23,22 +19,15 @@ public class DefaultProvisionerService implements ProvisionerService {
 
 	Logger logger = LoggerFactory.getLogger(DefaultProvisionerService.class);
 
-	@Autowired
-	private EventStreamingSystemServiceFactory eventStreamingSystemServiceFactory;
-
 	public DefaultProvisionerService() { }
 
 	@Override
-	public StreamAllocationPlan provision(Stream stream) throws InvalidConfigException {
+	public StreamAllocationPlan provision(Stream stream, List<String> activePartitions) throws InvalidConfigException {
 		String streamId = stream.getId();
 		logger.trace("provision() - streamId: {}", streamId);
 		ThroughputScheme throughputScheme = stream.getThroughputConfig().getScheme();
 
-		StartStreamRequestDTO.SystemType eventStreamingSystemType = stream.getSourceConfig().getSystemType();
-		EventStreamingSystemService eventStreamingSystemService =
-				eventStreamingSystemServiceFactory.get(eventStreamingSystemType);
-		List<String> partitionList = eventStreamingSystemService.getTopicPartitionList(stream.getSourceConfig());
-		int partitionCount = partitionList.size();
+		int partitionCount = activePartitions.size();
 
 		List<String> workers = new LinkedList<>();
 		int workerCount = throughputScheme.numberOfWorkers(partitionCount);
@@ -52,7 +41,7 @@ public class DefaultProvisionerService implements ProvisionerService {
 		IntStream.range(0, workerCount).forEach(idx -> workers.add("worker" + idx));
 
 		StreamAllocationPlan sap =  new StreamAllocationPlan(streamId, partitionCount, workerCount,
-				new DefaultStreamAllocationStrategy(partitionList));
+				new DefaultStreamAllocationStrategy(activePartitions));
 		sap.setWorkerIds(workers);
 		return sap;
 	}

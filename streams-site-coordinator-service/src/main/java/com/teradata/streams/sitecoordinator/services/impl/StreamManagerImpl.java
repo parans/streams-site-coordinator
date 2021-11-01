@@ -5,6 +5,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
+import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -18,7 +19,6 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Service
@@ -61,6 +61,9 @@ public class StreamManagerImpl implements StreamManager {
     
     @Autowired
     private CoordinatorManagerService managementPlane;
+
+    @Autowired
+    private EventStreamingSystemServiceFactory eventStreamingSystemServiceFactory;
     
     @Autowired
     private MeterRegistry meterRegistry;
@@ -148,19 +151,27 @@ public class StreamManagerImpl implements StreamManager {
         String streamId = stream.getId();
         logger.info("startStreamSequence() begin - streamId: {}", streamId);
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
-        // 1. Get stream allocation plan
-        StreamAllocationPlan streamAllocationPlan = provisionerService.provision(stream);
+
+        // 1. Get Active partitions from Event streaming system
+        EventStreamingSystemService eventStreamingSystemService =
+                eventStreamingSystemServiceFactory.get(stream.getSourceConfig().getSystemType());
+        List<String> activePartitions = eventStreamingSystemService.getTopicPartitionList(stream.getSourceConfig());
+        // 2. Update offsets
+        eventStreamingSystemService.updateInitialOffsets(stream, activePartitions);
+        // 3. Get stream allocation plan
+        StreamAllocationPlan streamAllocationPlan = provisionerService.provision(stream, activePartitions);
         stream.setStreamAllocationPlan(streamAllocationPlan);
-        // 2. Provision Workers for the Stream
+        // 4. Provision Workers for the Stream
         this.workerOrchestratorService.spawnWorkers(stream);
-        // 3. Register Stream with Site Manager - this registers workers too
+        // 5. Register Stream with Site Manager - this registers workers too
         this.siteManager.registerStream(stream);
-        // 4. Register ingest tasks
+        // 6. Register ingest tasks
         dataIngestScheduler.submit(new DefaultIngestTask(stream, ingestInterval, this, managementPlane));
-        // 5. Mark Stream as STARTED
+        // 7. Mark Stream as STARTED
         stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
-        //report status of the stream to the control plane
+        // 8. report status of the stream to the control plane
         managementPlane.reportStreamStatus(stream);
+
         logger.info("startStreamSequence() completed - streamId: {}", streamId);
     }
 

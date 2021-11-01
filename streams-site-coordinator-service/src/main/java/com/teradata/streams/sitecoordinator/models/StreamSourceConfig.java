@@ -38,6 +38,7 @@ public abstract class StreamSourceConfig {
 				plist.add(pdto);
 			}
 		});
+
 		return plist;
 	}
 

@@ -5,7 +5,10 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Schema(
         name = "KafkaConsumerConfig",
@@ -91,6 +94,17 @@ public class KafkaConsumerConfigDTO {
 
     public void setEarliestOffsetTimestamp(Date earliestOffsetTimestamp) {
         this.earliestOffsetTimestamp = earliestOffsetTimestamp;
+    }
+
+    public Map<String, PartitionOffsetsDTO> convertPartitionOffsetsToHashmap() {
+        return partitionOffsets != null ?
+                partitionOffsets
+                        .stream()
+                        .collect(Collectors.toMap(
+                                PartitionOffsetsDTO::getPartition,
+                                e -> e
+                        ))
+                : new HashMap<>();
     }
 
     @Override

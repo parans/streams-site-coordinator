@@ -3,10 +3,17 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.services.kinesis.AmazonKinesis;
 import com.amazonaws.services.kinesis.AmazonKinesisClientBuilder;
+import com.amazonaws.services.kinesis.model.DescribeStreamResult;
+import com.amazonaws.services.kinesis.model.GetRecordsRequest;
+import com.amazonaws.services.kinesis.model.GetRecordsResult;
+import com.amazonaws.services.kinesis.model.GetShardIteratorRequest;
+import com.amazonaws.services.kinesis.model.GetShardIteratorResult;
 import com.amazonaws.services.kinesis.model.ListShardsRequest;
 import com.amazonaws.services.kinesis.model.ListShardsResult;
 import com.amazonaws.services.kinesis.model.ListStreamsResult;
 import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
+import com.amazonaws.services.kinesis.model.Shard;
+import com.amazonaws.services.kinesis.model.ShardIteratorType;
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
@@ -26,10 +33,10 @@ import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Date;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 public class KinesisLookupService implements EventStreamingSystemService {
@@ -42,17 +49,9 @@ public class KinesisLookupService implements EventStreamingSystemService {
         KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) stream.getSourceConfig();
         KinesisConsumerConfigDTO kinesisConsumerConfig = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
 
-        List<String> partitionList = getTopicPartitionList(kinesisStreamSourceConfig);
-        logger.info("Validated Kinesis Config - topic: {}, partitionCount: {}", kinesisConsumerConfig.getStreamName(),
-                partitionList.size());
+        describeTopic(stream.getSourceConfig());
 
-        updateOffsets(stream.getSourceConfig());
-
-        kinesisConsumerConfig.getShardSequenceNumbers().stream().forEach(partitionOffsetsDTO -> {
-            stream.getStreamStatus().updateLastCommittedOffsets(partitionOffsetsDTO.getPartition(),
-                    partitionOffsetsDTO.getStartOffset());
-        });
-
+        logger.info("Validated Kinesis Config - topic: {}.", kinesisConsumerConfig.getStreamName());
     }
 
     public List<String> getTopics(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
@@ -75,34 +74,12 @@ public class KinesisLookupService implements EventStreamingSystemService {
         }
     }
 
-    public void updateOffsets(StreamSourceConfig sourceConfig) throws InvalidConfigException {
-        logger.info("updateOffsets beging for Kinesis");
-        KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) sourceConfig;
+    public void updateInitialOffsets(Stream stream, List<String> activePartitions) throws InvalidConfigException {
+        logger.info("updateOffsets beginning for Kinesis");
+        KinesisStreamSourceConfig kinesisStreamSourceConfig = ((KinesisStreamSourceConfig) stream.getSourceConfig());
         KinesisConsumerConfigDTO kinesisConsumerConfigDTO = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
-        String streamName = kinesisConsumerConfigDTO.getStreamName();
-        Map<String, PartitionOffsetsDTO> partitionOffsetsDTOMap =
-                kinesisConsumerConfigDTO.getShardSequenceNumbers() != null ?
-                        kinesisConsumerConfigDTO
-                                .getShardSequenceNumbers()
-                                .stream()
-                                .collect(Collectors.toMap(
-                                        PartitionOffsetsDTO::getPartition,
-                                        e -> e
-                                ))
-                        : new HashMap<>();
+        Map<String, PartitionOffsetsDTO> partitionOffsetsDTOMap = kinesisConsumerConfigDTO.convertShardSequenceNumbersToHashmap();
 
-        List<String> partitionList = getTopicPartitionList(sourceConfig);
-        // TODO: This logic will no longer requied when we implement resharding for decreasing shards
-        if (!partitionOffsetsDTOMap.isEmpty()) {
-            for (String partitionId : partitionOffsetsDTOMap.keySet()) {
-                if (!partitionList.contains(partitionId)) {
-                    String errorMessage = String.format("Invalid input partition %s for stream %s", partitionId,
-                            streamName);
-                    logger.error(errorMessage);
-                    throw new IllegalArgumentException(errorMessage);
-                }
-            }
-        }
         // If user started the stream first time, offset for all shards will be set to -1.
         // So user will use user provided shard iterator type instead of AFTER_SEQUENCE_NUMBER
         // Similarly,
@@ -110,7 +87,7 @@ public class KinesisLookupService implements EventStreamingSystemService {
         // offset for that will be passed as -1 and based on that IW will use user provided
         // shard iterator.
         //
-        for (String shardId : partitionList) {
+        for (String shardId : activePartitions) {
             if (!partitionOffsetsDTOMap.containsKey(shardId)) {
                 PartitionOffsetsDTO partitionOffsetsDTO = new PartitionOffsetsDTO();
                 partitionOffsetsDTO.setPartition(shardId);
@@ -121,28 +98,47 @@ public class KinesisLookupService implements EventStreamingSystemService {
         kinesisConsumerConfigDTO.setShardSequenceNumbers(
                 new ArrayList<>(partitionOffsetsDTOMap
                         .values()));
+
+        kinesisConsumerConfigDTO.getShardSequenceNumbers().stream().forEach(partitionOffsetsDTO ->
+                stream.getStreamStatus().updateLastCommittedOffsets(partitionOffsetsDTO.getPartition(),
+                partitionOffsetsDTO.getStartOffset()));
     }
 
     public List<String> getTopicPartitionList(StreamSourceConfig sourceConfig) throws InvalidConfigException {
         KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) sourceConfig;
         KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
         KinesisConsumerConfigDTO kinesisConsumerConfig = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
+        String streamName = kinesisConsumerConfig.getStreamName();
+
+        LinkedList<String> filteredPartitions = new LinkedList<>();
 
         try {
             AmazonKinesis kinesisClient = getKinesisClient(kinesisConnectionConfig);
 
             ListShardsRequest request = new ListShardsRequest();
-            request.setStreamName(kinesisConsumerConfig.getStreamName());
+            request.setStreamName(streamName);
 
             ListShardsResult result = kinesisClient.listShards(request);
 
-            return result.getShards().stream().map(shard -> shard.getShardId()).collect(Collectors.toList());
+            result.getShards().forEach(shard -> {
+                if(isAnOpenShard(shard)) {
+                    filteredPartitions.addFirst(shard.getShardId());
+                } else {
+                    if(isDataAvailableForConsumingInClosedShard(shard.getShardId(), kinesisConsumerConfig, kinesisClient)){
+                        filteredPartitions.addLast(shard.getShardId());
+                    }
+                }
+            });
+
+            logger.debug("Filtered CLOSED and OPEN shards from the list of shards obtained from Kinesis stream - {}",
+                    streamName);
+            return  filteredPartitions;
 
         } catch (ResourceNotFoundException ex) {
             logger.error("Could not find kinesis stream", ex);
             String errorMessage = MessageFormat.format("Could not find kinesis stream - {0} in {1} region. Please " +
                             "check the system and stream settings.",
-                    kinesisConsumerConfig.getStreamName(), kinesisConnectionConfig.getRegion());
+                    streamName, kinesisConnectionConfig.getRegion());
 
             throw new InvalidConfigException(errorMessage);
 
@@ -169,5 +165,114 @@ public class KinesisLookupService implements EventStreamingSystemService {
                 .withRegion(region)
                 .build();
 
+    }
+
+    private void describeTopic(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
+        KinesisStreamSourceConfig kinesisStreamSourceConfig = (KinesisStreamSourceConfig) streamSourceConfig;
+        KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
+        KinesisConsumerConfigDTO kinesisConsumerConfig = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
+        String streamName = kinesisConsumerConfig.getStreamName();
+
+        try {
+            AmazonKinesis kinesisClient = getKinesisClient(kinesisConnectionConfig);
+
+            DescribeStreamResult result = kinesisClient.describeStream(streamName);
+
+            final String VALID_KINESIS_STREAM_STATUS = "ACTIVE";
+            String kinesisStreamStatus = result.getStreamDescription().getStreamStatus();
+            if (!kinesisStreamStatus.equals(VALID_KINESIS_STREAM_STATUS)) {
+                String errorMessage = MessageFormat.format("Kinesis stream - {0} in {1} region is {2} and is not " +
+                                "ACTIVE. Please try again after some time.",
+                        streamName, kinesisConnectionConfig.getRegion(), kinesisStreamStatus);
+                logger.error("Stream - {} is not ACTIVE", streamName);
+
+                throw new InvalidConfigException(errorMessage);
+            }
+
+            logger.debug("Got Describe stream result - {}", result);
+
+        } catch (ResourceNotFoundException ex) {
+            logger.error("Could not describe kinesis stream", ex);
+            String errorMessage = MessageFormat.format("Could not describe kinesis stream - {0} in {1} region. Please" +
+                            " check the system and stream settings.",
+                    streamName, kinesisConnectionConfig.getRegion());
+
+            throw new InvalidConfigException(errorMessage);
+
+        } catch (AWSAssumeRoleException ex) {
+            logger.error("Could not assume role.", ex);
+
+            String errorMessage = MessageFormat.format(ErrorMessageTemplates.ASSUME_ROLE_ERROR_MESSAGE,
+                    kinesisConnectionConfig.getRoleArn());
+
+            throw new InvalidConfigException(errorMessage);
+        }
+    }
+
+    private boolean isDataAvailableForConsumingInClosedShard(String closedShard, KinesisConsumerConfigDTO kinesisConsumerConfig,
+                                                             AmazonKinesis kinesisClient) {
+        logger.debug("Checking if data is available in the closed shard.");
+        PartitionOffsetsDTO lastCommittedClosedShardPartitionOffset =
+                kinesisConsumerConfig.convertShardSequenceNumbersToHashmap().get(closedShard);
+
+        GetShardIteratorRequest request;
+        if (lastCommittedClosedShardPartitionOffset != null &&
+                !"-1".equals(lastCommittedClosedShardPartitionOffset.getStartOffset())) {
+
+            logger.debug("Found offsets committed in the management plane for the closed shard - {} of the " +
+                    "stream: {}. Trying to read records after the sequence number: {}", closedShard,
+                    kinesisConsumerConfig.getStreamName(), lastCommittedClosedShardPartitionOffset.getStartOffset());
+
+            request = new GetShardIteratorRequest()
+                    .withStreamName(kinesisConsumerConfig.getStreamName())
+                    .withShardIteratorType(ShardIteratorType.AFTER_SEQUENCE_NUMBER)
+                    .withStartingSequenceNumber(lastCommittedClosedShardPartitionOffset.getStartOffset())
+                    .withShardId(closedShard);
+        } else {
+            logger.debug("There is no offset committed in the management plane for the closed shard - {} of the " +
+                    "stream: {}. Trying to read records from the closed shard using the user specified shard iterator" +
+                    " type.", closedShard, kinesisConsumerConfig.getStreamName());
+
+            ShardIteratorType type;
+            KinesisConsumerConfigDTO.ShardIteratorType userProvidedType =
+                    kinesisConsumerConfig.getShardIteratorType();
+            switch (userProvidedType) {
+                case LATEST:
+                    type = ShardIteratorType.LATEST;
+                    break;
+                case AT_TIMESTAMP:
+                    type = ShardIteratorType.AT_TIMESTAMP;
+                    break;
+                default:
+                    type = ShardIteratorType.TRIM_HORIZON;
+            }
+            request = new GetShardIteratorRequest().withStreamName(kinesisConsumerConfig.getStreamName())
+                    .withShardIteratorType(type)
+                    .withShardId(closedShard);
+            if(type == ShardIteratorType.AT_TIMESTAMP){
+                request.setTimestamp(Date.from(kinesisConsumerConfig.getSequenceTimestamp()));
+            }
+        }
+
+        GetShardIteratorResult getShardIteratorResult = kinesisClient.getShardIterator(request);
+        String shardIterator = getShardIteratorResult.getShardIterator();
+
+        GetRecordsRequest getRecordsRequest = new GetRecordsRequest().withShardIterator(shardIterator);
+        GetRecordsResult record = kinesisClient.getRecords(getRecordsRequest);
+
+        if(record.getNextShardIterator() == null) {
+            logger.debug("There is no more data available for consuming in the closed shard - {} for the stream {}",
+                    closedShard, kinesisConsumerConfig.getStreamName());
+
+            return false;
+        }
+
+        logger.debug("Data is available for consuming in the closed shard - {} for the stream {}",
+                closedShard, kinesisConsumerConfig.getStreamName());
+        return true;
+    }
+
+    private boolean isAnOpenShard(Shard shard) {
+        return shard.getSequenceNumberRange().getEndingSequenceNumber() == null;
     }
 }
