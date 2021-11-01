@@ -92,7 +92,7 @@ Resources:
   SiteCoordinatorTaskDefinition:
     Type: AWS::ECS::TaskDefinition
     Properties:
-      Family: !Sub '${ServiceName}-task-definition-${SiteIdLowerCase}'
+      Family: !Sub '${ServiceName}-sc-${SiteIdLowerCase}'
       TaskRoleArn: !Ref 'SiteCoordinatorTaskRole'
       ExecutionRoleArn: !Ref 'SiteCoordinatorExecutionRole'
       ContainerDefinitions:

@@ -76,7 +76,7 @@ Resources:
           Base: 1
           Weight: 1
       Cluster: !Ref 'SiteCoordinatorCluster'
-      ServiceName: !Sub '${ServiceName}-service-${SiteId}'
+      ServiceName: !Sub '${ServiceName}-sc-${SiteId}'
       DesiredCount: !Ref 'DesiredCount'
       TaskDefinition: !Ref 'SiteCoordinatorTaskDefinition'
       LoadBalancers:
