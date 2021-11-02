@@ -125,7 +125,7 @@ Resources:
             - Name: SITE-COORDINATOR.SITE.WORKER.TASK.ROLE
               Value: !Ref 'SiteCoordinatorTaskRole'
             - Name: SITE-COORDINATOR.SITE.WORKER.CAPACITY-PROVIDER
-              Value: !Sub 'streams-capacity-provider-${SiteIdLowerCase}'
+              Value: !Sub 'streams-${SiteIdLowerCase}'
             - Name: SITE-COORDINATOR.SITE.ID
               Value: !Ref 'SiteIdUpperCase'
           PortMappings:
