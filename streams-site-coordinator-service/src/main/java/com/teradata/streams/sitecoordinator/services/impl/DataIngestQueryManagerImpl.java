@@ -169,5 +169,4 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
             meterRegistry.gauge("throughput", tags, throughputLong);
         }
     }
-
 }

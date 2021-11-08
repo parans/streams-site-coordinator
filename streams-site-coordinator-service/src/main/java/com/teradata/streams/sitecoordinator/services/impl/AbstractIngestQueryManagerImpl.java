@@ -17,6 +17,8 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DataIngestQueryManager;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 
+import javax.annotation.PostConstruct;
+
 public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryManager {
     
     private static final Logger logger = LoggerFactory.getLogger(AbstractIngestQueryManagerImpl.class);
@@ -33,10 +35,10 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
     protected StreamManager streamManager;
 
     @Value("#{${site-coordinator.stream.db.retryableErrorCodes}}")
-    protected List<Integer> retryableErrorCodes = new LinkedList<>();
+    protected List<Integer> retryableErrorCodes;
 
     @Value("#{${site-coordinator.stream.db.nonRetryableErrorCodes}}")
-    protected List<Integer> nonRetryableErrorCodes = new LinkedList<>();
+    protected List<Integer> nonRetryableErrorCodes;
 
     protected Map<Integer, StreamRuntimeError> errorClassification;
 
@@ -44,7 +46,10 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
     protected AbstractIngestQueryManagerImpl(MeterRegistry meterRegistry) {
         this.meterRegistry = meterRegistry;
         errorClassification = new HashMap<>();
+    }
 
+    @PostConstruct
+    protected void init() {
         retryableErrorCodes.forEach(errorCode -> {
             errorClassification.put(errorCode, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
         });
@@ -139,5 +144,4 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
         logger.debug("Insert Select Query - {}", querySb);
         return querySb.toString();
     }
-
 }
