@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 
-import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -17,6 +16,8 @@ import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mockito;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
@@ -50,6 +51,9 @@ public class AwsWorkerOrchestratorServiceTest {
     private Stream stream;
     
     private AwsWorkerOrchestratorService spyOrchestrator;
+
+    @Captor
+    private ArgumentCaptor<String> streamIdArgumentCaptor;
 
     @TestConfiguration
     public static class AwsOrchestratorTestConfig {
@@ -466,6 +470,56 @@ public class AwsWorkerOrchestratorServiceTest {
             .destroyWorkers(anyString());
     }
 
+    @Test
+    public void testDestroyAllWorkersHappyPath_streamIdFromTagIsUsedToDestroyWorkers() throws WorkerOrchestratorException,
+            WorkerTimedWaitException {
+
+        var servicesArns= new LinkedList<String>();
+        servicesArns.add("arn:aws:ecs:us-west-2:759396575531:service/streams-pravah01dev10/streams-worker-3f388658-57fe" +
+                        "-4af2-a6fa-688496a283ea");
+
+        var httpMetadata  = Mockito.mock(SdkHttpMetadata.class);
+        var listServiceResult = Mockito.mock(ListServicesResult.class);
+        var listTagsForResourceResult  = Mockito.mock(ListTagsForResourceResult.class);
+
+        doReturn(httpMetadata)
+                .when(listServiceResult)
+                .getSdkHttpMetadata();
+
+        doReturn(httpMetadata)
+                .when(listTagsForResourceResult)
+                .getSdkHttpMetadata();
+
+        doReturn(200)
+                .when(httpMetadata)
+                .getHttpStatusCode();
+
+        doReturn(servicesArns)
+                .when(listServiceResult)
+                .getServiceArns();
+
+        doReturn(listServiceResult)
+                .when(amazonEcs)
+                .listServices(any());
+
+        doReturn(listTagsForResourceResult)
+                .when(amazonEcs)
+                .listTagsForResource(any());
+
+        doReturn(createWorkerTags("3f388658-57fe-4af2-a6fa-688496a283ea"))
+                .when(listTagsForResourceResult)
+                .getTags();
+
+        doNothing()
+                .when(spyOrchestrator)
+                .destroyWorkers(anyString());
+
+        spyOrchestrator.deleteAllWorkers();
+
+        verify(spyOrchestrator, times(1))
+                .destroyWorkers(streamIdArgumentCaptor.capture());
+        assertEquals("3f388658-57fe-4af2-a6fa-688496a283ea", streamIdArgumentCaptor.getValue());
+    }
 
     @Test
     public void testDestoryAllWokersWithGreaterThan100Results() throws WorkerOrchestratorException, WorkerTimedWaitException {
@@ -683,6 +737,69 @@ public class AwsWorkerOrchestratorServiceTest {
 
         assertThrows("Failed to throw on 404 error" , WorkerOrchestratorException.class, 
             ()-> orchestrator.deleteAllWorkers());
+    }
+
+    @Test
+    public void testAllDestroyWorkers_couldNotFindStreamIdTag_shouldThrowWorkerOrchestratorException()
+            throws WorkerOrchestratorException {
+        // setup
+        var servicesArns = new LinkedList<String>();
+        servicesArns
+                .add("arn:aws:ecs:us-west-2:759396575531:service/streams-pravah01dev10/streams-worker-3e1ec334-349d" +
+                        "-44c5-a4b6-6748955bd168");
+        servicesArns
+                .add("arn:aws:ecs:us-west-2:759396575531:service/streams-pravah01dev10/streams-worker-3f388658-57fe" +
+                        "-4af2-a6fa-688496a283ea");
+
+        var httpMetadata = Mockito.mock(SdkHttpMetadata.class);
+        var listServiceResult = Mockito.mock(ListServicesResult.class);
+        var listTagsForResourceResult = Mockito.mock(ListTagsForResourceResult.class);
+
+        doReturn(httpMetadata)
+                .when(listServiceResult)
+                .getSdkHttpMetadata();
+
+        doReturn(httpMetadata)
+                .when(listTagsForResourceResult)
+                .getSdkHttpMetadata();
+
+        doReturn(200)
+                .when(httpMetadata)
+                .getHttpStatusCode();
+
+        doReturn(servicesArns)
+                .when(listServiceResult)
+                .getServiceArns();
+
+        doReturn(listServiceResult)
+                .when(amazonEcs)
+                .listServices(any());
+
+        doReturn(listTagsForResourceResult)
+                .when(amazonEcs)
+                .listTagsForResource(any());
+
+        var workerTagsWithMissingStreamIdTag = new LinkedList<Tag>();
+        workerTagsWithMissingStreamIdTag.push(new Tag().withKey(AwsWorkerOrchestratorService.TYPE)
+                .withValue(AwsWorkerOrchestratorService.IW_TASK));
+
+        doReturn(workerTagsWithMissingStreamIdTag)
+                .when(listTagsForResourceResult)
+                .getTags();
+
+        doNothing()
+                .when(spyOrchestrator)
+                .destroyWorkers(anyString());
+
+        // execute
+        assertThrows("Unable to delete workers. Reason: Could not find STREAM_ID tag in worker service -" +
+                        " arn:aws:ecs:us-west-2:759396575531:service/streams-pravah01dev10/" +
+                        "streams-worker-3e1ec334-349d-44c5-a4b6-6748955bd168", WorkerOrchestratorException.class,
+                () -> spyOrchestrator.deleteAllWorkers());
+
+        // verify
+        verify(spyOrchestrator, times(0))
+                .destroyWorkers(anyString());
     }
 
     @Test

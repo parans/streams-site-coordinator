@@ -1,9 +1,11 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.amazonaws.services.ecs.model.*;
 import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
@@ -583,11 +585,6 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     }
 
-    private String getNameFromArn(String arn) {
-        var resourceName = Arn.fromString(arn).getResourceAsString();
-        return resourceName.split("/")[2];
-    }
-
     @Override
     public void deleteAllWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException {
 
@@ -621,10 +618,21 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                         logger.error("Not able to get the list of services, statusCode: {}, result: {}", statusCode, tagsResultResponse.getSdkResponseMetadata());
                         throw new WorkerOrchestratorException("Unable to delete workers because list service failed: " + statusCode);
                     }
-                    
+
                     // check if this is a worker service
-                    if(tagsResultResponse.getTags().contains(INGEST_WORKER_TAG)) {
-                        var streamId  = getNameFromArn(serviceArn);
+                    if (tagsResultResponse.getTags().contains(INGEST_WORKER_TAG)) {
+                        Optional<Tag> streamIdTag = tagsResultResponse.getTags().stream()
+                                .filter((Tag tag) -> tag.getKey()
+                                        .equals(STREAM_ID_ENV)).findFirst();
+                        if (streamIdTag.isEmpty()) {
+                            String errorMessage = MessageFormat.format("Unable to delete workers. Reason: Could not " +
+                                    "find {0} tag in worker service - {1}", STREAM_ID_ENV, serviceArn);
+                            logger.error(errorMessage);
+
+                            throw new WorkerOrchestratorException(errorMessage);
+                        }
+
+                        String streamId = streamIdTag.get().getValue();
                         destroyWorkers(streamId);
                     }
                 } catch (ServerException | ClientException | InvalidParameterException e) {
