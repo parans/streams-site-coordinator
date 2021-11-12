@@ -19,7 +19,9 @@ import java.time.Instant;
 public class MetricServiceImpl implements MetricService {
     public static final String RECORDS_READ_STATISTICS_KEY = "Records_Read";
     public static final String ERROR_COUNT_STATISTICS_KEY = "Error_Count";
+    public static final String ERROR_BYTES_STATISTICS_KEY = "Error_Size_Bytes";
     public static final String INGESTED_COUNT_STATISTICS_KEY = "Ingested_Count";
+    public static final String INGESTED_BYTES_STATISTICS_KEY = "Ingested_Size_Bytes";
     public static final String DEFAULT_RESOURCE_TYPE = "STREAM";
     public static final String WORKER_ID_TAG_KEY = "worker_id";
 

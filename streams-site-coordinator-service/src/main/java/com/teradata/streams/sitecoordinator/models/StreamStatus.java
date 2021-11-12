@@ -49,6 +49,7 @@ public class StreamStatus {
         this.currentIngestedOffsets = new HashMap<>();
         this.lastCommitedOffsets = new HashMap<>();
         this.workerToStreamStats = new HashMap<>();
+        this.workerToErrorStats = new HashMap<>();
     }
     private AtomicReference<STATE> currentState;
     // Timestamps
@@ -67,6 +68,10 @@ public class StreamStatus {
     // The Left part of the pair is the running stats for the stream, the Right part of the pair 
     // is for the current export occurring. 
     private final Map<String, MutablePair<StreamStatistics, StreamStatistics>> workerToStreamStats;
+    
+    // The Left part of the pair is the running stats for the stream, the Right part of the pair 
+    // is for the current export occurring.
+    private final Map<String, MutablePair<StreamStatistics, StreamStatistics>> workerToErrorStats;
 
     public Map<String, String> getCurrentIngestedOffsets() {
         return currentIngestedOffsets;
@@ -141,44 +146,75 @@ public class StreamStatus {
     }
 
     /**
-     * Store timestamps for the current transfer to help calculate latency. 
+     * Store timestamps for the current transfer to help calculate latency. Should only be called if records were 
+     * actually exported. 
      * @param workerId WorkerId
      * @param oldestTimestamp Timestamp of oldest record exported by worker (in epoch milliseconds)
      * @param averageTimestamp Timestamp of average record exported by worker (in epoch milliseconds)
      * @param recordsExported Number of records exported by the worker
+     * @param bytesExported Number of bytes exported by the worker
+     * @param isErrorExport True if this is an export to the error table, false if it's for the target table
      */
-    public void updateLatencyStats(String workerId, long oldestTimestamp, long averageTimestamp,
-                                   long recordsExported) {
-        StreamStatistics stats = new StreamStatistics(oldestTimestamp, averageTimestamp, recordsExported);
-        // First time reporting for this worker
-        workerToStreamStats.putIfAbsent(workerId, new MutablePair<>(null, null));
-        
-        // Store these new stats in the Pair
-        MutablePair<StreamStatistics, StreamStatistics> workerStats = workerToStreamStats.get(workerId);
-        workerStats.setRight(stats);
+    public void updateStats(String workerId, long oldestTimestamp, long averageTimestamp,
+                            long recordsExported, long bytesExported, boolean isErrorExport) {
+        StreamStatistics stats = new StreamStatistics(oldestTimestamp, averageTimestamp, recordsExported, bytesExported);
+        if (isErrorExport) {
+            workerToErrorStats.putIfAbsent(workerId, new MutablePair<>(null, null));
+            MutablePair<StreamStatistics, StreamStatistics> workerStats = workerToErrorStats.get(workerId);
+            workerStats.setRight(stats);
+        } else {
+            // First time reporting for this worker
+            workerToStreamStats.putIfAbsent(workerId, new MutablePair<>(null, null));
+
+            // Store these new stats in the Pair
+            MutablePair<StreamStatistics, StreamStatistics> workerStats = workerToStreamStats.get(workerId);
+            workerStats.setRight(stats);
+        }
     }
 
     /**
-     * Sets the finish time of the export. At this point, latency can be calculated. 
+     * Sets the finish time of the export. At this point, latency can be calculated. This should only be called
+     * if records were ingested. 
      * @param recordsExportedTimestamp Timestamp of when the Insert Select query completed (in milliseconds)
      */
-    public void setRecordsExportedTimestamp(long recordsExportedTimestamp) {
-        workerToStreamStats.forEach((workerId, pair) -> {
-            // Current stats may be null for a worker if it didn't export any records during the Insert Select. This
-            // sometimes happens with multiple workers consuming data from an almost empty topic/partition. 
-            if (pair.getRight() != null) {
-                // Update stats for current export, then update overall stream stats
-                pair.getRight().setExportFinishedTimestamp(recordsExportedTimestamp);
-                // The left side is null if this in the first export
-                if (pair.getLeft() == null) {
-                    pair.setLeft(pair.getRight());
-                } else {
-                    pair.setLeft(StreamStatistics.averageStats(pair.getLeft(), pair.getRight()));
-                }
-                pair.setRight(null);
-            }
-        });
+    public void setRecordsExportedTimestamp(long recordsExportedTimestamp, boolean isErrorExport) {
+        if (isErrorExport) {
+            workerToErrorStats.forEach((workerId, pair) -> updateStreamStats(recordsExportedTimestamp, pair));
+        } else {
+            workerToStreamStats.forEach((workerId, pair) -> updateStreamStats(recordsExportedTimestamp, pair));
+        }
     }
+    
+    public void clearCurrentExportStats(boolean isErrorExport) {
+        if (isErrorExport) {
+            workerToErrorStats.forEach((workerId, pair) -> pair.setRight(null));
+        } else {
+            workerToStreamStats.forEach((workerId, pair) -> pair.setRight(null));
+        }
+    }
+
+    /**
+     * Updates stream's stats when an export finishes. This means updating the stats for the stream's history with the
+     * stats from the current export. 
+     * @param recordsExportedTimestamp Timestamp in milliseconds of when the Insert Select query completed
+     * @param stats Pair with the left being the stream stats and the right being the stats for the current export
+     */
+    private void updateStreamStats(long recordsExportedTimestamp, MutablePair<StreamStatistics, StreamStatistics> stats) {
+        // Current stats may be null for a worker if it didn't export any records during the Insert Select. This
+        // sometimes happens with multiple workers consuming data from an almost empty topic/partition. 
+        if (stats.getRight() != null) {
+            // Update stats for current export, then update overall stream stats
+            stats.getRight().setExportFinishedTimestamp(recordsExportedTimestamp);
+            // The left side is null if this in the first export
+            if (stats.getLeft() == null) {
+                stats.setLeft(stats.getRight());
+            } else {
+                stats.setLeft(StreamStatistics.averageStats(stats.getLeft(), stats.getRight()));
+            }
+        }
+    }
+    
+    
 
     /**
      * Returns the max latency of this stream in milliseconds
@@ -239,4 +275,31 @@ public class StreamStatus {
     public void updateLastCommittedOffsets(String shardOrPartition, String offsetValue) {
         this.lastCommitedOffsets.put(shardOrPartition, offsetValue);
     }
+
+    /**
+     * Returns the total number of bytes exported across all workers for the current export (not the
+     * entire stream's history). 
+     * @return Number of bytes exported in most recent export
+     */
+    public long getBytesExported() {
+        return getBytesExported(workerToStreamStats.values().stream());
+    }
+
+    /**
+     * Returns the total number of bytes exported across all workers for the current 'error' export (not
+     * the entire stream's history).
+     * @return Number of bytes exported in most recent error export
+     */
+    public long getErrorBytesExported() {
+        return getBytesExported(workerToErrorStats.values().stream());
+    }
+    
+    private long getBytesExported(java.util.stream.Stream<MutablePair<StreamStatistics, StreamStatistics>> statsStream) {
+        return statsStream
+                .map(MutablePair::getRight)
+                .filter(Objects::nonNull)
+                .mapToLong(StreamStatistics::getBytesExported)
+                .sum();
+    }
+
 }

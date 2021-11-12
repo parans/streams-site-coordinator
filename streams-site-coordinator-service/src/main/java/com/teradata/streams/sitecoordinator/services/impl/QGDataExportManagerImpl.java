@@ -111,7 +111,8 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         }
     }
 
-    private void updateStream(IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO, String workerId) 
+    private void updateStream(IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO, String workerId, 
+                              QGTransferSession transferSession) 
             throws InvalidConfigException {
         String streamId = ingestTransferTaskStatusDTO.getStreamId();
         logger.debug("updateStream() begin - streamId: {}",streamId);
@@ -122,10 +123,14 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                 .entrySet()
                 .stream()
                 .forEach(entry-> streamStatus.updateOffset(entry.getKey(), entry.getValue()));
+
         if (ingestTransferTaskStatusDTO.getTransferredCount() > 0) {
-            streamStatus.updateLatencyStats(workerId, ingestTransferTaskStatusDTO.getOldestTimestampMs(),
-                    ingestTransferTaskStatusDTO.getAverageTimestampMs(), ingestTransferTaskStatusDTO.getTransferredCount());
+            boolean isErrorExport = transferSession.qgTransferRequestDTO.isErrorRecords();
+            streamStatus.updateStats(workerId, ingestTransferTaskStatusDTO.getOldestTimestampMs(),
+                    ingestTransferTaskStatusDTO.getAverageTimestampMs(), ingestTransferTaskStatusDTO.getTransferredCount(),
+                    ingestTransferTaskStatusDTO.getTransferredBytes(), isErrorExport);
         }
+        
         logger.debug("updateStream() stream offsets now - streamId: {}, offsets: {}. Oldest timestamp = {}, " 
                         +  "Average timestamp = {}", streamId, streamStatus.getCurrentIngestedOffsets(), 
                 ingestTransferTaskStatusDTO.getOldestTimestampMs(), ingestTransferTaskStatusDTO.getAverageTimestampMs());
@@ -149,7 +154,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                 transferSession.ingestTransferTaskStatusDTOByWorkerIdMap;
         workerResponses.put(workerId, ingestTransferTaskStatusDTO);
         // Update stream status with latest offset for this worker
-        updateStream(ingestTransferTaskStatusDTO, workerId);
+        updateStream(ingestTransferTaskStatusDTO, workerId, transferSession);
 
         logger.debug("QG Transfer session updated with response from worker, streamId: {}, queryId: {}, workerId: {}", streamId, queryId, workerId);
     }

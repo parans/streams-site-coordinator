@@ -108,7 +108,7 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     @Override
     protected void updateSteamIngestStatus(Stream stream, final int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
         if (ingestedCount > 0) {
-            stream.getStreamStatus().setRecordsExportedTimestamp(System.currentTimeMillis());
+            stream.getStreamStatus().setRecordsExportedTimestamp(System.currentTimeMillis(), false);
         }
         streamManager.updateIngestStatus(stream.getId(), ingestedCount, 0, streamRuntimeError);
     }
@@ -120,9 +120,17 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
                 metricService.generateMetricStatistic(MetricServiceImpl.INGESTED_COUNT_STATISTICS_KEY,
                         ingestedCount);
         MetricEventDto metricEventDto = metricService.generateMetricEventDto(stream.getId(), null, statistic);
+        
+        int ingestedBytes = (int) stream.getStreamStatus().getBytesExported();
+        MetricEventDto.MetricStatistic bytesStatistic
+                = metricService.generateMetricStatistic(MetricServiceImpl.INGESTED_BYTES_STATISTICS_KEY, ingestedBytes);
+        metricEventDto.addStatistic(bytesStatistic);
+        
         addMetricStatistics(stream, metricEventDto);
         logger.trace("Posting ingestion metrics to Management plane {}", metricEventDto);
         metricService.postMetric(metricEventDto);
+        
+        stream.getStreamStatus().clearCurrentExportStats(false);
     }
     
     private void addMetricStatistics(Stream stream, MetricEventDto metricEventDto) {

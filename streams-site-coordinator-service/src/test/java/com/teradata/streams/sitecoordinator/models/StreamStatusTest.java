@@ -35,14 +35,16 @@ class StreamStatusTest {
         Instant averageTimestamp = oldestTimestamp.plusMillis(3500);
         Instant finishedTimestamp = averageTimestamp.plusMillis(1500);
         long recordsExported = 55;
+        long bytesExported = 1000;
         
-        streamStatus.updateLatencyStats(worker, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
-                recordsExported);
+        streamStatus.updateStats(worker, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                recordsExported, bytesExported, false);
         assertEquals(0, streamStatus.getThroughput());
         assertEquals(0, streamStatus.getAverageLatencyMs());
         assertEquals(0, streamStatus.getMaxLatencyMs());
         
-        streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli());
+        streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli(), false);
+        streamStatus.clearCurrentExportStats(false);
         
         // Finish time is 1.5 seconds behind average timestamp and 5.0 seconds behind oldest timestamp
         // Therefore:
@@ -57,15 +59,18 @@ class StreamStatusTest {
         Instant nextAverageTimestamp = finishedTimestamp.plusMillis(2500);
         Instant nextFinishedTimestamp = finishedTimestamp.plusMillis(3000);
         long nextRecordsExported = 1000;
+        long nextBytesExported = 5555;
         
-        streamStatus.updateLatencyStats(worker, nextOldestTimestamp.toEpochMilli(), nextAverageTimestamp.toEpochMilli(), 
-                nextRecordsExported);
+        streamStatus.updateStats(worker, nextOldestTimestamp.toEpochMilli(), nextAverageTimestamp.toEpochMilli(), 
+                nextRecordsExported, nextBytesExported, false);
         // Check that stats haven't changed yet
         assertEquals(1500, streamStatus.getAverageLatencyMs());
         assertEquals(5000, streamStatus.getMaxLatencyMs());
         assertEquals(37, streamStatus.getThroughput());
-        
-        streamStatus.setRecordsExportedTimestamp(nextFinishedTimestamp.toEpochMilli());
+        assertEquals(5555, streamStatus.getBytesExported());
+
+        streamStatus.setRecordsExportedTimestamp(nextFinishedTimestamp.toEpochMilli(), false);
+        streamStatus.clearCurrentExportStats(false);
         
         // Finish time is .5 seconds behind average timestamp and 9s behind oldest timestamp
         // Therefore:
@@ -89,23 +94,26 @@ class StreamStatusTest {
         Instant oldestTimestampWorker1 = Instant.ofEpochMilli(1631725943000L);
         Instant averageTimestampWorker1 = oldestTimestampWorker1.plusMillis(3500);
         long recordsExportedWorker1 = 55;
+        long bytesExportedWorker1 = 2552;
         
         String worker2 = "worker2";
         Instant oldestTimestampWorker2 = oldestTimestampWorker1.plusMillis(500);
         Instant averageTimestampWorker2 = oldestTimestampWorker1.plusMillis(4000);
         long recordsExportedWorker2 = 800;
+        long bytesExportedWorker2 = 8707;
 
-        streamStatus.updateLatencyStats(worker1, oldestTimestampWorker1.toEpochMilli(), 
-                averageTimestampWorker1.toEpochMilli(), recordsExportedWorker1);
-        streamStatus.updateLatencyStats(worker2, oldestTimestampWorker2.toEpochMilli(),
-                averageTimestampWorker2.toEpochMilli(), recordsExportedWorker2);
+        streamStatus.updateStats(worker1, oldestTimestampWorker1.toEpochMilli(), 
+                averageTimestampWorker1.toEpochMilli(), recordsExportedWorker1, bytesExportedWorker1, false);
+        streamStatus.updateStats(worker2, oldestTimestampWorker2.toEpochMilli(),
+                averageTimestampWorker2.toEpochMilli(), recordsExportedWorker2, bytesExportedWorker2, false);
         
         assertEquals(0, streamStatus.getThroughput());
         assertEquals(0, streamStatus.getAverageLatencyMs());
         assertEquals(0, streamStatus.getMaxLatencyMs());
+        assertEquals(bytesExportedWorker1 + bytesExportedWorker2, streamStatus.getBytesExported());
 
         Instant finishedTimestamp = averageTimestampWorker1.plusMillis(1500);
-        streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli());
+        streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli(), false);
         
         // Worker 1:
         // Throughput = 55 / 1.5s = 36.667
@@ -131,19 +139,48 @@ class StreamStatusTest {
         Instant oldestTimestamp = Instant.ofEpochMilli(1632343441000L);
         Instant averageTimestamp = oldestTimestamp.plusSeconds(3);
         int recordsExported = 1000;
-        streamStatus.updateLatencyStats(worker1, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
-                recordsExported);
-        streamStatus.updateLatencyStats(worker2, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
-                recordsExported);
+        int bytesExported = 2345;
+        streamStatus.updateStats(worker1, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                recordsExported, bytesExported, false);
+        streamStatus.updateStats(worker2, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                recordsExported, bytesExported, false);
         
         Instant finishedTimestamp = averageTimestamp.plusSeconds(2);
-        streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli());
+        streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli(), false);
         
         // Run another export where one worker doesn't transfer records and verify an NPE isn't thrown
-        streamStatus.updateLatencyStats(worker1, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
-                500);
+        streamStatus.updateStats(worker1, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                500, 1234, false);
         
-        assertDoesNotThrow(() -> streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli()));
+        assertDoesNotThrow(() -> streamStatus.setRecordsExportedTimestamp(finishedTimestamp.toEpochMilli(), false));
+    }
+    
+    @Test
+    void testErrorBytesExportedIsCorrect() {
+        StreamStatus streamStatus = new StreamStatus();
+        String worker1 = "worker1";
+        String worker2 = "worker2";
+        
+        assertEquals(0, streamStatus.getErrorBytesExported());
+        
+        int errorRecords = 100;
+        int errorBytes = 2002;
+        Instant oldestTimestamp = Instant.ofEpochMilli(3);
+        Instant averageTimestamp = oldestTimestamp.plusSeconds(3L);
+        streamStatus.updateStats(worker1, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                errorRecords, errorBytes, true);
+        streamStatus.updateStats(worker2, oldestTimestamp.toEpochMilli(), averageTimestamp.toEpochMilli(), 
+                errorRecords, errorBytes, true);
+        
+        assertEquals(errorBytes * 2, streamStatus.getErrorBytesExported());
+        
+        streamStatus.setRecordsExportedTimestamp(Instant.now().toEpochMilli(), true);
+        streamStatus.clearCurrentExportStats(true);
+        
+        Instant newerTimestamp = averageTimestamp.plusSeconds(2);
+        streamStatus.updateStats(worker1, averageTimestamp.toEpochMilli(), newerTimestamp.toEpochMilli(), 
+                errorRecords, errorBytes, true);
+        assertEquals(errorBytes, streamStatus.getErrorBytesExported());
     }
 
 }

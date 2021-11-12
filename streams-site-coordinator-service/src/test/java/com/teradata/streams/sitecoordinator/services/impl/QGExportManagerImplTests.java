@@ -97,6 +97,7 @@ class QGExportManagerImplTests {
         long oldestTimestampMs = 1630458630341L;
         long averageTimestampMs = 1630458643752L;
         int transferredCount = 1024;
+        long transferredBytes = 5000;
         Map<String, String> transferredOffsets = Map.of("0", "1");
         
         IngestTransferTaskStatusDTO taskStatusDto = new IngestTransferTaskStatusDTO();
@@ -105,6 +106,7 @@ class QGExportManagerImplTests {
         taskStatusDto.setOldestTimestampMs(oldestTimestampMs);
         taskStatusDto.setAverageTimestampMs(averageTimestampMs);
         taskStatusDto.setTransferredCount(transferredCount);
+        taskStatusDto.setTransferredBytes(transferredBytes);
         taskStatusDto.setTransferredOffsets(transferredOffsets);
         
         qgDataExportManager.accumulateTransferResult(workerId, taskStatusDto);
@@ -112,7 +114,7 @@ class QGExportManagerImplTests {
         verify(streamStatus)
                 .updateOffset("0", "1");
         verify(streamStatus)
-                .updateLatencyStats(workerId, oldestTimestampMs, averageTimestampMs, transferredCount);
+                .updateStats(workerId, oldestTimestampMs, averageTimestampMs, transferredCount, transferredBytes, false);
     }
     
     private void executeTransfer() throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {

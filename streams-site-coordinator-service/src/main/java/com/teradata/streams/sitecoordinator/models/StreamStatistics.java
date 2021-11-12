@@ -13,6 +13,7 @@ public class StreamStatistics {
     private Instant oldestTimestamp;
     private Instant averageTimestamp;
     private long recordsExported;
+    private long bytesExported;
     // When the export finished, needed to calculate latency/throughput
     private Instant exportFinishedTimestamp;
     // The following will be calculated after the export completes
@@ -20,10 +21,11 @@ public class StreamStatistics {
     private long averageLatencyMs;
     private long throughput;
     
-    public StreamStatistics(long oldestTimestamp, long averageTimestamp, long recordsExported) {
+    public StreamStatistics(long oldestTimestamp, long averageTimestamp, long recordsExported, long bytesExported) {
         this.oldestTimestamp = Instant.ofEpochMilli(oldestTimestamp);
         this.averageTimestamp = Instant.ofEpochMilli(averageTimestamp);
         this.recordsExported = recordsExported;
+        this.bytesExported = bytesExported;
     }
     
     private StreamStatistics() {
@@ -35,6 +37,14 @@ public class StreamStatistics {
 
     public void setRecordsExported(long recordsExported) {
         this.recordsExported = recordsExported;
+    }
+    
+    public long getBytesExported() {
+        return bytesExported;
+    }
+    
+    public void setBytesExported(long bytesExported) {
+        this.bytesExported = bytesExported;
     }
     
 
@@ -101,6 +111,7 @@ public class StreamStatistics {
         newStats.setThroughput(newThroughput);
         
         newStats.setRecordsExported(totalRecordsExported);
+        newStats.setBytesExported(first.getBytesExported() + second.getBytesExported());
         return newStats;
     }
     
