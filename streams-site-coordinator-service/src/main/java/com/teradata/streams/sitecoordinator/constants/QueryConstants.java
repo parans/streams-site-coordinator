@@ -43,6 +43,23 @@ public class QueryConstants {
             ") DBSName \n" +
             "ORDER BY DatabaseName(CS);";
 
+    public static final String CHECK_DATABASE_EXISTS_QUERY = "SELECT Distinct DatabaseName FROM ( \n" +
+            // This fetches all databases where the user has Insert access
+            "  SELECT Distinct DatabaseName FROM dbc.AllRightsV  \n" +
+            "  WHERE UserName IN (?) \n" +
+            "        AND AccessRight = ? \n" +
+            "  UNION\n" +
+            "  SELECT Distinct DatabaseName  \n" +
+            "  FROM dbc.RoleMembersV rm  \n" +
+            "  JOIN dbc.AllRoleRightsV arr  \n" +
+            "  ON rm.RoleName = arr.RoleName  \n" +
+            "  WHERE rm.Grantee IN (?) " +
+            "       AND AccessRight = ? \n" +
+            ") DBSName \n" +
+            // checks if the database is in the list of databases returned from the above sub query
+            " WHERE DatabaseName = ? \n" +
+            "ORDER BY DatabaseName(CS);";
+
     private QueryConstants() {
     }
 }

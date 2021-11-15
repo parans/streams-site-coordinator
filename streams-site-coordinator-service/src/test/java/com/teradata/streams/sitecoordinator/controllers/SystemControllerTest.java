@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.controllers;
 
 import com.teradata.streams.api.common.external.constants.StreamAuthorities;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
+import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,28 @@ class SystemControllerTest {
         //Execute and Verify
         mockMvc.perform(requestBuilder)
                 .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    public void testGetTables_databaseDoesNotExist_shouldReturn404() throws Exception {
+        //Setup
+        String xAuthCredentialsHeader = "eyJ1c2VyIjoiZGJjIiwicGFzc3dvcmQiOiJkYmMifQ==";
+        when(systemMetadataService.getSqleTables(any(), any(), any(), any())).thenThrow(ResourceNotFoundException.class);
+        MultiValueMap<String, String> queryParams = new LinkedMultiValueMap<>();
+        queryParams.add("server", "mock.ip");
+        queryParams.add("port", "1089");
+
+        String getTablesUrl = String.format(SYSTEMS_GET_TABLES_ENDPOINT, "test_database");
+        MockHttpServletRequestBuilder requestBuilder = get(getTablesUrl)
+                .header("X-Auth-Credentials", xAuthCredentialsHeader)
+                .queryParams(queryParams)
+                .contentType(MediaType.APPLICATION_JSON);
+
+        //Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isNotFound())
                 .andReturn();
     }
 

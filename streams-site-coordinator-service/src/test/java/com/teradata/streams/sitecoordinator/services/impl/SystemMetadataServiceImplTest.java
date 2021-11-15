@@ -5,6 +5,7 @@ import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
+import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
 import com.teradata.streams.sitecoordinator.services.impl.metadata.KafkaMetadataService;
 import com.teradata.streams.sitecoordinator.services.impl.metadata.SourceSystemMetadataFactory;
@@ -67,33 +68,75 @@ class SystemMetadataServiceImplTest {
     }
 
     @Test
-    public void testGetTables_resultSetContainsRows_shouldReturnListOfTables() throws Exception {
+    public void testGetTables_databaseExistsWithTwoTables_shouldReturnListOfTables() throws Exception {
         // Setup
         Connection mockConnection = mock(Connection.class);
         PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
         ResultSet mockResultSet = mock(ResultSet.class);
 
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("1025");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(true).thenReturn(true).thenReturn(false);
-        when(mockResultSet.getString(1)).thenReturn("table1").thenReturn("table2");
+
+        when(mockResultSet.next())
+                .thenReturn(true) // database exists in databaseExists()
+                .thenReturn(true) // table row in executeGetTablesQuery()
+                .thenReturn(true) // table row in executeGetTablesQuery()
+                .thenReturn(false); // no more rows in executeGetTablesQuery()
+
+        when(mockResultSet.getString(1))
+                .thenReturn("EMPLOYEE") // database name
+                .thenReturn("table1") // table name
+                .thenReturn("table2"); // table name
 
         // Execute
         List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
                 "test_database", TeradataSQLEConstants.AccessRight.INSERT,
                 TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI);
+
+        // Verify
         Assertions.assertEquals("table1", tables.get(0));
         Assertions.assertEquals("table2", tables.get(1));
+
+        // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets
+        verify(mockPreparedStatement, times(2)).close();
+        verify(mockResultSet, times(2)).close();
+
+        verify(mockConnection, times(1)).close();
+    }
+
+
+    @Test
+    public void testGetTables_databaseDoesNotExist_shouldThrowResourceNotFoundException() throws Exception {
+        // Setup
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
+
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
+
+        when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
+        when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
+
+        when(mockResultSet.next())
+                .thenReturn(false); // no more rows in databaseExists()
+
+        // Execute and verify
+        Exception ex = assertThrows(ResourceNotFoundException.class,
+                () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+
+        Assertions.assertEquals("Database - test_database does not exist or the database user " +
+                "may not have INSERT access to it.", ex.getMessage());
+
+        // close CHECK_DATABASE_EXISTS_QUERY statements, result sets
         verify(mockPreparedStatement, times(1)).close();
         verify(mockResultSet, times(1)).close();
+
         verify(mockConnection, times(1)).close();
     }
 
@@ -119,23 +162,23 @@ class SystemMetadataServiceImplTest {
     }
 
     @Test
-    public void testGetTables_resultSetHasEmptyRows_shouldReturnListOfTables() throws Exception {
+    public void testGetTables_databaseExistsWithNoTables_shouldReturnEmptyList() throws Exception {
         // Setup
         Connection mockConnection = mock(Connection.class);
         PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
         ResultSet mockResultSet = mock(ResultSet.class);
 
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("1025");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(false);
+        when(mockResultSet.next())
+                .thenReturn(true) // database exists in databaseExists()
+                .thenReturn(false); // no more rows in executeGetTablesQuery()
+
+        when(mockResultSet.getString(1))
+                .thenReturn("EMPLOYEE"); // database name
 
         // Execute
         List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
@@ -143,8 +186,10 @@ class SystemMetadataServiceImplTest {
                 TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI);
 
         Assertions.assertTrue(tables.isEmpty());
-        verify(mockPreparedStatement, times(1)).close();
-        verify(mockResultSet, times(1)).close();
+        // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets and
+        verify(mockPreparedStatement, times(2)).close();
+        verify(mockResultSet, times(2)).close();
+
         verify(mockConnection, times(1)).close();
 
     }
@@ -152,12 +197,7 @@ class SystemMetadataServiceImplTest {
     @Test
     public void testGetTables_invalidCredentials_shouldThrowAccessDeniedException() throws Exception {
         // Setup
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("1025");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(new SQLException("[Teradata Database] [TeraJDBC 17.00.00.03] [Error 8017] " +
@@ -177,12 +217,7 @@ class SystemMetadataServiceImplTest {
     @Test
     public void testGetTables_invalidHost_shouldInvalidRequestException() throws Exception {
         // Setup
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("102");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(new SQLException(
@@ -202,12 +237,7 @@ class SystemMetadataServiceImplTest {
     @Test
     public void testGetTables_invalidPort_shouldThrowInvalidRequestException() throws Exception {
         // Setup
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("102");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(
@@ -225,17 +255,12 @@ class SystemMetadataServiceImplTest {
     }
 
     @Test
-    public void testGetTables_executeQueryFails_shouldThrowServiceException() throws Exception {
+    public void testGetTables_checkDatabaseExistsQueryFails_shouldThrowServiceException() throws Exception {
         // Setup
         Connection mockConnection = mock(Connection.class);
         PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
 
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("102");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
@@ -248,7 +273,7 @@ class SystemMetadataServiceImplTest {
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
                         TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
-        Assertions.assertEquals("An error occurred while fetching list of tables in database test_database.",
+        Assertions.assertEquals("An error occurred while executing query to check if database - test_database exists.",
                 ex.getMessage());
 
         verify(mockPreparedStatement, times(1)).close();
@@ -257,24 +282,26 @@ class SystemMetadataServiceImplTest {
     }
 
     @Test
-    public void testGetTables_couldNotReadColumn_shouldThrowServiceException() throws Exception {
+    public void testGetTables_databaseExistsButGetTablesQueryFails_shouldThrowServiceException() throws Exception {
         // Setup
         Connection mockConnection = mock(Connection.class);
         PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
         ResultSet mockResultSet = mock(ResultSet.class);
 
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("102");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
-        when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
-        when(mockResultSet.next()).thenReturn(true).thenReturn(false);
-        when(mockResultSet.getString(1)).thenThrow(new SQLException("Invalid column index."));
+        when(mockPreparedStatement.executeQuery())
+                .thenReturn(mockResultSet)
+                .thenThrow(new SQLException("[Teradata JDBC Driver] [TeraJDBC 17.00" +
+                        ".00.03] [Error 9134] [SQLState 08S01] Cannot bind parameter"));
+
+        when(mockResultSet.next())
+                .thenReturn(true); // database exists in databaseExists()
+
+        when(mockResultSet.getString(1))
+                .thenReturn("EMPLOYEE"); // database name
 
         // Execute and verify
         Exception ex = assertThrows(ServiceException.class,
@@ -285,8 +312,85 @@ class SystemMetadataServiceImplTest {
         Assertions.assertEquals("An error occurred while fetching list of tables in database test_database.",
                 ex.getMessage());
 
+        // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets and
+        verify(mockPreparedStatement, times(2)).close();
+        verify(mockResultSet, times(1)).close();
+
+        verify(mockConnection, times(1)).close();
+
+    }
+
+    @Test
+    public void testGetTables_databaseExistsButCouldNotReadColumnFromGetTablesResult_shouldThrowServiceException() throws Exception {
+        // Setup
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
+
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
+
+        when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
+        when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
+
+        when(mockResultSet.next())
+                .thenReturn(true) // database exists in databaseExists()
+                .thenReturn(true) // table row in executeGetTablesQuery()
+                .thenReturn(false); // no more rows in executeGetTablesQuery()
+
+        when(mockResultSet.getString(1))
+                .thenReturn("EMPLOYEE") // database name
+                .thenThrow(new SQLException("Invalid column index."));
+
+        // Execute and verify
+        Exception ex = assertThrows(ServiceException.class,
+                () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+
+        Assertions.assertEquals("An error occurred while fetching list of tables in database test_database.",
+                ex.getMessage());
+
+        // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets and
+        verify(mockPreparedStatement, times(2)).close();
+        verify(mockResultSet, times(2)).close();
+
+        verify(mockConnection, times(1)).close();
+
+    }
+
+    @Test
+    public void testGetTables_couldNotReadColumnFromCheckDatabaseExistsQueryResult_shouldThrowServiceException() throws Exception {
+        // Setup
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
+
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
+
+        when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
+        when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
+
+        when(mockResultSet.next())
+                .thenReturn(true); // database exists in databaseExists()
+
+        when(mockResultSet.getString(1))
+                .thenThrow(new SQLException("Invalid column index."));
+
+        // Execute and verify
+        Exception ex = assertThrows(ServiceException.class,
+                () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
+                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+
+        Assertions.assertEquals("An error occurred while executing query to check if database - test_database exists.",
+                ex.getMessage());
+
+        // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets and
         verify(mockPreparedStatement, times(1)).close();
         verify(mockResultSet, times(1)).close();
+
         verify(mockConnection, times(1)).close();
 
     }
@@ -315,12 +419,7 @@ class SystemMetadataServiceImplTest {
         PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
         ResultSet mockResultSet = mock(ResultSet.class);
 
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("1025");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
@@ -347,12 +446,7 @@ class SystemMetadataServiceImplTest {
         PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
         ResultSet mockResultSet = mock(ResultSet.class);
 
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("1025");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
@@ -371,12 +465,7 @@ class SystemMetadataServiceImplTest {
     @Test
     public void testGetDatabases_invalidCredentials_shouldThrowBadCredentialsException() throws Exception {
         // Setup
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("1025");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(new SQLException("[Teradata Database] [TeraJDBC 17.00.00.03] [Error 8017] " +
@@ -394,12 +483,7 @@ class SystemMetadataServiceImplTest {
     @Test
     public void testGetDatabases_invalidHost_shouldInvalidRequestException() throws Exception {
         // Setup
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("102");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(new SQLException(
@@ -418,12 +502,7 @@ class SystemMetadataServiceImplTest {
     @Test
     public void testGetDatabases_invalidPort_shouldThrowInvalidRequestException() throws Exception {
         // Setup
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("102");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(
@@ -444,12 +523,7 @@ class SystemMetadataServiceImplTest {
         Connection mockConnection = mock(Connection.class);
         PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
 
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("102");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
@@ -475,12 +549,7 @@ class SystemMetadataServiceImplTest {
         PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
         ResultSet mockResultSet = mock(ResultSet.class);
 
-        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
-        teradataConnectionConfDTO.setHost("mockip");
-        teradataConnectionConfDTO.setPort("102");
-        teradataConnectionConfDTO.setLogmech("TD2");
-        teradataConnectionConfDTO.setUsername("test_username");
-        teradataConnectionConfDTO.setPassword("test_password");
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
@@ -499,5 +568,15 @@ class SystemMetadataServiceImplTest {
         verify(mockResultSet, times(1)).close();
         verify(mockConnection, times(1)).close();
 
+    }
+
+    private TeradataConnectionConfDTO getMockTeradataConnectionConfDTO(String port) {
+        TeradataConnectionConfDTO teradataConnectionConfDTO = new TeradataConnectionConfDTO();
+        teradataConnectionConfDTO.setHost("mockip");
+        teradataConnectionConfDTO.setPort(port);
+        teradataConnectionConfDTO.setLogmech("TD2");
+        teradataConnectionConfDTO.setUsername("test_username");
+        teradataConnectionConfDTO.setPassword("test_password");
+        return teradataConnectionConfDTO;
     }
 }

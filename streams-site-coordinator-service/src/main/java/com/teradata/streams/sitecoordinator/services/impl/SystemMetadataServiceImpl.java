@@ -6,6 +6,7 @@ import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
+import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.exceptions.ServiceException;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import com.teradata.streams.sitecoordinator.services.TDSqleDataSource;
@@ -45,10 +46,17 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
                                       TeradataSQLEConstants.TableKind tableKind) {
         logger.debug("getSqleTables() - begin");
         List<String> tables = new ArrayList<>();
+        String username = connectionConf.getUsername();
 
-        // TODO: check if DB exists once getSqleDatabases() is implemented
         logger.trace("getSqleTables() - getting db connection");
         try (Connection connection = tdSqleDataSource.getFreshConnection(connectionConf)) {
+            if (!databaseExists(username, databaseName, accessRight, connection)) {
+                String errorMessage = MessageFormat.format("Database - {0} does not exist or the database user may " +
+                        "not have {1} access to it.", databaseName, accessRight);
+                logger.error(errorMessage);
+                throw new ResourceNotFoundException(errorMessage);
+            }
+
             executeGetTablesQuery(connection, connectionConf, accessRight, tableKind, databaseName, tables);
 
         } catch (SQLException ex) {
@@ -171,6 +179,42 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
             String errorMessage = MessageFormat.format("An error occurred while fetching list of databases for " +
                     "user: {0}.", username);
             logger.error("executeGetDatabasesQuery() - exception: {0}", ex);
+
+            throw new ServiceException(errorMessage);
+        }
+    }
+
+    private boolean databaseExists(String username, String databaseName,
+                                   TeradataSQLEConstants.AccessRight accessRight,
+                                   Connection connection)
+            throws SQLException {
+        logger.info("databaseExists() - checking if database - {} exists and if user - {} has {} access to it.",
+                databaseName, username, accessRight);
+
+        try (PreparedStatement statement = connection.prepareStatement(QueryConstants.CHECK_DATABASE_EXISTS_QUERY)) {
+            statement.setString(1, username);
+            statement.setString(2, accessRight.code());
+            statement.setString(3, username);
+            statement.setString(4, accessRight.code());
+            statement.setString(5, databaseName);
+
+            boolean databaseExists = false;
+            logger.trace("databaseExists() - executing query");
+            try (ResultSet rs = statement.executeQuery()) {
+                logger.trace("databaseExists() - got query result set.");
+
+                if (rs.next()) {
+                    String databaseNameColumnValue = rs.getString(1).trim();
+
+                    logger.info("Found database - {}", databaseNameColumnValue);
+                    databaseExists = true;
+                }
+            }
+            return databaseExists;
+        } catch (SQLException ex) {
+            String errorMessage = MessageFormat.format("An error occurred while executing query to check if database " +
+                    "- {0} exists.", databaseName);
+            logger.error("databaseExists() - exception: {0}", ex);
 
             throw new ServiceException(errorMessage);
         }
