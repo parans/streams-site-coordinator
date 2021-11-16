@@ -25,8 +25,6 @@ public class SiteManagerImpl implements SiteManager {
     @Autowired
     private DatabaseIngestScheduler databaseIngestScheduler;
 
-    @Autowired
-    private ScheduledExecutorService scheduledExecutorService;
 
     @Autowired
     private WorkerManager workerManager;
@@ -52,7 +50,6 @@ public class SiteManagerImpl implements SiteManager {
 
         logger.info("registerStream() - Stream Registered streamId: {}",streamId);
 
-        // TODO Notify Control plane of STREAM Started
     }
 
     @Override
@@ -69,8 +66,6 @@ public class SiteManagerImpl implements SiteManager {
         // Remove stream
         streamByStreamIdMap.remove(streamId);
         logger.info("invalidateStream() Completed - streamId: {}", streamId);
-        // TODO Notify Control plane of STREAM invalidated
-
     }
 
     @Override

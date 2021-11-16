@@ -1,5 +1,20 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import java.text.MessageFormat;
+import java.time.Duration;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import com.amazonaws.services.ecs.model.*;
+import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
+import org.apache.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+
 import com.amazonaws.services.ecs.AmazonECS;
 import com.amazonaws.services.ecs.AmazonECSClientBuilder;
 import com.amazonaws.services.ecs.model.CapacityProviderStrategyItem;
@@ -38,23 +53,12 @@ import com.amazonaws.services.ecs.model.TaskDefinition;
 import com.amazonaws.services.ecs.model.UpdateServiceRequest;
 import com.amazonaws.services.ecs.model.UpdateServiceResult;
 import com.amazonaws.services.ecs.model.Volume;
-import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
-import org.apache.http.HttpStatus;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 
-import java.text.MessageFormat;
-import java.util.HashMap;
-import java.util.LinkedList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * DefaultWorkerOrchestratorService is the AWS ECS orchestrator
@@ -148,6 +152,9 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     @Value("${streams.customer-id:CUSTOMER-ID}")
     private String streamsCustomerId;
 
+    @Value("${site-coordinator.site.ecs.drain.maxRetryCount:10}")
+    private int ecsDrainMaxRetryCount;
+
     private static final String IDEMPOTENCY_ERROR = "idempotent";
 
     public static final String IW_TASK = "ingest-worker";
@@ -184,6 +191,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
     public static final String STREAMS_CUSTOMER_ID = "STREAMS_CUSTOMER-ID";
 
+    private static final long MAX_RETRY_INTERVAL_MS = Duration.ofSeconds(10).toMillis();
     public static final String SITE_COORDINATOR_REGION_ENV="SITE_COORDINATOR_REGION";
 
     private static final Tag INGEST_WORKER_TAG = new Tag().withKey(TYPE).withValue(IW_TASK);
@@ -555,12 +563,8 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                     "streamId: {}, error: {}", streamId, ex);
             return;
         }
-    
-        // since the number of services has been updated we can now safely force delete 
-        // the service. 
-        // When UpdateService stops a task during a deployment, the equivalent of docker stop is issued to the containers
-        // running in the task. This results in a SIGTERM and a 30-second timeout, after which SIGKILL is sent and the containers are forcibly stopped. If the container handles the SIGTERM gracefully and exits within 30 seconds from receiving it, no SIGKILL is sent.
-        // source https://sdk.amazonaws.com/java/api/latest/software/amazon/awssdk/services/ecs/EcsClient.html#deleteService-java.util.function.Consumer-
+        
+        // since the number of services has been updated and also the workers have stopped we can delete the task service
         DeleteServiceRequest deleteServiceRequest = new DeleteServiceRequest()
                 .withService(serviceName(streamId)).withCluster(ecsCluster).withForce(true);
 
@@ -584,6 +588,40 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             return;
         }
 
+        // wait for the workers to be stopped and service to be deleted
+        int retryCount = 0;
+        do {
+            try {
+                DescribeServicesRequest request = new DescribeServicesRequest().withServices(serviceName(streamId))
+                        .withCluster(ecsCluster);
+                DescribeServicesResult describeResult = this.ecs.describeServices(request);
+                int statusCode = describeResult.getSdkHttpMetadata().getHttpStatusCode();
+                if (statusCode != HttpStatus.SC_OK) {
+                    logger.error("Service status cannot be found, streamId: {}, statusCode: {}, result: {}", streamId,
+                            statusCode, describeResult.getSdkResponseMetadata());
+                    break;
+                }
+
+                String status = describeResult.getServices().get(0).getStatus();
+                logger.trace("Service status: {}, streamId: {}", status, streamId);
+                // the draining and active states are the only ones that are expected when the service is deleted
+                // https://sdk.amazonaws.com/java/api/latest/software/amazon/awssdk/services/ecs/EcsClient.html#deleteService-software.amazon.awssdk.services.ecs.model.DeleteServiceRequest-
+                if (("DRAINING").equals(status) || ("ACTIVE").equals(status)) {
+                    logger.debug("waiting for the workers to stop draining {} for stream {}", status, streamId);
+                    Thread.sleep(MAX_RETRY_INTERVAL_MS);
+                } else {
+                    logger.debug("Workers stopped draining for {}", streamId);
+                    break;
+                }
+            } catch (ServiceNotFoundException e) {
+                logger.debug("Service has been cleaned successfully, streamId: {}", streamId);
+                break;
+            } catch (Exception e) {
+                logger.warn("Failed to wait for the stream to be cleaned up. Continuing with the cleanup. "
+                        + "streamId: {}, error: {}", streamId, e);
+            }
+        } while (retryCount++ < ecsDrainMaxRetryCount);
+
         DeregisterTaskDefinitionRequest request = new DeregisterTaskDefinitionRequest()
                 .withTaskDefinition(deleteResult.getService().getTaskDefinition());
         DeregisterTaskDefinitionResult deregisterResult;
@@ -600,6 +638,12 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             logger.error("Could not delete task definition", e);
         }
 
+        if (retryCount > ecsDrainMaxRetryCount) {
+            logger.error("Failed to wait for the stream to be cleaned up. "
+                    + "streamId: {}, error: {}", streamId, "Max retry count reached");
+
+            throw new WorkerOrchestratorException("Service stopping cannot be confirmed");
+        }
     }
 
     @Override

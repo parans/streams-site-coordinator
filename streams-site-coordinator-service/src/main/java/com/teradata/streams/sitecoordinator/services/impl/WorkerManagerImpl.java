@@ -273,7 +273,7 @@ public class WorkerManagerImpl implements WorkerManager {
             logger.warn("bindToWorker - exception in worker bind, {}", exp.getLocalizedMessage());
             throw new InvalidConfigException("exception in worker bind", exp);
         }
-        logger.debug("bindToWorker(), worker bind sucess, streamId: {},workerId: {} -> {}", streamId, workerSystemId, worker.getId());
+        logger.debug("bindToWorker(), worker bind success, streamId: {},workerId: {} -> {}", streamId, workerSystemId, worker.getId());
         return worker;
     }
 
