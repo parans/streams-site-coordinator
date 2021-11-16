@@ -301,21 +301,21 @@ public class StreamManagerImpl implements StreamManager {
             return true;
         };
 
-        if(errorCounts.containsKey(StreamRuntimeError.UNCHECKED_ERROR)){
+        if(runtimeError == StreamRuntimeError.UNCHECKED_ERROR){
             // Stop stream on an unchecked runtime error
             logger.error("Stopping stream due to an unchecked runtime exception, streamId: {}", streamId);
             stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (UNCHECKED)"));
             performErrorAction = true;
         }
-        else if(errorCounts.containsKey(StreamRuntimeError.OFFSET_COMMIT_ERROR)){
+        else if(runtimeError == StreamRuntimeError.OFFSET_COMMIT_ERROR){
             // Stop stream on an unchecked runtime error
             logger.error("Stopping stream due to error in committing offsets, streamId: {}", streamId);
             stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (OFFSET)"));
             performErrorAction = true;
         }
-        else if(errorCounts.containsKey(StreamRuntimeError.CONNECTION_ERROR)
+        else if(runtimeError == StreamRuntimeError.CONNECTION_ERROR
                 && errorCounts.get(StreamRuntimeError.CONNECTION_ERROR).getCount()>connectionFailureThresholdCount){
             // Stop stream if the connection error count is more than a threshold
             logger.error("Stopping stream due more than {} Connection errors, streamId: {}",
@@ -324,7 +324,7 @@ public class StreamManagerImpl implements StreamManager {
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (CONNECTION)"));
             performErrorAction = true;
         }
-        else if(errorCounts.containsKey(StreamRuntimeError.CONSUME_ERROR)
+        else if(runtimeError == StreamRuntimeError.CONSUME_ERROR
                 && (System.currentTimeMillis() -
                 errorCounts.get(StreamRuntimeError.CONSUME_ERROR).getErrorStateBeginTimeMs()) > failedStateWaitThresholdSeconds*1000){
             // Stop stream if the consume error has not be cleared within a threshold period
@@ -335,7 +335,7 @@ public class StreamManagerImpl implements StreamManager {
             stream.getStreamStatus().setReason(String.format(ERROR_MESSAGE_FORMAT, streamId, " (CONSUME)"));
             performErrorAction = true;
         }
-        else if (errorCounts.containsKey(StreamRuntimeError.RETRYABLE_INGEST_ERROR)) {
+        else if (runtimeError == StreamRuntimeError.RETRYABLE_INGEST_ERROR) {
             if (errorCounts.get(StreamRuntimeError.RETRYABLE_INGEST_ERROR).getCount() >= retryableIngestFailureThresholdCountThreshold) {
                 // Stop stream if the ingest error has not be cleared within a threshold period
                 // A ingest failure can be cleared by a subsequent successful ingest
@@ -347,7 +347,7 @@ public class StreamManagerImpl implements StreamManager {
                 reconfigureStream(stream);
             }
         }
-        else if(errorCounts.containsKey(StreamRuntimeError.INGEST_ERROR)
+        else if(runtimeError == StreamRuntimeError.INGEST_ERROR
                 && errorCounts.get(StreamRuntimeError.INGEST_ERROR).getCount() >= ingestErrorThresholdCountThreshold) {
             // Stop stream if the ingest error has not be cleared within a threshold period
             // A ingest failure can be cleared by a subsequent successful ingest

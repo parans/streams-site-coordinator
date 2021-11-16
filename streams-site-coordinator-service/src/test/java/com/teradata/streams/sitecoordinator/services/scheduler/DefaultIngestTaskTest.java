@@ -385,7 +385,7 @@ public class DefaultIngestTaskTest {
         ingestTask.execute(connection);
         verify(streamManager, times(1))
                 .handleStreamError(stream, StreamRuntimeError.INGEST_ERROR);
-        assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
+        assertEquals(IngestTaskStatus.BLOCKED, ingestTask.getIngestTaskStatus());
     }
 
     @Test
@@ -403,7 +403,7 @@ public class DefaultIngestTaskTest {
         ingestTask.execute(connection);
         verify(streamManager, times(1))
                 .handleStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
-        assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
+        assertEquals(IngestTaskStatus.BLOCKED, ingestTask.getIngestTaskStatus());
     }
 
     @Test

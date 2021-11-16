@@ -191,11 +191,6 @@ public class DefaultIngestTask extends AbstractIngestTask {
             if(queryStatus != null && queryStatus.getRuntimeError() != null) {
                 taskStatus.set(IngestTaskStatus.BLOCKED);
                 streamManager.handleStreamError(stream, queryStatus.getRuntimeError());
-                // After returning from handleStreamError the task could be in
-                // TERMINATE or BLOCKED or WAITING state, it is imperative to change the task to
-                // WAITING only if the TASK is in BLOCKED state, if the task was moved to another
-                // state as a consequence of handle stream error then do not set it back to WAITING
-                taskStatus.compareAndSet(IngestTaskStatus.BLOCKED, IngestTaskStatus.WAITING);
             } else {
                 taskStatus.set(IngestTaskStatus.WAITING);
             }
