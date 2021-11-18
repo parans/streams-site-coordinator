@@ -43,13 +43,25 @@ public class KinesisConsumerConfigDTO {
             example = "2016-04-04T19:58:46.480Z")
     private Instant sequenceTimestamp;
 
+    @Schema(name = "maxRecordsPerRead",
+            description = "Max number of records to fetch in single GetRecords operation",
+            example = "1000")
+    private Integer maxRecordsPerRead;
+
+    @Schema(name = "maxReadsPerSecond",
+            description = "Max number of times GetRecords operation should be executed in one second",
+            example = "2")
+    private Integer maxReadsPerSecond;
+
     @Override
     public String toString() {
         return "KinesisConsumerConfigDTO{" +
                 "streamName='" + streamName + '\'' +
                 ", shardIteratorType=" + shardIteratorType +
                 ", shardSequenceNumbers=" + shardSequenceNumbers +
-                ", sequenceTimestamp='" + sequenceTimestamp + '\'' +
+                ", sequenceTimestamp=" + sequenceTimestamp +
+                ", maxRecordsPerRead=" + maxRecordsPerRead +
+                ", maxReadsPerSecond=" + maxReadsPerSecond +
                 '}';
     }
 
@@ -96,5 +108,21 @@ public class KinesisConsumerConfigDTO {
                                         e -> e
                                 ))
                         : new HashMap<>();
+    }
+
+    public Integer getMaxRecordsPerRead() {
+        return maxRecordsPerRead;
+    }
+
+    public void setMaxRecordsPerRead(Integer maxRecordsPerRead) {
+        this.maxRecordsPerRead = maxRecordsPerRead;
+    }
+
+    public Integer getMaxReadsPerSecond() {
+        return maxReadsPerSecond;
+    }
+
+    public void setMaxReadsPerSecond(Integer maxReadsPerSecond) {
+        this.maxReadsPerSecond = maxReadsPerSecond;
     }
 }
