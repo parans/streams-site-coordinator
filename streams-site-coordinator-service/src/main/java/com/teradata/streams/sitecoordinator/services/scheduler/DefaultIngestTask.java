@@ -156,7 +156,12 @@ public class DefaultIngestTask extends AbstractIngestTask {
         String streamId = stream.getId();
         IngestQueryStatus queryStatus = null;
         try {
-            for (DataIngestQueryManager queryManager : queryManagers(stream)) {
+            List<DataIngestQueryManager> queryManagers = queryManagers(stream);
+            if(queryManagers.isEmpty()) {
+                logger.info("No data to be ingested");
+                return;
+            }
+            for (DataIngestQueryManager queryManager : queryManagers) {
                 queryStatus = queryManager.executeIngestQuery(stream, connection);
                 if(queryStatus.getRuntimeError() != null) {
                     logger.error("Failed to execute ingest for stream, streamId: {}, {}", streamId, queryStatus.getRuntimeError());

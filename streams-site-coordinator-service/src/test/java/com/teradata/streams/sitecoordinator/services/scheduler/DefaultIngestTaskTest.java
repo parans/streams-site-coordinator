@@ -55,7 +55,8 @@ public class DefaultIngestTaskTest {
 
         protected List<DataIngestQueryManager> queryManagers(Stream stream) {
             List<DataIngestQueryManager> qml = new LinkedList<>();
-            qml.add(dataIngestQM);
+            if(stream.getStreamStatus().getReadyForIngestRecordCount().get() > 0)
+                qml.add(dataIngestQM);
             if(stream.getStreamStatus().getReadyForIngestErrorRecordCount().get() > 0)
                 qml.add(errorIngestQM);
             return qml;
@@ -459,4 +460,23 @@ public class DefaultIngestTaskTest {
         assertEquals("49621794309562052098577634185868223794277447705506611218", reportedOffsets.get("shardId-000000000001"));
     }
 
+    /**
+     * This is unit test to reproduce STREAMING-1052
+     * @throws IOException
+     */
+    @Test
+    public void testIngestOnNoData() throws IOException, InvalidConfigException {
+        stream = MockModels.getInstance().getStreamWithPlan();
+        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(0);
+        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(0);
+        stream.getStreamStatus().updateOffset("0", "0");
+        stream.getStreamStatus().updateOffset("1", "0");
+        ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
+        Connection connection = mock(Connection.class);
+        when(dataIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(0, null));
+        when(errorIngestQM.executeIngestQuery(stream, connection)).thenReturn(new IngestQueryStatus(0, null));
+        ingestTask.execute(connection);
+        verifyNoInteractions(dataIngestQM);
+        verifyNoInteractions(errorIngestQM);
+    }
 }
