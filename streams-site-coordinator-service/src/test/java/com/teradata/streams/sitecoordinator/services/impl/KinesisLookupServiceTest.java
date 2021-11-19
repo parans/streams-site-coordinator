@@ -608,8 +608,7 @@ class KinesisLookupServiceTest {
         Exception ex = assertThrows(InvalidConfigException.class, () ->
                 kinesisLookupService.getTopicPartitionList(stream.getSourceConfig()));
 
-        String expectedErrorMessage = MessageFormat.format("Could not find kinesis stream - {0} in {1} region." +
-                " Please check the system and stream settings.",
+        String expectedErrorMessage = MessageFormat.format("Kinesis stream {0} was not found in {1} region. Please check the name and try again",
                 kinesisConsumerConfigDTO.getStreamName(), kinesisConnectionConfig.getRegion());
 
         assertEquals(expectedErrorMessage, ex.getMessage());

@@ -95,37 +95,39 @@ public class KafkaLookupService implements EventStreamingSystemService {
 
 	@Override
 	public List<String> getTopicPartitionList(StreamSourceConfig streamSourceConfig) throws InvalidConfigException {
-		logger.info("getTopicPartitionCount() begin");
-		KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) streamSourceConfig;
-		KafkaConnectionConfigDTO kafkaConnectionConfig = kafkaStreamSourceConfig.getConnectionConfig();
-		KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
-		String topicName = kafkaConsumerConfigDTO.getTopicName();
+        logger.info("getTopicPartitionCount() begin");
+        KafkaStreamSourceConfig kafkaStreamSourceConfig = (KafkaStreamSourceConfig) streamSourceConfig;
+        KafkaConnectionConfigDTO kafkaConnectionConfig = kafkaStreamSourceConfig.getConnectionConfig();
+        KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
+        String topicName = kafkaConsumerConfigDTO.getTopicName();
 
-		Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
+        Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 
-		try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
-			List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
-			logger.info("getTopicPartitionCount() found partitions -topicName: {}, partitions: {}", topicName,
-					partitions);
-			if (partitions == null) {
-				throw new InvalidConfigException("Topic lookup failed due to null partitions");
-			}
+        try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
+            List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
+            logger.info("getTopicPartitionCount() found partitions -topicName: {}, partitions: {}", topicName,
+                    partitions);
+            if (partitions == null) {
+                throw new InvalidConfigException(
+                        "Kafka topic " + topicName + " was not found. Please check the name and try again.");
+            }
 
-			return partitions.stream().map(partitionInfo -> Integer.toString(partitionInfo.partition())).collect(Collectors.toList());
+            return partitions.stream().map(partitionInfo -> Integer.toString(partitionInfo.partition()))
+                    .collect(Collectors.toList());
 
-		} catch (AuthenticationException | AuthorizationException e) {
-			logger.error("Kafka error " + e);
-			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
+        } catch (AuthenticationException | AuthorizationException e) {
+            logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
+            throw new InvalidConfigException("Kafka topic " + topicName + " lookup  failed due to security error."
+                    + "Please check your security configuration and try again.", e);
 
-			throw new InvalidConfigException("Topic lookup failed due to security error", e);
-
-		} catch (KafkaException e) {
-			logger.error("Kafka error " + e);
-			logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName );
-
-			throw new InvalidConfigException("Topic lookup failed due to Kafka error", e);
-		}
-	}
+        } catch (KafkaException e) {
+            logger.error("Kafka error " + e);
+            logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
+            throw new InvalidConfigException(
+                    "Kafka topic " + topicName + " failed due to Kafka error." + "Please check the name and try again.",
+                    e);
+        }
+    }
 
 	@Override
 	public void updateInitialOffsets(Stream stream, List<String> activePartitions) throws InvalidConfigException {

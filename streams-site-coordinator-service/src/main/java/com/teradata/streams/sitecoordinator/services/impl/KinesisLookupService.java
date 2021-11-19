@@ -136,8 +136,9 @@ public class KinesisLookupService implements EventStreamingSystemService {
 
         } catch (ResourceNotFoundException ex) {
             logger.error("Could not find kinesis stream", ex);
-            String errorMessage = MessageFormat.format("Could not find kinesis stream - {0} in {1} region. Please " +
-                            "check the system and stream settings.",
+            
+            String errorMessage = MessageFormat.format("Kinesis stream {0} was not found in {1} region. Please " +
+                            "check the name and try again",
                     streamName, kinesisConnectionConfig.getRegion());
 
             throw new InvalidConfigException(errorMessage);
