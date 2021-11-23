@@ -97,10 +97,10 @@ public class DefaultIngestTask extends AbstractIngestTask {
 
     protected List<DataIngestQueryManager> queryManagers(Stream stream) {
         List<DataIngestQueryManager> qmList = new LinkedList<>();
-        if (stream.getStreamStatus().getReadyForIngestRecordCount().get() != 0) {
+        if (stream.getStreamStatus().isDataRecordsAvailableToIngest()) {
             qmList.add(BeanUtil.getBean("dataIngestQueryManager", DataIngestQueryManager.class));
         }
-        if (stream.getStreamStatus().getReadyForIngestErrorRecordCount().get() != 0) {
+        if (stream.getStreamStatus().isErrorRecordsAvailableToIngest()) {
             qmList.add(BeanUtil.getBean("errorIngestQueryManager", DataIngestQueryManager.class));
         }
         return qmList;

@@ -15,4 +15,28 @@ public interface Worker {
      */
     void bind(String workerSystemId);
     String getWorkerSystemId();
+
+    /**
+     *
+     * @param recordsCount
+     */
+    void updateRecordCount(int recordsCount);
+
+    /**
+     *
+     * @param errorRecordsCount
+     */
+    void updateErrorRecordsCount(int errorRecordsCount);
+
+    /**
+     *
+     * @return
+     */
+    int getRecordsCount();
+
+    /**
+     *
+     * @return
+     */
+    int getErrorRecordCount();
 }

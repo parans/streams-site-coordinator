@@ -50,8 +50,7 @@ public class QueryManagerImplTests {
         PreparedStatement preparedStatement = Mockito.mock(PreparedStatement.class);
         when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
         when(preparedStatement.executeUpdate()).thenReturn(100);
-        dataIngestQueryManager.executeIngestQuery(stream, connection);
-        assertEquals( -100, stream.getStreamStatus().getReadyForIngestRecordCount().get());
+        assertEquals( 100, dataIngestQueryManager.executeIngestQuery(stream, connection).getIngestCount());
     }
 
     @Test
@@ -62,8 +61,7 @@ public class QueryManagerImplTests {
         PreparedStatement preparedStatement = Mockito.mock(PreparedStatement.class);
         when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
         when(preparedStatement.executeUpdate()).thenReturn(100);
-        errorIngestQueryManager.executeIngestQuery(stream, connection);
-        assertEquals( -100, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
+        assertEquals( 100, errorIngestQueryManager.executeIngestQuery(stream, connection).getIngestCount());
     }
 
     @Test

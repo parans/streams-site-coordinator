@@ -1,22 +1,28 @@
 package com.teradata.streams.sitecoordinator.models;
 
+import com.teradata.streams.sitecoordinator.exceptions.SQLEErrorCodes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
-public class WorkerResource implements  Worker{
+public class WorkerResource implements Worker {
     private static final  Logger logger = LoggerFactory.getLogger(WorkerResource.class);
     private String workerId;
     private WorkerStatus workerStatus;
     BlockingQueue<IngestWorkerAction> workerToDoActions;
     private String workerSystemId;
+    private AtomicInteger readyRecordsCount;
+    private AtomicInteger readyErrorRecordsCount;
 
     public WorkerResource(String workerId) {
         this.workerId = workerId;
         this.workerToDoActions = new LinkedBlockingQueue<>();
         this.workerStatus = new WorkerStatus();
+        this.readyRecordsCount = new AtomicInteger(0);
+        this.readyErrorRecordsCount = new AtomicInteger(0);
     }
 
     @Override
@@ -57,5 +63,25 @@ public class WorkerResource implements  Worker{
     @Override
     public String getWorkerSystemId() {
         return workerSystemId;
+    }
+
+    @Override
+    public void updateRecordCount(int recordsCount) {
+        this.readyRecordsCount.set(recordsCount);
+    }
+
+    @Override
+    public void updateErrorRecordsCount(int errorRecordsCount) {
+        this.readyErrorRecordsCount.set(errorRecordsCount);
+    }
+
+    @Override
+    public int getRecordsCount() {
+        return readyRecordsCount.get();
+    }
+
+    @Override
+    public int getErrorRecordCount() {
+        return readyErrorRecordsCount.get();
     }
 }

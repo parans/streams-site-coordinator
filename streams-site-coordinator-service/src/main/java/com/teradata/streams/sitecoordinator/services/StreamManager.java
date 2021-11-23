@@ -6,7 +6,6 @@ import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
-import com.teradata.streams.sitecoordinator.models.StreamStatus;
 
 import java.util.List;
 import java.util.function.Consumer;

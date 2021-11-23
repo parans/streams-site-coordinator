@@ -10,6 +10,7 @@ import com.teradata.streams.sitecoordinator.models.StreamResource;
 import java.io.IOException;
 import java.io.InvalidObjectException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -85,6 +86,13 @@ public class MockModels {
 				.getResource("samples/ss-dto-03.json"),StartStreamRequestDTO.class);
 	}
 
+	public StreamResource getStreamWithAlternatePlan() throws IOException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		StreamResource stream = new StreamResource(startStreamRequestDTO);
+		stream.setStreamAllocationPlan(getAlternatePlan(stream.getId()));
+		return stream;
+	}
+
 	public StreamResource getStreamWithPlan() throws IOException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		StreamResource stream = new StreamResource(startStreamRequestDTO);
@@ -122,7 +130,16 @@ public class MockModels {
 		}
 		return partitionList;
 	}
-	
+
+	public StreamAllocationPlan getAlternatePlan(String streamId){
+		StreamAllocationPlan sap = new StreamAllocationPlan(
+				streamId,
+				6,
+				2, new DefaultStreamAllocationStrategy(getPartitions(6)));
+		sap.setWorkerIds(Arrays.asList("worker0", "worker1"));
+		return sap;
+	}
+
 	public StreamAllocationPlan getPlan(String streamId){
 		StreamAllocationPlan sap = new StreamAllocationPlan(
 				streamId,

@@ -11,8 +11,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class StreamStatus {
-
-    
     /**
      * Stream lifecycle state changes
      * NEW -> CONFIGURED -> CREATED -> loop(ACTIVE -> DATA_TRANSFER_ACTIVE -> ACTIVE)  -> STOPPED -> DELETED
@@ -121,14 +119,6 @@ public class StreamStatus {
         return ingestRetryFailureCount;
     }
 
-    public AtomicInteger getReadyForIngestRecordCount() {
-        return readyForIngestRecordCount;
-    }
-    
-    public AtomicInteger getReadyForIngestErrorRecordCount() {
-        return readyForIngestErrorRecordCount;
-    }
-
     public void clearRuntimeError(StreamRuntimeError streamRuntimeError){
         this.errorCounts.remove(streamRuntimeError);
     }
@@ -213,8 +203,6 @@ public class StreamStatus {
             }
         }
     }
-    
-    
 
     /**
      * Returns the max latency of this stream in milliseconds
@@ -302,4 +290,27 @@ public class StreamStatus {
                 .sum();
     }
 
+    public int readyForIngestRecordsCount() {
+       return readyForIngestRecordCount.get();
+    }
+
+    public int readyForIngestErrorRecordsCount() {
+        return readyForIngestErrorRecordCount.get();
+    }
+
+    public boolean isDataRecordsAvailableToIngest() {
+        return readyForIngestRecordCount.get() > 0;
+    }
+
+    public boolean isErrorRecordsAvailableToIngest() {
+        return readyForIngestErrorRecordsCount() > 0;
+    }
+
+    public void updateReadyForIngestRecordsCount(int recordsCount) {
+        this.readyForIngestRecordCount.set(recordsCount);
+    }
+
+    public void updateReadyForIngestErrorRecordsCount(int errorRecordsCount) {
+        this.readyForIngestErrorRecordCount.set(errorRecordsCount);
+    }
 }

@@ -54,10 +54,11 @@ public class DefaultIngestTaskTest {
         }
 
         protected List<DataIngestQueryManager> queryManagers(Stream stream) {
-            List<DataIngestQueryManager> qml = new LinkedList<>();
-            if(stream.getStreamStatus().getReadyForIngestRecordCount().get() > 0)
+            List<DataIngestQueryManager> qml =  super.queryManagers(stream);
+            qml.clear();
+            if(stream.getStreamStatus().isDataRecordsAvailableToIngest())
                 qml.add(dataIngestQM);
-            if(stream.getStreamStatus().getReadyForIngestErrorRecordCount().get() > 0)
+            if(stream.getStreamStatus().isErrorRecordsAvailableToIngest())
                 qml.add(errorIngestQM);
             return qml;
         }
@@ -140,8 +141,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testIngestTaskExecute() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(10);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(10);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
         ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
@@ -155,8 +156,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testIngestTaskExecuteFlip() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(0);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(10);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(0);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(10);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
         ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
@@ -170,8 +171,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testIngestTaskExecuteFlipError() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(0);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(0);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
         ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);
@@ -185,8 +186,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileOffsets() throws IOException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
@@ -212,8 +213,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileDataOffsets() throws IOException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
@@ -233,8 +234,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileDataOffsetsMismatch() throws IOException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
@@ -254,8 +255,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileNoOffsets() throws IOException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
@@ -272,8 +273,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileOffsetsFlow() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "10");
         stream.getStreamStatus().updateOffset("1", "50");
 
@@ -291,8 +292,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileOffsetsEmptyOffsetsFlow() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "null");
         stream.getStreamStatus().updateOffset("1", "null");
 
@@ -309,8 +310,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileInvalidOffsets() throws IOException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
@@ -355,8 +356,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileOffsetsNullOffsetsFlow() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(0);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(0);
         stream.getStreamStatus().updateOffset("0", null);
         stream.getStreamStatus().updateOffset("1", null);
 
@@ -373,8 +374,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testQueryExecuteError() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "null");
         stream.getStreamStatus().updateOffset("1", "null");
 
@@ -392,8 +393,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testQueryExecuteRetryableError() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "null");
         stream.getStreamStatus().updateOffset("1", "null");
 
@@ -410,8 +411,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileOffsets_KinesisStream_shouldReturnMiniumOffset() throws IOException {
         stream = MockModels.getInstance().getKinesisStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
@@ -439,8 +440,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testReconcileOffsets_KinesisStreamWithoutErrorOffsets_shouldReturnDataOffset() throws IOException {
         stream = MockModels.getInstance().getKinesisStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(10);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(3);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(10);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(3);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
@@ -467,8 +468,8 @@ public class DefaultIngestTaskTest {
     @Test
     public void testIngestOnNoData() throws IOException, InvalidConfigException {
         stream = MockModels.getInstance().getStreamWithPlan();
-        stream.getStreamStatus().getReadyForIngestRecordCount().addAndGet(0);
-        stream.getStreamStatus().getReadyForIngestErrorRecordCount().addAndGet(0);
+        stream.getStreamStatus().updateReadyForIngestRecordsCount(0);
+        stream.getStreamStatus().updateReadyForIngestErrorRecordsCount(0);
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
         ingestTask = new MockIngestTask(stream, streamManager, coordinatorManagerService);

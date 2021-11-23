@@ -220,7 +220,6 @@ public class StreamManagerImpl implements StreamManager {
         logger.info("stopStreamAction() completed - streamId: {}", streamId);
     }
 
-
     @Override
     public void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount,
             StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
@@ -228,8 +227,8 @@ public class StreamManagerImpl implements StreamManager {
         Stream stream = siteManager.getStream(streamId);
         if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
             StreamStatus streamStatus = stream.getStreamStatus();
-            streamStatus.getReadyForIngestRecordCount().addAndGet(readyForIngestCount);
-            streamStatus.getReadyForIngestErrorRecordCount().addAndGet(errorsReadyForIngestCount);
+            streamStatus.updateReadyForIngestRecordsCount(readyForIngestCount);
+            streamStatus.updateReadyForIngestErrorRecordsCount(errorsReadyForIngestCount);
             streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
             clearStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
         } else {
@@ -247,11 +246,6 @@ public class StreamManagerImpl implements StreamManager {
         streamStatus.setLastIngestUpdateTime(System.currentTimeMillis());
         if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
             streamStatus.getIngestRetryFailureCount().set(0);
-            streamStatus.getReadyForIngestRecordCount().addAndGet(-ingestedCount);
-            streamStatus.getReadyForIngestErrorRecordCount().addAndGet(-ingestedErrorsCount);
-            logger.debug("updateIngestStatus() - streamId: {}, NEW readyForIngestRecordCount: {}",
-                    streamId, streamStatus.getReadyForIngestRecordCount().get());
-                    
             clearStreamError(stream,StreamRuntimeError.CONNECTION_ERROR);
             clearStreamError(stream,StreamRuntimeError.INGEST_ERROR);
             clearStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);

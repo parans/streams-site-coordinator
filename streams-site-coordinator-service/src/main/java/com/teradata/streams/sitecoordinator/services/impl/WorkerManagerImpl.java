@@ -137,6 +137,17 @@ public class WorkerManagerImpl implements WorkerManager {
                 || consumeTaskStatusDTO.getErrorCount() > 0);
     }
 
+    private int ingestReadyCount(Stream stream) {
+        return workersByWorkerIdMapByStreamIdMap.get(stream.getId()).values()
+                .stream().mapToInt(v -> v.getRecordsCount()).sum();
+    }
+
+    private int ingestReadyErrorCount(Stream stream) {
+        return workersByWorkerIdMapByStreamIdMap.get(stream.getId()).values()
+                .stream().mapToInt(v -> v.getErrorRecordCount()).sum();
+    }
+
+
     @Override
     public void reportConsumeStatus(String workerId,ConsumeTaskStatusDTO consumeTaskStatusDTO) throws InvalidStreamStateException, InvalidConfigException {
         logger.trace("reportConsumeStatus() - begin, workerId: {}", workerId);
@@ -144,7 +155,15 @@ public class WorkerManagerImpl implements WorkerManager {
         // Get Validated Stream
         Stream stream = getStreamIfStreamIsValid(streamId);
         // Get Validated Worker
-        getWorkerIfWorkerIsValid(stream,workerId);
+        Worker worker = getWorkerIfWorkerIsValid(stream,workerId);
+        worker.updateRecordCount(consumeTaskStatusDTO.getIngestReadyCount());
+        worker.updateErrorRecordsCount(consumeTaskStatusDTO.getErrorCount());
+
+        // Report Consume status to Stream Manager
+        streamManager.updateConsumeStatus(streamId, ingestReadyCount(stream),
+                ingestReadyErrorCount(stream),
+                Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()? StreamRuntimeError.CONSUME_ERROR :
+                        StreamRuntimeError.NO_ERROR);
 
         // signal ingest data ready to scheduler
         if (isWorkerReadyForIngest(stream, consumeTaskStatusDTO)) {
@@ -154,11 +173,6 @@ public class WorkerManagerImpl implements WorkerManager {
                 logger.info("Could not signal task as ready, task maybe bloked or terminated", exp);
             }
         }
-
-        // Report Consume status to Stream Manager
-        streamManager.updateConsumeStatus(streamId,consumeTaskStatusDTO.getIngestReadyCount(), consumeTaskStatusDTO.getErrorCount(),
-                Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()? StreamRuntimeError.CONSUME_ERROR :
-                        StreamRuntimeError.NO_ERROR);
     }
 
     @Override

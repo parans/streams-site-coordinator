@@ -138,8 +138,44 @@ class WorkerManagerImplTest {
 
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		assertEquals(40, stream.getStreamStatus().getReadyForIngestRecordCount().get());
-		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
+		assertEquals(40, stream.getStreamStatus().readyForIngestRecordsCount());
+		assertEquals(0, stream.getStreamStatus().readyForIngestErrorRecordsCount());
+	}
+
+	@Test
+	void testIngestWorkerReportConsumeWorkerTotal() throws InvalidConfigException, IOException, InvalidStreamStateException {
+		StreamResource stream = MockModels.getInstance().getStreamWithAlternatePlan();
+		siteManager.registerStream(stream);
+		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
+		ConsumeTaskStatusDTO dto = new ConsumeTaskStatusDTO();
+		dto.setStreamId(stream.getId());
+		dto.setConsumeStatus(ConsumeTaskStatusDTO.Status.CURRENT);
+		dto.setIngestReadyCount(40);
+		dto.setErrorCount(40);
+
+		workerManager.reportConsumeStatus("worker0", dto);
+		workerManager.reportConsumeStatus("worker1", dto);
+
+		assertEquals(80, stream.getStreamStatus().readyForIngestRecordsCount());
+		assertEquals(80, stream.getStreamStatus().readyForIngestErrorRecordsCount());
+	}
+
+	@Test
+	void testIngestWorkerReportConsumeWorkerUpdate() throws InvalidConfigException, IOException, InvalidStreamStateException {
+		StreamResource stream = MockModels.getInstance().getStreamWithAlternatePlan();
+		siteManager.registerStream(stream);
+		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
+		ConsumeTaskStatusDTO dto = new ConsumeTaskStatusDTO();
+		dto.setStreamId(stream.getId());
+		dto.setConsumeStatus(ConsumeTaskStatusDTO.Status.CURRENT);
+		dto.setIngestReadyCount(40);
+		dto.setErrorCount(40);
+
+		workerManager.reportConsumeStatus("worker0", dto);
+		workerManager.reportConsumeStatus("worker0", dto);
+
+		assertEquals(40, stream.getStreamStatus().readyForIngestRecordsCount());
+		assertEquals(40, stream.getStreamStatus().readyForIngestErrorRecordsCount());
 	}
 
 	@Test
@@ -155,8 +191,8 @@ class WorkerManagerImplTest {
 
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		assertEquals(40, stream.getStreamStatus().getReadyForIngestRecordCount().get());
-		assertEquals(40, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
+		assertEquals(40, stream.getStreamStatus().readyForIngestRecordsCount());
+		assertEquals(40, stream.getStreamStatus().readyForIngestErrorRecordsCount());
 	}
 
 	@Test
@@ -172,8 +208,8 @@ class WorkerManagerImplTest {
 
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
-		assertEquals(40, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
+		assertEquals(0, stream.getStreamStatus().readyForIngestRecordsCount());
+		assertEquals(40, stream.getStreamStatus().readyForIngestErrorRecordsCount());
 	}
 
 	@Test
@@ -189,8 +225,8 @@ class WorkerManagerImplTest {
 
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
-		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
+		assertEquals(0, stream.getStreamStatus().readyForIngestRecordsCount());
+		assertEquals(0, stream.getStreamStatus().readyForIngestErrorRecordsCount());
 	}
 
 	@Test
@@ -206,8 +242,8 @@ class WorkerManagerImplTest {
 
 		workerManager.reportConsumeStatus("worker0", dto);
 
-		assertEquals(0, stream.getStreamStatus().getReadyForIngestRecordCount().get());
-		assertEquals(0, stream.getStreamStatus().getReadyForIngestErrorRecordCount().get());
+		assertEquals(0, stream.getStreamStatus().readyForIngestRecordsCount());
+		assertEquals(0, stream.getStreamStatus().readyForIngestErrorRecordsCount());
 	}
 	
 	@Test
