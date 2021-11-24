@@ -101,42 +101,6 @@ Resources:
                   - !Sub 'arn:aws:s3:::streams-site-coordinator-${SiteIdLowerCase}/*'
                 Effect: Allow
 
-  # Role to attach with Autoscaling group
-  StreamAutoscalingRole:
-    Type: "AWS::IAM::Role"
-    Properties:
-      RoleName: !Sub 'streams-autoscaling-role-${SiteIdLowerCase}'
-      AssumeRolePolicyDocument:
-        Version: "2012-10-17"
-        Statement:
-          - Effect: "Allow"
-            Principal:
-              Service:
-                - "ec2.amazonaws.com"
-                - "ecs-tasks.amazonaws.com"
-            Action:
-              - "sts:AssumeRole"
-      Path: "/"
-      Policies:
-        - PolicyName: "stream-autoscaling-policy"
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action: application-autoscaling:*
-                Resource: "*"
-              - Effect: Allow
-                Action:
-                  - cloudformation:SignalResource
-                  - cloudwatch:DescribeAlarms
-                  - cloudwatch:PutMetricAlarm
-                  - ecs:DescribeServices
-                  - ecs:UpdateService
-                Resource:
-                  - !Sub arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/*/*
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams*
-                  - !Sub arn:aws:cloudwatch:${AWS::Region}:${AWS::AccountId}:alarm:*
-
   # Role which has the permission for code running on cluster
   StreamECSTaskRole:
     Type: "AWS::IAM::Role"
@@ -164,32 +128,20 @@ Resources:
                   - ecr:BatchGetImage
                   - ecr:GetDownloadUrlForLayer
                 Resource:
-                  - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/*
+                  - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/${Environment}/vantage-streams/streams-site-coordinator
+                  - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/${Environment}/vantage-streams/ingest-worker
               - Effect: Allow
                 Action:
-                  - ecr:GetAuthorizationToken
-                  - ecs:CreateService
-                  - ecs:DeleteService
                   - ecs:DeregisterTaskDefinition
-                  - ecs:DescribeCapacityProviders
-                  - ecs:DescribeClusters
-                  - ecs:DescribeContainerInstances
-                  - ecs:DescribeServices
-                  - ecs:DescribeTaskDefinition
-                  - ecs:DescribeTasks
-                  - ecs:DescribeTaskSets
+                  - ecs:ListServices
                   - ecs:DiscoverPollEndpoint
                   - ecs:ListAccountSettings
-                  - ecs:ListAttributes
-                  - ecs:ListClusters
-                  - ecs:ListContainerInstances
-                  - ecs:ListServices
-                  - ecs:ListTagsForResource
                   - ecs:ListTaskDefinitionFamilies
-                  - ecs:ListTaskDefinitions
-                  - ecs:ListTasks
                   - ecs:RegisterTaskDefinition
-                  - ecs:UpdateService
+                  - ecs:ListTaskDefinitions
+                  - ecs:DescribeTaskDefinition
+                  - ecs:ListClusters
+                  - ecr:GetAuthorizationToken
                   - cloudwatch:PutMetricData
                 Resource: '*'
               - Effect: Allow
@@ -197,18 +149,26 @@ Resources:
                 Resource:
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:container-instance/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/streams-${SiteIdLowerCase}
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteIdLowerCase}/*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteIdLowerCase}/streams-sc-${SiteIdLowerCase}
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteIdLowerCase}/streams-worker-*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-set/streams-${SiteIdLowerCase}/streams-sc-${SiteIdLowerCase}/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/streams-${SiteIdLowerCase}/*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:capacity-provider/streams-${SiteIdLowerCase}
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/streams-sc-<site-id>:*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/streams-worker-*:*
               - Effect: Allow
-                Action: iam:PassRole
+                Action:
+                  - iam:PassRole
+                  - sts:AssumeRole
                 Resource:
                   - !Sub arn:aws:iam::${AWS::AccountId}:role/streams*
                   - !Sub arn:aws:iam::${AWS::AccountId}:role/ecsTaskExecutionRole
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/vantage_streams_kinesis_access
               - Effect: Allow
                 Action:
                   - secretsmanager:GetSecretValue
                 Resource:
-                  - !Sub "arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/vantage-streams/*"
+                  - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/vantage-streams/*
 
   # QGM roles which allows to connect with QGM service account and perform
   # all required operations on GueryGrid
