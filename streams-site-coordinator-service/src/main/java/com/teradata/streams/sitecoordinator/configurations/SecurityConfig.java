@@ -82,16 +82,13 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         @Override
         protected void configure(HttpSecurity http) throws Exception {
             // URIs that match this pattern will use BasicAuthSecurityConfig
-            String[] requestMatcher={
-                    "/api/v1/streams/metrics",
-                    "/api/v1/streams/**/errors",
-                    "/api/v1/streams/**/ingest-task",
-                    "/api/v1/streams/**/column-metadata",
-                    "/api/v1/streams/**/workers/**"};
+            String[] requestMatcher={"/streams-site-coordinator/api/v1/streams/**/errors", "/streams-site-coordinator/api/v1/streams/metrics",
+                    "/streams-site-coordinator/api/v1/streams/**/ingest-task","/streams-site-coordinator/api/v1/streams/**/column-metadata",
+                    "/streams-site-coordinator/api/v1/streams/**/workers/**"};
 
             // This list contains URIs that need to be authenticated. Any request that matches the request matcher
             // but is not in this list will be denied access.
-            String[] allowList = {"/api/v1/streams/**"};
+            String[] allowList = {"/streams-site-coordinator/api/v1/streams/**"};
 
 
             http
@@ -136,16 +133,11 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         @Override
         protected void configure(HttpSecurity http) throws Exception {
             // List of Mvc matchers that will use JwtAuthSecurityConfig
-            String[] requestMatchers = {
-                    "/api/v1/streams/**",
-                    "/api/v1/systems/**"};
+            String[] requestMatchers = {"/streams-site-coordinator/api/v1/streams/**", "/streams-site-coordinator/api/v1/systems/**"};
             // This list contains mvc matchers that need to be authenticated. Any request that matches the request
             // matcher but is not in this list will be denied access.
-            String[] allowList = {
-                    "/api/v1/streams/status",
-                    "/api/v1/streams/start",
-                    "/api/v1/streams/**/stop",
-                    "/api/v1/systems/**"};
+            String[] allowList = {"/streams-site-coordinator/api/v1/streams/status","/streams-site-coordinator/api/v1/streams/start",
+                    "/streams-site-coordinator/api/v1/streams/**/stop", "/streams-site-coordinator/api/v1/systems/**"};
 
             http
                     .csrf().disable()
