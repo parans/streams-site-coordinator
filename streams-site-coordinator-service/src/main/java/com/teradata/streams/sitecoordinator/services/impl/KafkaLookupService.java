@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
@@ -21,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.text.MessageFormat;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -33,6 +35,7 @@ public class KafkaLookupService implements EventStreamingSystemService {
     private static final String JAAS_SASL_TEMPLATE
             = "org.apache.kafka.common.security.plain.PlainLoginModule required" +
             " username=\"%s\" %s=\"%s\";";
+	private static final String START_ERROR_MESSAGE_SCOPE = " (START)";
 
 
 	Properties getConnectionProperties(KafkaConnectionConfigDTO kafkaConnectionConfigDTO)
@@ -43,9 +46,10 @@ public class KafkaLookupService implements EventStreamingSystemService {
 				kafkaConnectionConfigDTO.getBootstrapServers());
 		if (kafkaConnectionConfigDTO.getSaslMechanism() != null) {
 			if (!"PLAIN".equals(kafkaConnectionConfigDTO.getSaslMechanism())) {
-				throw new InvalidConfigException("KafkaConnectionConfig->saslMechanism value invalid. Only SASL " +
-						"mechanism" +
-						" value PLAIN is supported");
+				logger.error("KafkaConnectionConfig->saslMechanism value invalid. Only SASL mechanism " +
+					"value PLAIN is supported");
+				throw new InvalidConfigException(MessageFormat.format(
+					ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
 			}
 			kafkaConnectionProperties.put(SaslConfigs.SASL_MECHANISM, kafkaConnectionConfigDTO.getSaslMechanism());
 			String securityProtocol = kafkaConnectionConfigDTO.getSecurityProtocol() == null ?
@@ -54,7 +58,9 @@ public class KafkaLookupService implements EventStreamingSystemService {
 					securityProtocol);
 			if (null == kafkaConnectionConfigDTO.getUsername() ||
 					null == kafkaConnectionConfigDTO.getPassword()) {
-				throw new InvalidConfigException("KafkaConnectionConfig->username/password value is invalid");
+				logger.error("KafkaConnectionConfig username and/or password are not provided");
+				throw new InvalidConfigException(MessageFormat.format(
+					ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
 
 			}
 			String jaasCfg = String.format(JAAS_SASL_TEMPLATE,
@@ -105,33 +111,36 @@ public class KafkaLookupService implements EventStreamingSystemService {
 
         try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
             List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
-            logger.info("getTopicPartitionCount() found partitions -topicName: {}, partitions: {}", topicName,
-                    partitions);
             if (partitions == null) {
-                throw new InvalidConfigException(
-                        "Kafka topic " + topicName + " was not found. Please check the name and try again.");
-            }
+				logger.info("getTopicPartitionCount() topic was not found found -topicName: {}", topicName);
+                throw new InvalidConfigException(MessageFormat.format(
+					ErrorMessageTemplates.KAFKA_TOPIC_NOT_FOUND_ERROR_MESSAGE,
+					topicName));
+            } else {
+				logger.info("getTopicPartitionCount() found partitions -topicName: {}, partitions: {}", topicName,
+				partitions);
+			}
 
             return partitions.stream().map(partitionInfo -> Integer.toString(partitionInfo.partition()))
                     .collect(Collectors.toList());
 
         } catch (AuthenticationException | AuthorizationException e) {
-            logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
-            throw new InvalidConfigException("Kafka topic " + topicName + " lookup  failed due to security error."
-                    + "Please check your security configuration and try again.", e);
+            logger.info("getTopicPartitionCount() - Topic lookup failed due to authenticaion or authorization, topicName: {}, error: {}", topicName, e);
+			
+            throw new InvalidConfigException(MessageFormat.format(
+				ErrorMessageTemplates.KAFKA_TOPIC_CREDENTIALS_ERROR_MESSAGE,
+				topicName));
 
         } catch (KafkaException e) {
-            logger.error("Kafka error " + e);
-            logger.info("getTopicPartitionCount()  - Topic lookup failed, topicName: {} ", topicName);
-            throw new InvalidConfigException(
-                    "Kafka topic " + topicName + " failed due to Kafka error." + "Please check the name and try again.",
-                    e);
+            logger.error("Topic lookup failed, topic name: {}, Kafka error: {}", topicName, e);
+			throw new InvalidConfigException(MessageFormat.format(
+				ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
         }
     }
 
 	@Override
 	public void updateInitialOffsets(Stream stream, List<String> activePartitions) throws InvalidConfigException {
-		logger.info("updateOffsets() begin");
+		logger.info("updateOffsets() begin - streamId: {}, activePartitions: {}", stream.getId(), activePartitions);
 		KafkaStreamSourceConfig kafkaStreamSourceConfig = ((KafkaStreamSourceConfig) stream.getSourceConfig());
 		KafkaConnectionConfigDTO kafkaConnectionConfig = kafkaStreamSourceConfig.getConnectionConfig();
 		KafkaConsumerConfigDTO kafkaConsumerConfigDTO = kafkaStreamSourceConfig.getConsumerConfig();
@@ -160,8 +169,10 @@ public class KafkaLookupService implements EventStreamingSystemService {
 					break;
 				case at_timestamp:
 					if (kafkaConsumerConfigDTO.getEarliestOffsetTimestamp() == null) {
-						throw new InvalidConfigException("kafkaConsumerConfigDTO->earliestOffsetTimestamp = Null" +
-								" which is invalid in conjunction with DefaultOffset = at_timestamp");
+						logger.error("kafkaConsumerConfigDTO->earliestOffsetTimestamp = Null" +
+								" which is invalid in conjunction with DefaultOffset = at_timestamp - streamId: {}", stream.getId());
+						throw new InvalidConfigException(MessageFormat.format(
+							ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
 					}
 					long atTimeStampMillis = kafkaConsumerConfigDTO.getEarliestOffsetTimestamp().getTime();
 					defaultBeginOffsetMap = consumer.offsetsForTimes(topicPartitionList
@@ -178,8 +189,9 @@ public class KafkaLookupService implements EventStreamingSystemService {
 											e -> e.getValue().offset()));
 					break;
 				default:
-					throw new IllegalArgumentException("Invalid offset Indicator");
-
+					logger.error("Invalid offset Indicator - streamId: {}", stream.getId());
+					throw new InvalidConfigException(MessageFormat.format(
+						ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
 			}
 
 			Map<Integer, Long> initialOffsetsAtStreamStart =
@@ -241,19 +253,21 @@ public class KafkaLookupService implements EventStreamingSystemService {
 							offsetDto.getStartOffset()));
 
 		} catch (AuthenticationException | AuthorizationException e) {
-			logger.info("updateOffsets()  - failure due to security, topicName: {} ", topicName);
-
-			throw new InvalidConfigException("Topic lookup failed due to security error", e);
-
+            logger.info("updateOffsets() Topic lookup failed due to authenticaion or authorization - streamId: {} topicName: {}, error: {}", stream.getId(), topicName, e);
+			
+            throw new InvalidConfigException(MessageFormat.format(
+				ErrorMessageTemplates.KAFKA_TOPIC_CREDENTIALS_ERROR_MESSAGE,
+				topicName));
 		} catch (KafkaException e) {
-			logger.info("updateOffsets()  - Kafka Exception, topicName: {} ", topicName);
+			logger.error("updateOffsets() Kafka Exception -  streamID: {}, topicName: {}, error: {}", stream.getId(), topicName, e);
 
-			throw new InvalidConfigException("Topic lookup failed due to Kafka error", e);
-
+			throw new InvalidConfigException(MessageFormat.format(
+				ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
 		} catch (IllegalArgumentException e) {
-			logger.info("updateOffsets()  - Illegal argument, topicName: {} ", topicName);
+			logger.error("updateOffsets() Illegal argument - streamID: {}, topicName: {}, error: {}", stream.getId(), topicName, e);
 
-			throw new InvalidConfigException("illegal argument", e);
+			throw new InvalidConfigException(MessageFormat.format(
+				ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
 		}
 	}
 
@@ -273,8 +287,7 @@ public class KafkaLookupService implements EventStreamingSystemService {
             return topics;
 
         } catch (AuthenticationException | AuthorizationException ex) {
-            String errorMessage = "Get topics failed due to security error. Please check the credentials " +
-                    "provided in the request";
+            String errorMessage = ErrorMessageTemplates.KAFKA_LIST_TOPICS_CREDENTIALS_ERROR_MESSAGE;
             logger.error(errorMessage);
             logger.trace("getTopics() - get topics failed", ex);
             logger.info("getTopics() - get topics failed");
@@ -282,8 +295,7 @@ public class KafkaLookupService implements EventStreamingSystemService {
             throw new InvalidKafkaConfigException(errorMessage);
 
         } catch (KafkaException ex) {
-            String errorMessage = "Get topics failed due to Kafka error. Please check the connection details " +
-                    "provided in the request";
+            String errorMessage = ErrorMessageTemplates.KAFKA_LIST_TOPICS_CONNECTION_ERROR_MESSAGE;
             logger.error(errorMessage);
             logger.trace("getTopics() - get topics failed", ex);
             logger.info("getTopics() - get topics failed");

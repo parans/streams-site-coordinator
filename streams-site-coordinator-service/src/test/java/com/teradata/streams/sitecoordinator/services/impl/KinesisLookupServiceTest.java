@@ -13,6 +13,7 @@ import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
 import com.amazonaws.services.kinesis.model.SequenceNumberRange;
 import com.amazonaws.services.kinesis.model.Shard;
 import com.amazonaws.services.kinesis.model.StreamDescription;
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
@@ -104,6 +105,10 @@ class KinesisLookupServiceTest {
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
+        KinesisStreamSourceConfig kinesisStreamSourceConfig =
+                (KinesisStreamSourceConfig) stream.getSourceConfig();
+        KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
+        KinesisConsumerConfigDTO kinesisConsumerConfigDTO = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
 
         AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
         AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
@@ -115,8 +120,9 @@ class KinesisLookupServiceTest {
         when(mockDescribeStreamResult.getStreamDescription().getStreamStatus()).thenReturn("CREATING");
 
         Exception ex = assertThrows(InvalidConfigException.class,() -> kinesisLookupService.validateConfig(stream));
-        assertEquals("Kinesis stream - location in us-west-2 region is CREATING and is not ACTIVE. Please try again" +
-                " after some time.", ex.getMessage());
+        assertEquals(MessageFormat.format(ErrorMessageTemplates.KINESIS_STREAM_NOT_ACTIVE_ERROR_MESSAGE,
+                kinesisConsumerConfigDTO.getStreamName(), kinesisConnectionConfig.getRegion(),
+                mockDescribeStreamResult.getStreamDescription().getStreamStatus()), ex.getMessage());
     }
 
     @Test
@@ -144,6 +150,10 @@ class KinesisLookupServiceTest {
 
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
+        KinesisStreamSourceConfig kinesisStreamSourceConfig =
+                (KinesisStreamSourceConfig) stream.getSourceConfig();
+        KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
+        KinesisConsumerConfigDTO kinesisConsumerConfigDTO = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
 
         AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
         AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
@@ -151,8 +161,8 @@ class KinesisLookupServiceTest {
         when(amazonKinesis.describeStream(anyString())).thenThrow(ResourceNotFoundException.class);
 
         Exception ex = assertThrows(InvalidConfigException.class,() -> kinesisLookupService.validateConfig(stream));
-        assertEquals("Could not describe kinesis stream - location in us-west-2 region. Please check the " +
-                        "system and stream settings.", ex.getMessage());
+        assertEquals(MessageFormat.format(ErrorMessageTemplates.KINESIS_STREAM_NOT_FOUND_ERROR_MESSAGE,
+                kinesisConsumerConfigDTO.getStreamName(), kinesisConnectionConfig.getRegion()), ex.getMessage());
     }
 
     @Test
@@ -608,7 +618,7 @@ class KinesisLookupServiceTest {
         Exception ex = assertThrows(InvalidConfigException.class, () ->
                 kinesisLookupService.getTopicPartitionList(stream.getSourceConfig()));
 
-        String expectedErrorMessage = MessageFormat.format("Kinesis stream {0} was not found in {1} region. Please check the name and try again",
+        String expectedErrorMessage = MessageFormat.format(ErrorMessageTemplates.KINESIS_STREAM_NOT_FOUND_ERROR_MESSAGE,
                 kinesisConsumerConfigDTO.getStreamName(), kinesisConnectionConfig.getRegion());
 
         assertEquals(expectedErrorMessage, ex.getMessage());

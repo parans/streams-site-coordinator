@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import java.text.MessageFormat;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -10,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.services.ProvisionerService;
 
@@ -34,7 +36,8 @@ public class DefaultProvisionerService implements ProvisionerService {
 		if(workerCount <= 0) {
 			logger.error("Worker count is less then or equal to 0 for configuration - streamId: {}, Total num partitions: {}",
 				streamId, partitionCount);
-			throw new InvalidConfigException("Worker count is less then or equal to 0 for configuration");
+			throw new InvalidConfigException(MessageFormat.format(
+				ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, "(START)"));
 		}
 
 		logger.info("provision() - streamId: {}, Total num partitions: {}, Worker count: {}", streamId, partitionCount, workerCount);

@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferResponseDTO;
@@ -100,7 +101,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     private void checkIfStreamStateValid(String streamId) throws InvalidConfigException, InvalidStreamStateException {
         if (siteManager.getStream(streamId) == null) {
             logger.error("Invalid Stream Id, streamId: {}", streamId);
-            throw new InvalidConfigException("Invalid stream Id");
+            throw new InvalidConfigException(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE);
         }
         if (siteManager.getStream(streamId).getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED) {
             logger.error("Invalid Stream state, streamId: {},state: {}, reason: {}",

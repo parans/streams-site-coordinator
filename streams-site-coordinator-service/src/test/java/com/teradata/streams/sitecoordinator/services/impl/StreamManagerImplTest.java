@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
@@ -27,6 +28,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.text.MessageFormat;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -139,6 +141,26 @@ class StreamManagerImplTest {
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
+		assertEquals(stream.getStreamStatus().getReason(), MessageFormat.format(
+			ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, stream.getId(), ""));
+	}
+
+	@Test
+	void testStreamRuntimeError_diskFull() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, WorkerTimedWaitException, StreamIdempotencyException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
+		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
+
+		streamManager.startStreamSequence(new StreamResource(startStreamRequestDTO));
+		Stream stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
+		assertNotNull(stream);
+		streamManager.handleStreamError(stream, StreamRuntimeError.INGEST_DISK_FULL_ERROR);
+		assertThrows(ResourceNotFoundException.class,()->{
+			siteManager.getStream(startStreamRequestDTO.getStreamId());
+		});
+
+		assertEquals(stream.getStreamStatus().getReason(), MessageFormat.format(
+			ErrorMessageTemplates.DISK_FULL_ERROR_MESSAGE, stream.getId()));
 	}
 
 	@Test
@@ -183,6 +205,9 @@ class StreamManagerImplTest {
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
+
+		assertEquals(stream.getStreamStatus().getReason(), MessageFormat.format(
+			ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, startStreamRequestDTO.getStreamId(), " (CONSUME)"));
 	}
 
 	@Test
@@ -204,6 +229,9 @@ class StreamManagerImplTest {
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
+
+		assertEquals(stream.getStreamStatus().getReason(), MessageFormat.format(
+			ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, startStreamRequestDTO.getStreamId(), " (CONNECTION)"));
 	}
 
 	@Test

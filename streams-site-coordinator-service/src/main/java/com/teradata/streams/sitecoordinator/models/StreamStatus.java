@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -62,6 +63,7 @@ public class StreamStatus {
     private Map<StreamRuntimeError,StreamErrorCount> errorCounts;
     private Map<String, String> currentIngestedOffsets;
     private Map<String, String> lastCommitedOffsets;
+    private Callable<Boolean> errorAction;
     
     // The Left part of the pair is the running stats for the stream, the Right part of the pair 
     // is for the current export occurring. 
@@ -109,6 +111,14 @@ public class StreamStatus {
 
     public void setReason(String reason) {
         this.reason = reason;
+    }
+
+    public void setErrorAction(Callable<Boolean> errorAction) {
+        this.errorAction = errorAction;
+    }
+
+    public Callable<Boolean> getErrorAction() {
+        return this.errorAction;
     }
 
     public AtomicReference<STATE> getCurrentState() {

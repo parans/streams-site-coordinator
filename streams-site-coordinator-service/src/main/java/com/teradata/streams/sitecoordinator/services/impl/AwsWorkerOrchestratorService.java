@@ -53,6 +53,7 @@ import com.amazonaws.services.ecs.model.TaskDefinition;
 import com.amazonaws.services.ecs.model.UpdateServiceRequest;
 import com.amazonaws.services.ecs.model.UpdateServiceResult;
 import com.amazonaws.services.ecs.model.Volume;
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
 import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -642,7 +643,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             logger.error("Failed to wait for the stream to be cleaned up. "
                     + "streamId: {}, error: {}", streamId, "Max retry count reached");
 
-            throw new WorkerOrchestratorException("Service stopping cannot be confirmed");
+            throw new WorkerOrchestratorException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, streamId, " (STOP)"));
         }
     }
 

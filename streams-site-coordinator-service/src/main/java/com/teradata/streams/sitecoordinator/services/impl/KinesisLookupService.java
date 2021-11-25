@@ -136,9 +136,8 @@ public class KinesisLookupService implements EventStreamingSystemService {
 
         } catch (ResourceNotFoundException ex) {
             logger.error("Could not find kinesis stream", ex);
-            
-            String errorMessage = MessageFormat.format("Kinesis stream {0} was not found in {1} region. Please " +
-                            "check the name and try again",
+
+            String errorMessage = MessageFormat.format(ErrorMessageTemplates.KINESIS_STREAM_NOT_FOUND_ERROR_MESSAGE,
                     streamName, kinesisConnectionConfig.getRegion());
 
             throw new InvalidConfigException(errorMessage);
@@ -182,10 +181,10 @@ public class KinesisLookupService implements EventStreamingSystemService {
             final String VALID_KINESIS_STREAM_STATUS = "ACTIVE";
             String kinesisStreamStatus = result.getStreamDescription().getStreamStatus();
             if (!kinesisStreamStatus.equals(VALID_KINESIS_STREAM_STATUS)) {
-                String errorMessage = MessageFormat.format("Kinesis stream - {0} in {1} region is {2} and is not " +
-                                "ACTIVE. Please try again after some time.",
-                        streamName, kinesisConnectionConfig.getRegion(), kinesisStreamStatus);
                 logger.error("Stream - {} is not ACTIVE", streamName);
+
+                String errorMessage = MessageFormat.format(ErrorMessageTemplates.KINESIS_STREAM_NOT_ACTIVE_ERROR_MESSAGE,
+                        streamName, kinesisConnectionConfig.getRegion(), kinesisStreamStatus);
 
                 throw new InvalidConfigException(errorMessage);
             }
@@ -194,8 +193,8 @@ public class KinesisLookupService implements EventStreamingSystemService {
 
         } catch (ResourceNotFoundException ex) {
             logger.error("Could not describe kinesis stream", ex);
-            String errorMessage = MessageFormat.format("Could not describe kinesis stream - {0} in {1} region. Please" +
-                            " check the system and stream settings.",
+
+            String errorMessage = MessageFormat.format(ErrorMessageTemplates.KINESIS_STREAM_NOT_FOUND_ERROR_MESSAGE,
                     streamName, kinesisConnectionConfig.getRegion());
 
             throw new InvalidConfigException(errorMessage);

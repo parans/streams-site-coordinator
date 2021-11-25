@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO.Status;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.PostConstruct;
+import java.text.MessageFormat;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -93,8 +95,8 @@ public class WorkerManagerImpl implements WorkerManager {
      */
     private Stream getStreamIfStreamIsValid(String streamId) throws InvalidConfigException,InvalidStreamStateException{
         if(siteManager.getStream(streamId) == null){
-            logger.warn("getStreamIfStreamIsValid() - Invalid Stream Id, streamId: {}",streamId);
-            throw new InvalidConfigException("Invalid stream Id");
+            logger.warn("getStreamIfStreamIsValid() - Invalid Stream Id, streamId: {}", streamId);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
         }
         // Implicitly checks stream existence
         Stream stream = siteManager.getStream(streamId);
@@ -103,7 +105,7 @@ public class WorkerManagerImpl implements WorkerManager {
                     streamId,
                     siteManager.getStream(streamId).getStreamStatus().getCurrentState().get(),
                     siteManager.getStream(streamId).getStreamStatus().getReason());
-            throw new InvalidStreamStateException("Invalid stream Id");
+            throw new InvalidStreamStateException("Invalid stream state, the stream is already in STOPPED state.");
         }
         return stream;
     }
@@ -211,7 +213,7 @@ public class WorkerManagerImpl implements WorkerManager {
     public List<Worker> getActiveWorkers(String streamId) throws InvalidConfigException, InvalidStreamStateException {
         if (!this.workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
             logger.warn("Workers not registered with Work Manager for stream streamId: {}", streamId);
-            throw new InvalidConfigException("Stream not configured");
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
         }
         // Get Validated Stream
         getStreamIfStreamIsValid(streamId);
@@ -262,7 +264,7 @@ public class WorkerManagerImpl implements WorkerManager {
     public Worker getUnboundedWorker(String streamId) throws InvalidConfigException {
         if (!this.workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
             logger.warn("Workers not registered with Work Manager for stream streamId: {}", streamId);
-            throw new InvalidConfigException("Stream not configured");
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
         }
 
         Optional<Worker> result = workersByWorkerIdMapByStreamIdMap
@@ -278,14 +280,15 @@ public class WorkerManagerImpl implements WorkerManager {
     public Worker bindToWorker(String streamId, String workerSystemId) throws InvalidConfigException {
         Worker worker = getUnboundedWorker(streamId);
         if(worker == null) {
-            logger.warn("bindToWorker() - No unbounded workers at this time, streamId: {}, workerSystemId : {}", streamId, workerSystemId);
-            throw new InvalidConfigException("No unbounded workers at this time, cannot bind to a worker");
+            logger.warn("bindToWorker() - No unbounded workers at this time, cannot bind to a worker, streamId: {}, workerSystemId : {}",
+                streamId, workerSystemId);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
         }
         try {
             worker.bind(workerSystemId);
         } catch (IllegalStateException exp) {
             logger.warn("bindToWorker - exception in worker bind, {}", exp.getLocalizedMessage());
-            throw new InvalidConfigException("exception in worker bind", exp);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
         }
         logger.debug("bindToWorker(), worker bind success, streamId: {},workerId: {} -> {}", streamId, workerSystemId, worker.getId());
         return worker;

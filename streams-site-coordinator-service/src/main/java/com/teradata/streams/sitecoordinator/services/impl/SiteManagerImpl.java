@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
@@ -45,7 +46,7 @@ public class SiteManagerImpl implements SiteManager {
             logger.info("Registered Workers with Worker Manager - streamId: {}", streamId);
         } catch (InvalidStreamStateException e) {
             logger.error("Failed to register Stream - streamId: {}, error: {}", streamId, e);
-            throw new InvalidConfigException("Failed to register Stream", e);
+            throw new InvalidConfigException(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE);
         }
 
         logger.info("registerStream() - Stream Registered streamId: {}",streamId);
@@ -58,8 +59,8 @@ public class SiteManagerImpl implements SiteManager {
         // Validate stream exists
         Stream stream= getStream(streamId);
         if(stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED){
-            logger.warn("invalidateStream() - stream is in STOPPED state, streamId: {}", streamId);
-            throw new InvalidConfigException("Stream is already in STOPPED state");
+            logger.warn("invalidateStream() - stream is already STOPPED state, streamId: {}", streamId);
+            throw new InvalidConfigException(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE);
         }
         // Invalidate workers
         workerManager.unregisterIngestWorkers(streamId);

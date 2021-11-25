@@ -55,7 +55,11 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
         });
 
         nonRetryableErrorCodes.forEach(errorCode -> {
-            errorClassification.put(errorCode, StreamRuntimeError.INGEST_ERROR);
+            if (errorCode.intValue() == SQLEErrorCodes.ERROR_CODE_2644.getValue()) {
+                errorClassification.put(errorCode, StreamRuntimeError.INGEST_DISK_FULL_ERROR);
+            } else {
+                errorClassification.put(errorCode, StreamRuntimeError.INGEST_ERROR);
+            }
         });
     }
     
@@ -95,10 +99,11 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
             streamRuntimeError = StreamRuntimeError.CONNECTION_ERROR;
         } catch (IngestExecutionException ingestExecutionException) {
             logger.warn("Ingest task failed - streamId: {}, error: {}", streamId, ingestExecutionException);
-            streamRuntimeError = errorClassification.containsKey(ingestExecutionException.getSqlErrorCode())
-                    ? errorClassification.get(ingestExecutionException.getSqlErrorCode())
+            int sqlErrorCode = ingestExecutionException.getSqlErrorCode();
+            streamRuntimeError = errorClassification.containsKey(sqlErrorCode)
+                    ? errorClassification.get(sqlErrorCode)
                     : StreamRuntimeError.INGEST_ERROR;
-            logIngestErrorMetric(stream, ingestExecutionException.getSqlErrorCode());
+            logIngestErrorMetric(stream, sqlErrorCode);
 
         } catch (Throwable throwable) {
             logger.warn("Ingest task failed with unchecked exception - streamId: {}, error: {}", streamId, throwable);

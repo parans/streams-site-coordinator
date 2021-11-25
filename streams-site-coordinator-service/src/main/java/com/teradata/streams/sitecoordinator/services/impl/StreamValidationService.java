@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.common.TeradataDataTypeUtils;
+import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
@@ -118,23 +119,20 @@ public class StreamValidationService {
                     metadata.setPrimaryKeyColumn(true);
                 }
             } catch (SQLException sqlException) {
-                logger.error("sqlException - sqlException: {}", sqlException);
-                throw new InvalidConfigException(String.format("Failed to read column metadata for table from %s.%s", databaseName, queryTableName),
-                        sqlException);
+                logger.error("sqlException - streamId: {}, sqlException: {}", stream.getId(), sqlException);
+                throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.TERADATA_DATABASE_CONNECTION_ERROR_MESSAGE, databaseName, queryTableName));
             }
         } catch (InvalidConfigException e) {
             throw e;
         } catch (SQLException sqlException){
-            logger.error("sqlException - sqlException: {}", sqlException);
-            throw new InvalidConfigException(String.format("Failed to query column metadata for table %s.%s", databaseName, queryTableName),
-                    sqlException);
+            logger.error("sqlException - streamId: {}, sqlException: {}", stream.getId(), sqlException);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.TERADATA_DATABASE_CONNECTION_ERROR_MESSAGE, databaseName, queryTableName));
         } catch (Exception e){
-            logger.error("exception - sqlException: {}", e);
-            throw new InvalidConfigException("DB Connection error", e);
+            logger.error("exception - streamId: {}, sqlException: {}", stream.getId(), e);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.TERADATA_DATABASE_CONNECTION_ERROR_MESSAGE, databaseName, queryTableName));
         }
         List<DBTableColumnMetadata> tableColumnInfo = columnMetadataMap.values().stream().collect(Collectors.toList());
-        logger.info("Table Columns databaseName: {},tableName: {}, columnInfo: {}", databaseName, queryTableName,
-                tableColumnInfo);
+        logger.info("Table Columns - streamId: {}, databaseName: {},tableName: {}, columnInfo: {}", stream.getId(), databaseName, queryTableName, tableColumnInfo);
         return tableColumnInfo;
     }
 
@@ -168,9 +166,10 @@ public class StreamValidationService {
                             ,recordFieldTranslationRuleDTO.getValidationError()))
                     .collect(Collectors.toList());
             String validationFailureReport =  String.join("\n",validationFailures);
-            logger.warn("Unable to Validate Table and or Table Columns - validationFailures: {}", validationFailureReport);
-            throw new InvalidConfigException("Unable to verify streamRequest->recordFieldTranslationRule, Details: \n"
-                    +validationFailureReport);
+            logger.warn("Unable to Validate Table and or Table Columns - streamId: {}, validationFailures: {}", streamId,
+                validationFailureReport);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.TERADATA_DATABASE_TRANSFORMATION_RULES_ERROR_MESSAGE,
+                validationFailureReport));
         }
 
     }
@@ -216,9 +215,10 @@ public class StreamValidationService {
         logger.trace("User has SELECT privileges on the following foreign tables: {}", foreignServerTables);
 
         if (!foreignServerTables.contains(foreignServerTable)) {
-            String errorMessage = MessageFormat.format("Failed to validate access to Foreign Server Table - {0}",
-                    foreignServerTable);
-            throw new InvalidConfigException(errorMessage);
+            logger.error("The user does not have SELECT privileges on the following foreign server: {} - streamId: {}",
+                stream.getId(), foreignServerTables);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.TERADATA_DATABASE_FOREIGN_SERVER_ERROR_MESSAGE,
+                foreignServerTable));
         }
     }
 
@@ -260,7 +260,8 @@ public class StreamValidationService {
                     recordFieldTranslationRuleDTOList);
         }catch (InvalidConfigException invalidConfigException) {
             logger.error("Failed to validate ERROR Table - error: {}", invalidConfigException);
-            throw new InvalidConfigException("Failed to validate ERROR Table", invalidConfigException);
+            throw new InvalidConfigException(MessageFormat.format(
+                ErrorMessageTemplates.TERADATA_DATABASE_ERROR_TABLE_SCHEMA_ERROR_MESSAGE, invalidConfigException));
         }
     }
 
