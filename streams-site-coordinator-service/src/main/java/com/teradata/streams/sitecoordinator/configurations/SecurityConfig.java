@@ -44,9 +44,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         public void configure(WebSecurity web)  {
             web.ignoring().antMatchers(
                     "/v3/api-docs/**",
-                    "/streams-site-coordinator/swagger-ui.html/**",
-                    "/streams-site-coordinator/swagger-ui/**",
-                    "/streams-site-coordinator/actuator/**"); // TODO: secure actuator endpoint
+                    "/swagger-ui.html/**",
+                    "/swagger-ui/**",
+                    "/actuator/**"); // TODO: secure actuator endpoint
         }
 
         /**
@@ -82,8 +82,11 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         @Override
         protected void configure(HttpSecurity http) throws Exception {
             // URIs that match this pattern will use BasicAuthSecurityConfig
-            String[] requestMatcher={"/api/v1/streams/**/errors", "/api/v1/streams/metrics",
-                    "/api/v1/streams/**/ingest-task","/api/v1/streams/**/column-metadata",
+            String[] requestMatcher={
+                    "/api/v1/streams/metrics",
+                    "/api/v1/streams/**/errors",
+                    "/api/v1/streams/**/ingest-task",
+                    "/api/v1/streams/**/column-metadata",
                     "/api/v1/streams/**/workers/**"};
 
             // This list contains URIs that need to be authenticated. Any request that matches the request matcher
@@ -133,11 +136,16 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
         @Override
         protected void configure(HttpSecurity http) throws Exception {
             // List of Mvc matchers that will use JwtAuthSecurityConfig
-            String[] requestMatchers = {"/api/v1/streams/**", "/api/v1/systems/**"};
+            String[] requestMatchers = {
+                    "/api/v1/streams/**",
+                    "/api/v1/systems/**"};
             // This list contains mvc matchers that need to be authenticated. Any request that matches the request
             // matcher but is not in this list will be denied access.
-            String[] allowList = {"/api/v1/streams/status","/api/v1/streams/start",
-                    "/api/v1/streams/**/stop", "/api/v1/systems/**"};
+            String[] allowList = {
+                    "/api/v1/streams/status",
+                    "/api/v1/streams/start",
+                    "/api/v1/streams/**/stop",
+                    "/api/v1/systems/**"};
 
             http
                     .csrf().disable()
