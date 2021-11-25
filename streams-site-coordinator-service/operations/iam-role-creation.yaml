@@ -154,7 +154,7 @@ Resources:
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-set/streams-${SiteIdLowerCase}/streams-sc-${SiteIdLowerCase}/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/streams-${SiteIdLowerCase}/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:capacity-provider/streams-${SiteIdLowerCase}
-                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/streams-sc-<site-id>:*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/streams-sc-${SiteIdLowerCase}:*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-definition/streams-worker-*:*
               - Effect: Allow
                 Action:
