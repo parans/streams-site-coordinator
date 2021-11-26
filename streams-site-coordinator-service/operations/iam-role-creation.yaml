@@ -133,14 +133,10 @@ Resources:
               - Effect: Allow
                 Action:
                   - ecs:DeregisterTaskDefinition
-                  - ecs:ListServices
+                  - ecs:List*
                   - ecs:DiscoverPollEndpoint
-                  - ecs:ListAccountSettings
-                  - ecs:ListTaskDefinitionFamilies
                   - ecs:RegisterTaskDefinition
-                  - ecs:ListTaskDefinitions
                   - ecs:DescribeTaskDefinition
-                  - ecs:ListClusters
                   - ecr:GetAuthorizationToken
                   - cloudwatch:PutMetricData
                 Resource: '*'
@@ -151,6 +147,8 @@ Resources:
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/streams-${SiteIdLowerCase}
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteIdLowerCase}/streams-sc-${SiteIdLowerCase}
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteIdLowerCase}/streams-worker-*
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteIdLowerCase}/${SiteIdUpperCase}-streams-${SiteIdLowerCase}-qg-streaming-manager-service
+                  - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:service/streams-${SiteIdLowerCase}/${SiteIdUpperCase}-streams-${SiteIdLowerCase}-qg-streaming-node-service
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task-set/streams-${SiteIdLowerCase}/streams-sc-${SiteIdLowerCase}/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:task/streams-${SiteIdLowerCase}/*
                   - !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:capacity-provider/streams-${SiteIdLowerCase}
@@ -159,16 +157,19 @@ Resources:
               - Effect: Allow
                 Action:
                   - iam:PassRole
-                  - sts:AssumeRole
                 Resource:
                   - !Sub arn:aws:iam::${AWS::AccountId}:role/streams*
                   - !Sub arn:aws:iam::${AWS::AccountId}:role/ecsTaskExecutionRole
-                  - !Sub arn:aws:iam::${AWS::AccountId}:role/vantage_streams_kinesis_access
               - Effect: Allow
                 Action:
                   - secretsmanager:GetSecretValue
                 Resource:
                   - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:/vantage-streams/*
+              - Effect: Allow
+                Action:
+                  - sts:AssumeRole
+                Resource:
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/*
 
   # QGM roles which allows to connect with QGM service account and perform
   # all required operations on GueryGrid
