@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator;
 
+import com.amazonaws.services.ecs.AmazonECSClientBuilder;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
@@ -10,6 +11,7 @@ import com.teradata.streams.sitecoordinator.services.impl.AwsWorkerOrchestratorS
 import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServiceImpl;
 import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorService;
+import com.teradata.streams.sitecoordinator.services.utils.UUIDGenerator;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
 
 
@@ -112,7 +114,7 @@ public class AppConfig {
     @Bean(name = "awsWorkerOrchestratorService")
     @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "AWS")
     public WorkerOrchestratorService awsWorkerOrchestrator() {
-        return new AwsWorkerOrchestratorService();
+        return new AwsWorkerOrchestratorService(AmazonECSClientBuilder.standard().build(), new UUIDGenerator());
     }
     
     /**

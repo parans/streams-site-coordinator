@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import com.amazonaws.services.ecs.model.*;
 import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
+import com.teradata.streams.sitecoordinator.services.utils.IdGenerator;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Assertions;
@@ -48,6 +49,7 @@ public class AwsWorkerOrchestratorServiceTest {
 
     private static final String WORKER_PREFIX = "streams-worker-";
     public static AmazonECS amazonEcs = Mockito.mock(AmazonECS.class);
+    private static final IdGenerator idGenerator = Mockito.mock(IdGenerator.class);
     
     private Stream stream;
     
@@ -61,7 +63,7 @@ public class AwsWorkerOrchestratorServiceTest {
         
         @Bean("awsTestOrchestratorService")
         public AwsWorkerOrchestratorService orchestrator() {
-            return new AwsWorkerOrchestratorService(amazonEcs);
+            return new AwsWorkerOrchestratorService(amazonEcs, idGenerator);
         }
     }
     
@@ -368,50 +370,6 @@ public class AwsWorkerOrchestratorServiceTest {
         
         assertEquals( StreamStatus.STATE.DELETED, internalStatus.getCurrentState().get());
     }
-
-
-    @Test
-    public void testDestroyWorkersWhenWorkersNotShuttingDownThrowsException() throws WorkerOrchestratorException, WorkerTimedWaitException {
-        SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
-        StreamStatus internalStatus = new StreamStatus();
-        UpdateServiceResult updateServiceResult = mock(UpdateServiceResult.class);
-        DeleteServiceResult deleteServiceResult = mock(DeleteServiceResult.class);
-        DescribeServicesResult describeResult = mock(DescribeServicesResult.class);
-        DeregisterTaskDefinitionResult deregisterTaskDefinitionResult = mock(DeregisterTaskDefinitionResult.class);
-        Service service = mock(Service.class);
-        List<Service> services = Arrays.asList(service);
-        ListTasksResult listTasksResult = mock(ListTasksResult.class);
-        StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1, 
-                new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
-        
-        when(stream.getId()).thenReturn("demostream"); 
-        when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
-        when(amazonEcs.updateService(any(UpdateServiceRequest.class))).thenReturn(updateServiceResult);
-        when(updateServiceResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
-        when(httpMetadata.getHttpStatusCode()).thenReturn(200);
-        
-        when(amazonEcs.listTasks(any(ListTasksRequest.class))).thenReturn(listTasksResult);
-        when(listTasksResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
-        when(amazonEcs.deleteService(any(DeleteServiceRequest.class))).thenReturn(deleteServiceResult);
-        when(deleteServiceResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
-        when(deleteServiceResult.getService()).thenReturn(service);
-        when(amazonEcs.describeServices(any())).thenReturn(describeResult);
-        when(describeResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
-        when(describeResult.getServices()).thenReturn(services);
-        when(describeResult.getServices().get(0).getStatus())
-                .thenReturn("DRAINING");
-        when(service.getTaskDefinition()).thenReturn("lolemlol:0");
-        when(httpMetadata.getHttpStatusCode()).thenReturn(200);
-        when(stream.getStreamStatus()).thenReturn(internalStatus);
-        when(stream.getId()).thenReturn("demostream");
-        when(amazonEcs.deregisterTaskDefinition(any(DeregisterTaskDefinitionRequest.class))).thenReturn(deregisterTaskDefinitionResult);
-        when(deregisterTaskDefinitionResult.getSdkHttpMetadata()).thenReturn(httpMetadata);
-        when(httpMetadata.getHttpStatusCode()).thenReturn(200);
-        
-        assertThrows("Failed to throw Exception on non clean exit" , WorkerOrchestratorException.class, 
-        ()-> orchestrator.destroyWorkers(stream));
-    }
-
 
     @Test
     public void testDestroyWorkersWhenDecribeReturnsErrorOnRetrySuccess() throws WorkerOrchestratorException, WorkerTimedWaitException {
@@ -980,9 +938,10 @@ public class AwsWorkerOrchestratorServiceTest {
     void testServiceIsStillDeletedIfServiceNotActiveExceptionOccurs() throws WorkerOrchestratorException {
         Stream stream = Mockito.mock(Stream.class);
         when(stream.getId()).thenReturn("stream12345");
+        when(idGenerator.generate()).thenReturn("abcd");
         
         UpdateServiceRequest updateServiceRequest = new UpdateServiceRequest().withCluster("")
-                .withDesiredCount(0).withService(WORKER_PREFIX.concat("stream12345"));
+                .withDesiredCount(0).withService(WORKER_PREFIX.concat("stream12345").concat("--abcd"));
         when(amazonEcs.updateService(updateServiceRequest))
                 .thenThrow(ServiceNotActiveException.class);
         
