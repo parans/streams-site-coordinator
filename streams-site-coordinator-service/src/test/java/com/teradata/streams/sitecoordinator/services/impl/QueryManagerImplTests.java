@@ -98,6 +98,19 @@ public class QueryManagerImplTests {
     }
 
     @Test
+    public void testDataQueryManagerImplIngestTimoutException() throws InvalidConfigException, IOException, IngestExecutionException, SQLException {
+        StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+        siteManager.registerStream(stream);
+        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.DATA_TRANSFER_ACTIVE);
+        Connection connection = Mockito.mock(Connection.class);
+        PreparedStatement preparedStatement = Mockito.mock(PreparedStatement.class);
+        when(connection.prepareStatement(anyString())).thenReturn(preparedStatement);
+        when(preparedStatement.executeUpdate()).thenThrow(new SQLException("Invalid character in data", "test", 802));
+        IngestQueryStatus status = dataIngestQueryManager.executeIngestQuery(stream, connection);
+        assertEquals(StreamRuntimeError.RETRYABLE_INGEST_ERROR, status.getRuntimeError());
+    }
+
+    @Test
     public void testErrorQueryManagerImplIngestExecutionException() throws InvalidConfigException, IOException, IngestExecutionException, SQLException {
         StreamResource stream = MockModels.getInstance().getStreamWithPlan();
         siteManager.registerStream(stream);

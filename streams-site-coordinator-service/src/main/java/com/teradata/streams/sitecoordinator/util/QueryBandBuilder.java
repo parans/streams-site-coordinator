@@ -25,6 +25,10 @@ public class QueryBandBuilder {
     private static final String DEFAULT_APP_NAME = "VantageStreams";
 
     private static final String NONE_FOR_SESSION_QUERYBAND = "SET QUERY_BAND=NONE FOR SESSION";
+
+    /* Time to wait for query band to complete before considering it as an error */
+    private int queryBandTimeoutSeconds = 20;
+
     private Map<String, String> pairs = new LinkedHashMap<>();
 
     /**
@@ -147,6 +151,7 @@ public class QueryBandBuilder {
             logger.debug("Setting query bands: {}", queryText);
 
             try(PreparedStatement preparedStatement = connection.prepareStatement(queryText)) {
+                preparedStatement.setQueryTimeout(queryBandTimeoutSeconds);
                 preparedStatement.executeUpdate();
             } catch (SQLException e) {
                 logger.error("cannot set query.band: {}, {}", queryText, e);

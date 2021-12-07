@@ -17,6 +17,7 @@ import org.apache.commons.lang3.tuple.Triple;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.sql.Connection;
@@ -38,6 +39,15 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     private static final String MAX_LATENCY_KEY = "Max_Latency_Milliseconds";
     private static final String AVERAGE_LATENCY_KEY = "Average_Latency_Milliseconds";
     private static final String THROUGHPUT_KEY = "Ingest_Rate_Count_Records_Per_Second";
+
+    // Insert select query would take a maximum of 1 minute to execute.
+    // in the unlikely scenario that the query takes longer
+    // the query timeout(seconds) will timeout the query execution and 
+    // the query will be aborted.
+    // Also the insert select would be retried if the query times out as its a re-triable error.
+    // The error Code for timeout is 802
+    @Value("${site-coordinator.ingestion.timeout: 600}")
+    private int ingestionTimeoutSeconds ;
 
     /**
      * Micrometer needs an object to track so this map holds the latency/throughput stats. 
@@ -84,6 +94,9 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
             // apply query.band
             QueryBandBuilder band = new QueryBandBuilder(stream);
             band.apply(connection);
+
+            // set query timeout
+            preparedStatement.setQueryTimeout(ingestionTimeoutSeconds);
 
             // Execute the statement and record it. The timer records the total time of the query and the number of 
             // times it has been called. The summary records the total number of rows updated and the number of calls. 
