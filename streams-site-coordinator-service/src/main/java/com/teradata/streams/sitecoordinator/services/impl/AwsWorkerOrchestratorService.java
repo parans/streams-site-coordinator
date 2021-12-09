@@ -66,6 +66,9 @@ import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
 public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private static final Logger logger = LoggerFactory.getLogger(AwsWorkerOrchestratorService.class);
 
+    @Value("${site-coordinator.site.worker.system.user:tdqg}")
+    private String tdqgUser;
+
     @Value("${site-coordinator.site.region:}")
     private String region;
     
@@ -334,6 +337,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         
         //Minimal Container definition is name, image and environment
         return new ContainerDefinition()
+                .withUser(tdqgUser)
                 .withImage(ingestWorkerImageName())
                 .withMemory(Integer.valueOf(memory))
                 .withEnvironment(kValuePairs)
