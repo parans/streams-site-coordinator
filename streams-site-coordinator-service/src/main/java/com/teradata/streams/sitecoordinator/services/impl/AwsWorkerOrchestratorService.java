@@ -66,7 +66,8 @@ import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
 public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private static final Logger logger = LoggerFactory.getLogger(AwsWorkerOrchestratorService.class);
 
-    @Value("${site-coordinator.site.worker.system.user:tdqg}")
+    // This is the userID of the os user tdqg(user id: 10001) which has access to the shared memory channel /dev/shm/td_qg_ipc
+    @Value("${site-coordinator.site.worker.system.user:10001}")
     private String tdqgUser;
 
     @Value("${site-coordinator.site.region:}")
