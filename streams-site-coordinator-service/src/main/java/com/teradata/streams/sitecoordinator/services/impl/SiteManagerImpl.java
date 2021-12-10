@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
@@ -12,16 +13,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.text.MessageFormat;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class SiteManagerImpl implements SiteManager {
     private static final Logger logger = LoggerFactory.getLogger(SiteManagerImpl.class);
 
-    private Map<String, Stream> streamByStreamIdMap;
+    private final Map<String, Stream> streamByStreamIdMap;
 
     @Autowired
     private DatabaseIngestScheduler databaseIngestScheduler;
@@ -31,42 +32,59 @@ public class SiteManagerImpl implements SiteManager {
     private WorkerManager workerManager;
 
     public SiteManagerImpl() {
-        this.streamByStreamIdMap = new HashMap<>();
+        this.streamByStreamIdMap = new ConcurrentHashMap<>();
     }
 
 
     @Override
-    public void registerStream(Stream stream) throws InvalidConfigException {
+    public void registerStream(Stream stream) throws DuplicateStreamActionRequestException {
         String streamId = stream.getId();
         logger.info("registerStream() Begin - streamId: {}", streamId);
-        // Add stream to map
-        streamByStreamIdMap.put(streamId, stream);
-        try {
-            workerManager.registerIngestWorkers(stream.getId());
-            logger.info("Registered Workers with Worker Manager - streamId: {}", streamId);
-        } catch (InvalidStreamStateException e) {
-            logger.error("Failed to register Stream - streamId: {}, error: {}", streamId, e);
-            throw new InvalidConfigException(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE);
+
+        // Guard block - checks if the stream is already registered.
+        if (streamByStreamIdMap.containsKey(streamId)) {
+            String message = MessageFormat.format("Stream - {0} is already registered with SC. Start stream " +
+                    "request is being processed for the stream.", streamId);
+
+            StreamStatusDTO streamStatusDTO = new StreamStatusDTO();
+            streamStatusDTO.setStreamId(stream.getId());
+            streamStatusDTO.setTaskId(stream.getManagementPlaneTaskId());
+            streamStatusDTO.setStatus(StreamStatusDTO.STATUS.STARTING);
+
+            throw new DuplicateStreamActionRequestException(message,streamStatusDTO );
         }
 
-        logger.info("registerStream() - Stream Registered streamId: {}",streamId);
+        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
+        // Add stream to map
+        streamByStreamIdMap.put(streamId, stream);
+        logger.info("registerStream() end - streamId: {} added to the map", streamId);
 
     }
 
     @Override
-    public void unregisterStream(String streamId) throws InvalidConfigException, InvalidStreamStateException {
-        logger.info("invalidateStream() Begin - streamId: {}", streamId);
-        // Validate stream exists
-        Stream stream= getStream(streamId);
-        if(stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED){
-            logger.warn("invalidateStream() - stream is already STOPPED state, streamId: {}", streamId);
+    public void registerIngestWorkers(Stream stream) throws InvalidConfigException {
+        String streamId = stream.getId();
+        try {
+            workerManager.registerIngestWorkers(stream.getId());
+            logger.info("Registered Ingest workers with Worker Manager - streamId: {}", streamId);
+        } catch (InvalidStreamStateException e) {
+            logger.error("Failed to register Ingest workers - streamId: {}, error: {}", streamId, e);
             throw new InvalidConfigException(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE);
         }
+
+        logger.info("registerStream() - Ingest workers registered for the streamId: {}",streamId);
+    }
+
+    @Override
+    public void invalidateStreamAndWorkers(String streamId) {
+        logger.info("invalidateStreamAndWorkers() Begin - streamId: {}", streamId);
+
         // Invalidate workers
         workerManager.unregisterIngestWorkers(streamId);
-        // Remove stream
+        // Invalidate stream
         streamByStreamIdMap.remove(streamId);
-        logger.info("invalidateStream() Completed - streamId: {}", streamId);
+
+        logger.info("invalidateStreamAndWorkers() Completed - streamId: {}", streamId);
     }
 
     @Override

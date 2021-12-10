@@ -8,18 +8,19 @@ import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
 
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Responsible for starting /Stopping stream
  * @author  av250051
  */
 public interface StreamManager {
+
     /**
-     * Idempotent call to provision stream resources and schedule stream actions
+     * Provision stream resources and schedule stream actions.
      * @param startStreamRequestDTO Start Stream Config
      */
-    void startStream( StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException;
+    void startStream( StartStreamRequestDTO startStreamRequestDTO);
+
 
     /**
      * Idempotent call to stop stream operations and de-provision stream resources

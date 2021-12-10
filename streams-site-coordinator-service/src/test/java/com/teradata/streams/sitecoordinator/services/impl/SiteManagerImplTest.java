@@ -1,10 +1,13 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
+import com.teradata.streams.sitecoordinator.exceptions.DuplicateStreamActionRequestException;
 import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
+import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
+import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
@@ -27,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
-import static reactor.core.publisher.Mono.when;
 
 @ActiveProfiles("test")
 @SpringBootTest(classes = ApplicationLauncher.class)
@@ -48,19 +50,72 @@ class SiteManagerImplTest {
 	private DatabaseIngestScheduler databaseIngestScheduler;
 
 	@Test
-	void testRegisterStream() throws IOException, InvalidConfigException, InvalidStreamStateException {
-		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
-		siteManager.registerStream(stream);
-		assertNotNull(siteManager.getStream(stream.getId()));
+	void testRegisterNewStream() throws IOException, InvalidConfigException {
+		StreamResource streamResource = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(streamResource);
+		Stream stream = siteManager.getStream(streamResource.getId());
+		assertNotNull(stream);
+		assertEquals(StreamStatus.STATE.NEW, stream.getStreamStatus().getCurrentState().get() );
+
+		// cleanup
+		siteManager.invalidateStreamAndWorkers(stream.getId());
 	}
 
 	@Test
-	void testInvalidateStream() throws IOException, InvalidConfigException, InvalidStreamStateException {
+	void testRegisterExistingStream_shouldThrowDuplicateStreamActionRequestException() throws IOException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
+
+		DuplicateStreamActionRequestException ex = assertThrows(DuplicateStreamActionRequestException.class,
+				() -> siteManager.registerStream(stream));
+
+		assertEquals("STARTING", ex.getStreamStatusDTO().getStatus().name());
+		assertEquals(stream.getId(), ex.getStreamStatusDTO().getStreamId());
+		assertEquals(stream.getManagementPlaneTaskId(), ex.getStreamStatusDTO().getTaskId());
+		assertTrue(ex.getMessage().contains("is already registered with SC"));
+
+		// cleanup
+		siteManager.invalidateStreamAndWorkers(stream.getId());
+
+	}
+
+	@Test
+	void testRegisterNewIngestWorkers_registrationSuccessfulInWorkerManager() throws IOException,
+			InvalidConfigException {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		siteManager.registerIngestWorkers(stream);
+		assertNotNull(siteManager.getStream(stream.getId()));
+
+		// cleaup
+		siteManager.invalidateStreamAndWorkers(stream.getId());
+
+	}
+
+	@Test
+	void testRegisterIngestWorkers_assignWorkersToExistingStream_shouldThrowInvalidConfigException() throws IOException,
+			InvalidConfigException {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		siteManager.registerIngestWorkers(stream);
+
+		assertThrows(InvalidConfigException.class, () -> siteManager.registerIngestWorkers(stream));
+
+		// cleaup
+		siteManager.invalidateStreamAndWorkers(stream.getId());
+
+	}
+
+	@Test
+	void testInvalidateStreamAndWorkers() throws IOException, InvalidConfigException {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		siteManager.registerStream(stream);
+		siteManager.registerIngestWorkers(stream);
 		assertNotNull( workerManager.fetchConfig(stream.getId(),"worker0"));
-		siteManager.unregisterStream(stream.getId());
-		assertThrows(Exception.class,()-> siteManager.getStream(stream.getId()));
+		siteManager.invalidateStreamAndWorkers(stream.getId());
+
+		assertThrows(ResourceNotFoundException.class,() -> siteManager.getStream(stream.getId()));
+
 	}
 
 	@Test
@@ -68,6 +123,10 @@ class SiteManagerImplTest {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		assertNotNull(siteManager.getStream(stream.getId()));
+
+		// cleanup
+		siteManager.invalidateStreamAndWorkers(stream.getId());
+
 	}
 
 	@Test
@@ -88,11 +147,16 @@ class SiteManagerImplTest {
 	@Test
 	public void testReconfigureStream() throws IOException, IngestSchedulerException, InvalidStreamStateException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
-		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
 		DefaultIngestTask task = new DefaultIngestTask(stream, mock(StreamManagerImpl.class), mock(CoordinatorManagerServiceImpl.class));
 		databaseIngestScheduler.submit(task);
 		siteManager.registerStream(stream);
+		siteManager.registerIngestWorkers(stream);
+		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
+
+		// execute
 		siteManager.reconfigureStream(stream);
+
+		// verify
 		assertEquals(stream.getStreamStatus().getCurrentState().get(), StreamStatus.STATE.ACTIVE);
 		assertEquals(task.getIngestTaskStatus(), IngestTask.IngestTaskStatus.WAITING);
 	}
@@ -116,6 +180,7 @@ class SiteManagerImplTest {
 		DefaultIngestTask task = new DefaultIngestTask(stream, mock(StreamManagerImpl.class), mock(CoordinatorManagerServiceImpl.class));
 		databaseIngestScheduler.submit(task);
 		siteManager.registerStream(stream);
+		siteManager.registerIngestWorkers(stream);
 		workerManager.fetchConfig(stream.getId(),"worker0");
 		workerManager.fetchActions(stream.getId(), "worker0");
 		assertThrows(InvalidStreamStateException.class, () -> siteManager.reconfigureStream(stream));

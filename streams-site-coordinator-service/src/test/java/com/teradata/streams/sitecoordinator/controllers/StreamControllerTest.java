@@ -7,7 +7,6 @@ import com.teradata.streams.api.common.internal.metrics.MetricEventType;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
-import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;

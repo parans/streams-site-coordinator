@@ -85,6 +85,7 @@ public class WorkerManagerImpl implements WorkerManager {
         }
     }
 
+    //  TODO: this method must be in SiteManagerImpl
     /**
      * Validates that the Stream exists and is not STOPPED
      * @param streamId of the stream
@@ -227,23 +228,23 @@ public class WorkerManagerImpl implements WorkerManager {
     }
 
     @Override
-    public void unregisterIngestWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException {
-        logger.debug("inValidateIngestWorkers() begin - streamId: {}", streamId);
-        // Get Validated Stream
-        getStreamIfStreamIsValid(streamId);
+    public void unregisterIngestWorkers(String streamId) {
+        logger.debug("unregisterIngestWorkers() begin - streamId: {}", streamId);
 
         // Get Map of all workers assigned to the Stream
         if (!workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
-            logger.warn("inValidateIngestWorkers() - Stream does not have workers assigned  " +
+            logger.warn("unregisterIngestWorkers() - Stream does not have workers assigned  " +
                     "streamId: {}", streamId);
-            throw new InvalidStreamStateException("stream does not have workers assigned to it");
+
+            return;
         }
+
         workersByWorkerIdMapByStreamIdMap.remove(streamId);
-        logger.debug("inValidateIngestWorkers() completed - streamId: {}", streamId);
+        logger.debug("unregisterIngestWorkers() completed - streamId: {}", streamId);
     }
 
     @Override
-    public void registerIngestWorkers(String streamId) throws InvalidStreamStateException ,InvalidConfigException{
+    public void registerIngestWorkers(String streamId) throws InvalidStreamStateException ,InvalidConfigException {
         logger.debug("registerIngestWorkers() begin - streamId: {}", streamId);
         //Get stream - implicitly checks stream exists
         Stream stream = siteManager.getStream(streamId);

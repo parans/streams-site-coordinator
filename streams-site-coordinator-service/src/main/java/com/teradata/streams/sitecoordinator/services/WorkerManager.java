@@ -80,13 +80,11 @@ public interface WorkerManager {
     List<Worker> getActiveWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException;
 
     /**
-     * removes scheduled tasks, invalidates and cleans up workers for a Stream
+     * Invalidates and cleans up workers for a Stream
      *
      * @param streamId             Unique Stream Id
-     * @throws InvalidStreamStateException when the stream is not active
-     * @throws InvalidConfigException      when stream is not configured
      */
-    void unregisterIngestWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException;
+    void unregisterIngestWorkers(String streamId);
 
     /**
      * Registers Ingest workers for a stream.

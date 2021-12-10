@@ -36,4 +36,5 @@ public class ErrorMessageTemplates {
             + "authentication/authorization error. Please ensure the system credentials allow read access to the Kafka cluster.";
     public static final String KAFKA_LIST_TOPICS_CONNECTION_ERROR_MESSAGE = "Get topics failed due to a connection error. "
             + "Please ensure the Kafka cluster is accessible and the Kafka system details are accurrate.";
+    public static final String STREAM_STATE_ERROR = "Stream - {0} is already in {1} state.";
 }

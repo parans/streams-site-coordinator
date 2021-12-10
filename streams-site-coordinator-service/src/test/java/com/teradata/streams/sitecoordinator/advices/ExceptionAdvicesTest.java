@@ -4,10 +4,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.api.common.external.constants.StreamAuthorities;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
+import com.teradata.streams.sitecoordinator.exceptions.DuplicateStreamActionRequestException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
-import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
@@ -30,6 +31,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.sql.SQLException;
+import java.util.UUID;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -102,16 +104,37 @@ class ExceptionAdvicesTest {
 
     @Test
     @WithMockUser(authorities = StreamAuthorities.SERVICE)
-    void testInvalidConfigExceptionResultsInBadRequestErrorResponseEntity() throws Exception {
+    void testDuplicateActionRequestExceptionResultsInSuccessResponseEntity() throws Exception {
         StartStreamRequestDTO dto = MockModels.getInstance().getValidStartStreamDTO();
         String request = objectMapper.writeValueAsString(dto);
         // Just have the streamManager throw the exception we want to test
-        doThrow(new InvalidConfigException(""))
+        doThrow(new DuplicateStreamActionRequestException("", new StreamStatusDTO()))
                 .when(streamManager)
                 .startStream(any());
 
         MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders
                 .post(START_STREAM_API_ENDPOINT)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request);
+
+        // Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
+    void testInvalidConfigExceptionResultsInErrorResponseEntity() throws Exception {
+        StartStreamRequestDTO dto = MockModels.getInstance().getValidStartStreamDTO();
+        String request = objectMapper.writeValueAsString(dto);
+        // Just have the streamManager throw the exception we want to test
+        doThrow(new InvalidConfigException(""))
+                .when(streamManager)
+                .stopStream(any());
+
+        MockHttpServletRequestBuilder requestBuilder = MockMvcRequestBuilders
+                .post(STOP_STREAM_API_ENDPOINT.replace("{streamId}", UUID.randomUUID().toString()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(request);
 

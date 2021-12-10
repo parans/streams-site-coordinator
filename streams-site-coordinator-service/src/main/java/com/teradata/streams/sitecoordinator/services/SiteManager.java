@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services;
 
+import com.teradata.streams.sitecoordinator.exceptions.DuplicateStreamActionRequestException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -15,23 +16,33 @@ public interface SiteManager {
 
     /**
      *
-     * Registers a Stream and creates site coordinator resources needed for it.
+     * Registers a stream with the site manager.
      *
      * @param stream  New Stream
-     * @throws InvalidConfigException if stream configuration is not correct
-     *
+     * @throws DuplicateStreamActionRequestException when the stream is already registered.
      */
-    void registerStream(Stream stream) throws InvalidConfigException;
+    void registerStream(Stream stream) throws DuplicateStreamActionRequestException;
 
     /**
      *
-     * Invalidates and cleans up stream resources on site coordinator
-     * NOTE - This operation does not stop the container processes
-     * @param streamId Unique Stream Id
-     * @throws InvalidConfigException if Stream is not Found
+     * Registers Ingest workers with Worker manager for the stream.
      *
+     * @param stream  New Stream
+     * @throws InvalidConfigException if Stream is not Found or if the workers are already registered with the worker
+     * manager.
      */
-    void unregisterStream(String streamId) throws InvalidConfigException, InvalidStreamStateException;
+    void registerIngestWorkers(Stream stream) throws InvalidConfigException ;
+
+
+
+    /**
+     * Unregisters the stream from the Site Manager
+     * Unregister Ingest workers from Worker manager;
+     *
+     * @param streamId Unique Stream Id
+     */
+    void invalidateStreamAndWorkers(String streamId) ;
+
 
     /**
      *

@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.advices;
 
 import com.teradata.streams.common.dto.ErrorDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
 import org.slf4j.Logger;
@@ -34,6 +35,17 @@ public class ExceptionAdvices {
         ErrorDTO errorDto = new ErrorDTO();
         errorDto.setMessage(ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorDto);
+    }
+
+    // DuplicateStreamActionRequestException is raised when there are two concurrent stream action requests processed
+    // on the same resource. This exception is handled gracefully by catching it here and returning 200 OK response
+    // back to the client, making the operation idempotent.
+    @ExceptionHandler(DuplicateStreamActionRequestException.class)
+    public ResponseEntity<StreamStatusDTO> handleIdempotentRequests(DuplicateStreamActionRequestException ex) {
+        logger.warn("handleIdempotentRequests() - reason: {}", ex.getMessage());
+        logger.trace("controller exception", ex);
+
+        return ResponseEntity.status(HttpStatus.OK).body(ex.getStreamStatusDTO());
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

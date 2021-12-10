@@ -66,7 +66,7 @@ public class StreamManagerImpl implements StreamManager {
     
     @Autowired
     private MeterRegistry meterRegistry;
-    
+
     private void handleWorkerTimedWaitException(Stream stream) {
         try {
             workerOrchestratorService.destroyWorkers(stream);
@@ -101,15 +101,12 @@ public class StreamManagerImpl implements StreamManager {
     }
 
     @Override
-    public void startStream(StartStreamRequestDTO startStreamRequestDTO) throws InvalidConfigException {
+    public void startStream(StartStreamRequestDTO startStreamRequestDTO) {
         final String streamId = startStreamRequestDTO.getStreamId();
         logger.info("startStream() Begin streamId: {}", streamId);
 
         Stream stream = new StreamResource(startStreamRequestDTO);
-
-        if(siteManager.isStreamExists(stream.getId())) {
-            return;
-        }
+        this.siteManager.registerStream(stream);
 
         // Async - Start Stream
         Runnable startStreamTask = () -> {
@@ -119,22 +116,14 @@ public class StreamManagerImpl implements StreamManager {
                 validateConfiguration(stream);
                 logger.info("startStream() Validation OK - streamId: {}", streamId);
                 startStreamSequence(stream);
-            } catch (IngestSchedulerException| CoordinatorManagerException| WorkerTimedWaitException e) {
-                // When there is worker timed wait exception destroy worker
-                logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}", streamId, e);
-                handleWorkerTimedWaitException(stream);
-                setAndReportError(stream, e.getMessage());
-            } catch (StreamIdempotencyException e) {
-                // Start Stream Task is async.Just log the error here.
-                // Do not set the stream to error in case of idempotency error
-                // There is no use of rethrowing this error
-                logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}",streamId, e);
             } catch (Exception e) {
                 // Start Stream Task is async.Just log the error here.
                 // We are not checking the status of startStreamTask as of now.
                 // There is no use of rethrowing this error
                 logger.error("startStream() - FAILED to start stream streamId: {}, error: {}",streamId, e);
+                siteManager.invalidateStreamAndWorkers(streamId);
                 setAndReportError(stream, e.getMessage());
+
             }
         };
         
@@ -145,33 +134,48 @@ public class StreamManagerImpl implements StreamManager {
         siteCoordinatorScheduler.submitTask(startStreamTask);
 
     }
-    void startStreamSequence(Stream stream) throws InvalidConfigException,
-            IngestSchedulerException, WorkerOrchestratorException, WorkerTimedWaitException, CoordinatorManagerException, StreamIdempotencyException {
+
+
+    void startStreamSequence(Stream stream) throws InvalidConfigException, WorkerOrchestratorException {
         String streamId = stream.getId();
         logger.info("startStreamSequence() begin - streamId: {}", streamId);
-        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.NEW);
+        try {
+            // 1. Get Active partitions from Event streaming system
+            EventStreamingSystemService eventStreamingSystemService =
+                    eventStreamingSystemServiceFactory.get(stream.getSourceConfig().getSystemType());
+            List<String> activePartitions = eventStreamingSystemService.getTopicPartitionList(stream.getSourceConfig());
+            // 2. Update offsets
+            eventStreamingSystemService.updateInitialOffsets(stream, activePartitions);
+            // 3. Get stream allocation plan
+            StreamAllocationPlan streamAllocationPlan = provisionerService.provision(stream, activePartitions);
+            stream.setStreamAllocationPlan(streamAllocationPlan);
+            // 4. Provision Workers for the Stream
+            this.workerOrchestratorService.spawnWorkers(stream);
+            // 5. Register ingest  workers
+            this.siteManager.registerIngestWorkers(stream);
+            // 6. Register ingest tasks
+            dataIngestScheduler.submit(new DefaultIngestTask(stream, ingestInterval, this, managementPlane));
+            // 7. Mark Stream as STARTED
+            stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
+            // 8. report status of the stream to the control plane
+            managementPlane.reportStreamStatus(stream);
 
-        // 1. Get Active partitions from Event streaming system
-        EventStreamingSystemService eventStreamingSystemService =
-                eventStreamingSystemServiceFactory.get(stream.getSourceConfig().getSystemType());
-        List<String> activePartitions = eventStreamingSystemService.getTopicPartitionList(stream.getSourceConfig());
-        // 2. Update offsets
-        eventStreamingSystemService.updateInitialOffsets(stream, activePartitions);
-        // 3. Get stream allocation plan
-        StreamAllocationPlan streamAllocationPlan = provisionerService.provision(stream, activePartitions);
-        stream.setStreamAllocationPlan(streamAllocationPlan);
-        // 4. Provision Workers for the Stream
-        this.workerOrchestratorService.spawnWorkers(stream);
-        // 5. Register Stream with Site Manager - this registers workers too
-        this.siteManager.registerStream(stream);
-        // 6. Register ingest tasks
-        dataIngestScheduler.submit(new DefaultIngestTask(stream, ingestInterval, this, managementPlane));
-        // 7. Mark Stream as STARTED
-        stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
-        // 8. report status of the stream to the control plane
-        managementPlane.reportStreamStatus(stream);
+            logger.info("startStreamSequence() completed - streamId: {}", streamId);
+        } catch (IngestSchedulerException | CoordinatorManagerException | WorkerTimedWaitException e) {
+            // When there is worker timed wait exception destroy worker
+            logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}", streamId, e);
 
-        logger.info("startStreamSequence() completed - streamId: {}", streamId);
+            handleWorkerTimedWaitException(stream);
+
+            siteManager.invalidateStreamAndWorkers(streamId);
+            setAndReportError(stream, e.getMessage());
+
+        } catch (StreamIdempotencyException e) {
+            // Start Stream Task is async.Just log the error here.
+            // Do not set the stream to error in case of idempotency error
+            // There is no use of rethrowing this error
+            logger.warn("startStream() - FAILED to start stream streamId: {}, error: {}", streamId, e);
+        }
     }
 
     @Override
@@ -179,6 +183,15 @@ public class StreamManagerImpl implements StreamManager {
         logger.info("stopStream() begin - streamId: {}", streamId);
         // Get validated stream
         final Stream stream = siteManager.getStream(streamId);
+
+        // TODO: handle idempotent requests
+        if(stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED) {
+            logger.warn("stopStream() - stream is already in STOPPED state, streamId: {}", streamId);
+            String errorMessage = MessageFormat.format(ErrorMessageTemplates.STREAM_STATE_ERROR, streamId,
+                    StreamStatus.STATE.STOPPED);
+
+            throw new InvalidConfigException(errorMessage);
+        }
 
         // 1. Terminate the ingest task for this stream (scheduler will no longer schedule an ingest task for this stream)
         this.dataIngestScheduler.signalTerminate(streamId);
@@ -207,7 +220,7 @@ public class StreamManagerImpl implements StreamManager {
         String streamId = stream.getId();
         logger.info("stopStreamAction() begin the stop stream sequence - streamId: {}", streamId);
         // 2. Invalidate Stream with Site Manager - this invalidates workers too
-        this.siteManager.unregisterStream(streamId);
+        this.siteManager.invalidateStreamAndWorkers(streamId);
         // 3. Deallocate Provisioned Containers for the Stream
         this.workerOrchestratorService.destroyWorkers(stream);
         // 4. Set Stream state to STOPPED
