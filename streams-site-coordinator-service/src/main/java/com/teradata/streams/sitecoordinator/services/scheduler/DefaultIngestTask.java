@@ -155,22 +155,28 @@ public class DefaultIngestTask extends AbstractIngestTask {
         Stream stream = this.getStream();
         String streamId = stream.getId();
         IngestQueryStatus queryStatus = null;
+        String errorString = "";
         try {
             List<DataIngestQueryManager> queryManagers = queryManagers(stream);
             if(queryManagers.isEmpty()) {
                 logger.info("No data to be ingested");
                 return;
             }
+
+            // this runs the query for both data and error ingestion
             for (DataIngestQueryManager queryManager : queryManagers) {
                 queryStatus = queryManager.executeIngestQuery(stream, connection);
                 if(queryStatus.getRuntimeError() != null) {
+                    errorString = queryStatus.getErrorMessage();
                     logger.error("Failed to execute ingest for stream, streamId: {}, {}", streamId, queryStatus.getRuntimeError());
+                    // Note: this moves to finally block where the error is handled
                     return;
                 }
                 logger.info("execute() - streamId: {}, Offsets received: {}", streamId, stream.getStreamStatus().getCurrentIngestedOffsets());
                 partitionOffsets.add(new HashMap<>(stream.getStreamStatus().getCurrentIngestedOffsets()));
             }
-            //reconcile list here
+            
+            //reconcile offsets of both data table and error table.
             Map<String, String> finalOffsets = reconcileOffsets(partitionOffsets);
             //update in the stream status
             stream
@@ -191,11 +197,11 @@ public class DefaultIngestTask extends AbstractIngestTask {
             // Stream should not be stopped for failure to set offsets. No errors to be handled.
         } catch (Throwable e) {
             logger.error("Failed to execute ingest for stream, streamId: {}, {}", streamId, e);
-            streamManager.handleStreamError(stream, StreamRuntimeError.UNCHECKED_ERROR);
+            streamManager.handleStreamError(stream, StreamRuntimeError.UNCHECKED_ERROR, errorString);
         } finally {
             if(queryStatus != null && queryStatus.getRuntimeError() != null) {
                 taskStatus.set(IngestTaskStatus.BLOCKED);
-                streamManager.handleStreamError(stream, queryStatus.getRuntimeError());
+                streamManager.handleStreamError(stream, queryStatus.getRuntimeError(), errorString);
             } else {
                 taskStatus.set(IngestTaskStatus.WAITING);
             }

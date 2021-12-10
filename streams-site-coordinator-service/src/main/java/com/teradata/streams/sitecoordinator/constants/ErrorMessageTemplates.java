@@ -12,6 +12,8 @@ public class ErrorMessageTemplates {
             + "looking into the issue.  Please try again at a later time.";
     public static final String UNKNOWN_RUNTIME_ERROR_MESSAGE = "Something went wrong with Stream {0}, we are looking "
             + "into what happened. Please try starting the stream again as that may resolve the issue{1}.";
+    public static final String UNKNOWN_INGEST_ERROR_MESSAGE = "Stream {0} experienced an issue while ingesting data.Error: {1} ."
+            + "Please try again at a later time.";
     public static final String ASSUME_ROLE_ERROR_MESSAGE = "There was an error in assuming the role - {0}. "
             + "Please verify that the role exists and has a trust relationship established with the Teradata account.";
     public static final String DISK_FULL_ERROR_MESSAGE = "Stream {0} experienced an error due to a lack of space "

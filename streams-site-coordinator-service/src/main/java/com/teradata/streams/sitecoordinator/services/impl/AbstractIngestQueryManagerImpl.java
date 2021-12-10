@@ -65,7 +65,7 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
     
     protected abstract int executeIngest(Stream stream, Connection connection) throws InvalidConnectionStateException, IngestExecutionException;
     
-    protected abstract void updateSteamIngestStatus(Stream stream, int ingestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
+    protected abstract void updateStreamIngestStatus(Stream stream, int ingestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
 
     protected abstract void postIngestMetrics(Stream stream, int ingestedCount);
     /**
@@ -91,6 +91,8 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
         boolean success = false;
         int ingestCount = -1;
         StreamRuntimeError streamRuntimeError = null;
+        String errorString = "";
+
         try {
             ingestCount = this.executeIngest(stream, connection);
             success = true;
@@ -100,13 +102,16 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
         } catch (IngestExecutionException ingestExecutionException) {
             logger.warn("Ingest task failed - streamId: {}, error: {}", streamId, ingestExecutionException);
             int sqlErrorCode = ingestExecutionException.getSqlErrorCode();
+            errorString = ingestExecutionException.getMessage();
             streamRuntimeError = errorClassification.containsKey(sqlErrorCode)
                     ? errorClassification.get(sqlErrorCode)
                     : StreamRuntimeError.INGEST_ERROR;
+            
             logIngestErrorMetric(stream, sqlErrorCode);
 
         } catch (Throwable throwable) {
             logger.warn("Ingest task failed with unchecked exception - streamId: {}, error: {}", streamId, throwable);
+            errorString = throwable.getMessage();
             streamRuntimeError = StreamRuntimeError.UNCHECKED_ERROR;
         } finally {
             logger.info("executeIngest completed. streamId: {}, status: {}, ingestCount: {}, durationMs: {}, streamRuntimeError: {}",
@@ -117,12 +122,12 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
                     streamRuntimeError);
         }
         // Update ingest status in stream
-        updateSteamIngestStatus(stream, ingestCount, streamRuntimeError);
+        updateStreamIngestStatus(stream, ingestCount, streamRuntimeError);
 
         // Post ingest metrics
         postIngestMetrics(stream, ingestCount);
 
-        return new IngestQueryStatus(ingestCount, streamRuntimeError);
+        return new IngestQueryStatus(ingestCount, streamRuntimeError, errorString);
     }
     
     protected String generateInsertSelectSQL(String databaseName, String tableName, String streamName, List<String> columnNames) {

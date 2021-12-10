@@ -8,7 +8,6 @@ import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
 
 import java.util.List;
-
 /**
  * Responsible for starting /Stopping stream
  * @author  av250051
@@ -34,9 +33,10 @@ public interface StreamManager {
      * @param streamId stream id
      * @param readyForIngestCount count of records ready for ingest
      * @param streamRuntimeError error if any during consume
+     * @param errorMessage error message if any during consume
      * @throws InvalidConfigException when stream is absent
      */
-    void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
+    void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount, StreamRuntimeError streamRuntimeError, String errorMessage) throws InvalidConfigException;
 
     /**
      * Called by DataIngestQueryManager after Ingest Transfer to update the stream status
@@ -58,8 +58,9 @@ public interface StreamManager {
      * Handle stream runtime error
      * @param stream
      * @param runtimeError
+     * @param errorMessage - error string
      */
-    void handleStreamError(Stream stream, StreamRuntimeError runtimeError);
+    void handleStreamError(Stream stream, StreamRuntimeError runtimeError, String errorMessage);
 
     List<GetStreamStatusDTO> getStreams();
 }

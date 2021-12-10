@@ -105,7 +105,7 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
             logger.info("Found {} tables in the database: {} for the user", tables.size(), databaseName);
         } catch (SQLException ex) {
             String errorMessage = MessageFormat.format("An error occurred while fetching list of tables in " +
-                    "database {0}.", databaseName);
+                    "database {0}. Error: {1}", databaseName, ex.getMessage());
             logger.warn("executeGetTablesQuery() - reason: {}", ex.getMessage());
             logger.debug("executeGetTablesQuery() - ", ex);
 
@@ -125,7 +125,7 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
         }
 
         throw new ServiceException("Error occurred while connecting to Teradata SQLE database. Please check the " +
-                "connection details provided in the request");
+                "connection details provided in the request and try again. Error: " +  ex.getMessage());
 
     }
 
@@ -177,7 +177,7 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
             }
         } catch (SQLException ex) {
             String errorMessage = MessageFormat.format("An error occurred while fetching list of databases for " +
-                    "user: {0}.", username);
+                    "user: {0}. Error: {1}", username, ex.getMessage());
             logger.error("executeGetDatabasesQuery() - exception: {0}", ex);
 
             throw new ServiceException(errorMessage);
@@ -213,7 +213,7 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
             return databaseExists;
         } catch (SQLException ex) {
             String errorMessage = MessageFormat.format("An error occurred while executing query to check if database " +
-                    "- {0} exists.", databaseName);
+                    "- {0} exists. Error is {1}", databaseName, ex.getMessage());
             logger.error("databaseExists() - exception: {0}", ex);
 
             throw new ServiceException(errorMessage);

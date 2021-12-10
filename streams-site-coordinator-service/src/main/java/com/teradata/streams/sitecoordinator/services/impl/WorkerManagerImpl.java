@@ -154,6 +154,9 @@ public class WorkerManagerImpl implements WorkerManager {
     @Override
     public void reportConsumeStatus(String workerId,ConsumeTaskStatusDTO consumeTaskStatusDTO) throws InvalidStreamStateException, InvalidConfigException {
         logger.trace("reportConsumeStatus() - begin, workerId: {}", workerId);
+        
+        StreamRuntimeError error =  StreamRuntimeError.NO_ERROR;
+        String errorMessage = "";
         String streamId = consumeTaskStatusDTO.getStreamId();
         // Get Validated Stream
         Stream stream = getStreamIfStreamIsValid(streamId);
@@ -161,12 +164,15 @@ public class WorkerManagerImpl implements WorkerManager {
         Worker worker = getWorkerIfWorkerIsValid(stream,workerId);
         worker.updateRecordCount(consumeTaskStatusDTO.getIngestReadyCount());
         worker.updateErrorRecordsCount(consumeTaskStatusDTO.getErrorCount());
+        
 
+        if(Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()) {
+            error = StreamRuntimeError.CONSUME_ERROR;
+            errorMessage = consumeTaskStatusDTO.getConsumeError();
+        }
+       
         // Report Consume status to Stream Manager
-        streamManager.updateConsumeStatus(streamId, ingestReadyCount(stream),
-                ingestReadyErrorCount(stream),
-                Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()? StreamRuntimeError.CONSUME_ERROR :
-                        StreamRuntimeError.NO_ERROR);
+        streamManager.updateConsumeStatus(streamId, ingestReadyCount(stream),ingestReadyErrorCount(stream), error, errorMessage);
 
         // signal ingest data ready to scheduler
         if (isWorkerReadyForIngest(stream, consumeTaskStatusDTO)) {

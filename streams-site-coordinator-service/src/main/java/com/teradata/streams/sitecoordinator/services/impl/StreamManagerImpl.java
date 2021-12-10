@@ -234,7 +234,7 @@ public class StreamManagerImpl implements StreamManager {
 
     @Override
     public void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount,
-            StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
+            StreamRuntimeError streamRuntimeError, String errorMessage) throws InvalidConfigException {
         logger.info("Capture worker consume status - readyForIngestCount: {}, streamRuntimeError: {}", readyForIngestCount, streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
         if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
@@ -244,7 +244,7 @@ public class StreamManagerImpl implements StreamManager {
             streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
             clearStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
         } else {
-            handleStreamError(stream, streamRuntimeError);
+            handleStreamError(stream, streamRuntimeError, errorMessage);
         }
     }
 
@@ -296,7 +296,7 @@ public class StreamManagerImpl implements StreamManager {
     }
 
     @Override
-    public void handleStreamError(Stream stream, StreamRuntimeError runtimeError) {
+    public void handleStreamError(Stream stream, StreamRuntimeError runtimeError, String errorMessage) {
         stream.getStreamStatus().getIngestRetryFailureCount().addAndGet(1);
         stream.getStreamStatus().incrementErrorCount(runtimeError);
         String streamId = stream.getId();
@@ -368,7 +368,7 @@ public class StreamManagerImpl implements StreamManager {
                 // A ingest failure can be cleared by a subsequent successful ingest
                 logger.error("Encountered a non-retriable Ingest error, streamId: {}", streamId);
                 stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
-                stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, streamId, " (INGEST)"));
+                stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_INGEST_ERROR_MESSAGE, streamId, errorMessage));
                 stream.getStreamStatus().setErrorAction(errorAction);
                 break;
             default:

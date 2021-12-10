@@ -273,7 +273,7 @@ class SystemMetadataServiceImplTest {
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
                         TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
-        Assertions.assertEquals("An error occurred while executing query to check if database - test_database exists.",
+        Assertions.assertEquals("An error occurred while executing query to check if database - test_database exists. Error is [Teradata JDBC Driver] [TeraJDBC 17.00.00.03] [Error 9134] [SQLState 08S01] Cannot bind parameter",
                 ex.getMessage());
 
         verify(mockPreparedStatement, times(1)).close();
@@ -309,7 +309,7 @@ class SystemMetadataServiceImplTest {
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
                         TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
-        Assertions.assertEquals("An error occurred while fetching list of tables in database test_database.",
+        Assertions.assertEquals("An error occurred while fetching list of tables in database test_database. Error: [Teradata JDBC Driver] [TeraJDBC 17.00.00.03] [Error 9134] [SQLState 08S01] Cannot bind parameter",
                 ex.getMessage());
 
         // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets and
@@ -348,7 +348,7 @@ class SystemMetadataServiceImplTest {
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
                         TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
-        Assertions.assertEquals("An error occurred while fetching list of tables in database test_database.",
+        Assertions.assertEquals("An error occurred while fetching list of tables in database test_database. Error: Invalid column index.",
                 ex.getMessage());
 
         // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets and
@@ -384,7 +384,7 @@ class SystemMetadataServiceImplTest {
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
                         TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
 
-        Assertions.assertEquals("An error occurred while executing query to check if database - test_database exists.",
+        Assertions.assertEquals("An error occurred while executing query to check if database - test_database exists. Error is Invalid column index.",
                 ex.getMessage());
 
         // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets and
@@ -534,7 +534,7 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(ServiceException.class,
                 () -> systemMetadataService.getSqleDatabases(teradataConnectionConfDTO));
 
-        Assertions.assertEquals("An error occurred while fetching list of databases for user: test_username.",
+        Assertions.assertEquals("An error occurred while fetching list of databases for user: test_username. Error: [Teradata JDBC Driver] [TeraJDBC 17.00.00.03] [Error 9134] [SQLState 08S01] Cannot bind parameter",
                 ex.getMessage());
 
         verify(mockPreparedStatement, times(1)).close();
@@ -561,7 +561,7 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(ServiceException.class,
                 () -> systemMetadataService.getSqleDatabases(teradataConnectionConfDTO));
 
-        Assertions.assertEquals("An error occurred while fetching list of databases for user: test_username.",
+        Assertions.assertEquals("An error occurred while fetching list of databases for user: test_username. Error: Invalid column index.",
                 ex.getMessage());
 
         verify(mockPreparedStatement, times(1)).close();

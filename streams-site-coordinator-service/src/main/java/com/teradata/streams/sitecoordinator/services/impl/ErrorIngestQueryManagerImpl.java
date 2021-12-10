@@ -64,13 +64,13 @@ public class ErrorIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl 
             logger.info("executeIngest() -> preparedStatement.executeUpdate() - streamId: {}, Records imported into error table: {}.{},  count: {}", streamId, databaseName, tableName, rowsUpdated);
             return rowsUpdated;
         } catch (SQLException sqlException) {
-            throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s",
-                    sqlException.getErrorCode(),sqlException.getSQLState()), sqlException.getErrorCode(), sqlException);
+            throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s, ErrorMessage: %s",
+                    sqlException.getErrorCode(),sqlException.getSQLState(), sqlException.getMessage()), sqlException.getErrorCode(), sqlException);
         }
     }
 
     @Override
-    protected void updateSteamIngestStatus(Stream stream, final int ingestedCount, StreamRuntimeError streamRuntimeError)
+    protected void updateStreamIngestStatus(Stream stream, final int ingestedCount, StreamRuntimeError streamRuntimeError)
             throws InvalidConfigException {
         if (ingestedCount > 0) {
             stream.getStreamStatus().setRecordsExportedTimestamp(System.currentTimeMillis(), true);

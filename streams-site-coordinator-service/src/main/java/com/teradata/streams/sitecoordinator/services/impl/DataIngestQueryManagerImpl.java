@@ -108,8 +108,8 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
             return rowsUpdated;
         } catch (SQLException sqlException) {
             logger.error("Failed to execute Ingest - INSERT SELECT, streamId: {}, errorCode: {} error: {}", streamId, sqlException.getErrorCode(),sqlException.getSQLState(), sqlException);
-            throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s",
-                    sqlException.getErrorCode(),sqlException.getSQLState()), sqlException.getErrorCode(), sqlException);
+            throw new IngestExecutionException(String.format("Failed to execute Ingest - INSERT SELECT errorCode: %s, sqlState: %s, error Message; %s",
+                    sqlException.getErrorCode(),sqlException.getSQLState(), sqlException.getMessage()), sqlException.getErrorCode(), sqlException);
         } catch (Exception ex) {
             // This is unlikely to be reached. In order to time the execution of the prepared statement with Micrometer,
             // Micrometer requires executeUpdate() to be wrapped in a Callable and Callable may throw an Exception.
@@ -119,7 +119,7 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     }
 
     @Override
-    protected void updateSteamIngestStatus(Stream stream, final int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
+    protected void updateStreamIngestStatus(Stream stream, final int ingestedCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
         if (ingestedCount > 0) {
             stream.getStreamStatus().setRecordsExportedTimestamp(System.currentTimeMillis(), false);
         }
