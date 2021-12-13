@@ -22,6 +22,11 @@ Parameters:
     Description: Stream AWS Service Account Id
     Type: String
 
+  StreamsServiceAccountRegion:
+    Description: Stream AWS Service Account Region
+    Type: String
+    Default: us-west-2
+
 Conditions:
   ProdResources:
     Fn::Equals:
@@ -128,8 +133,8 @@ Resources:
                   - ecr:BatchGetImage
                   - ecr:GetDownloadUrlForLayer
                 Resource:
-                  - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/${Environment}/vantage-streams/streams-site-coordinator
-                  - !Sub arn:aws:ecr:${AWS::Region}:${StreamsServiceAccountID}:repository/${Environment}/vantage-streams/ingest-worker
+                  - !Sub arn:aws:ecr:${StreamsServiceAccountRegion}:${StreamsServiceAccountID}:repository/${Environment}/vantage-streams/streams-site-coordinator
+                  - !Sub arn:aws:ecr:${StreamsServiceAccountRegion}:${StreamsServiceAccountID}:repository/${Environment}/vantage-streams/ingest-worker
               - Effect: Allow
                 Action:
                   - ecs:DeregisterTaskDefinition
