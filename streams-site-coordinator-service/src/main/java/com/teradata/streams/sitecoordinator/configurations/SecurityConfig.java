@@ -46,7 +46,9 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
                     "/v3/api-docs/**",
                     "/swagger-ui.html/**",
                     "/swagger-ui/**",
-                    "/actuator/**"); // TODO: secure actuator endpoint
+                    "/actuator/info",
+                    "/actuator/health",
+                    "/actuator/metrics");
         }
 
         /**
@@ -54,7 +56,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
          * -----------------------------------------------
          * Validates user provided credentials against the in-memory username/password configured here.
          * Note: The password must be encoded with BCryptPasswordEncoder before storing it in the secrets manager.
-         * 
+         *
          * Encode passwords using a SHA-256 hash.  This is a tradeoff between performance and security
          * since password checks from the Ingest Workers are done quite often.  See STREAMING-1529 for more details.
          */
@@ -138,14 +140,16 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             // List of Mvc matchers that will use JwtAuthSecurityConfig
             String[] requestMatchers = {
                     "/api/v1/streams/**",
-                    "/api/v1/systems/**"};
+                    "/api/v1/systems/**",
+                    "/actuator/caches/**"};
             // This list contains mvc matchers that need to be authenticated. Any request that matches the request
             // matcher but is not in this list will be denied access.
             String[] allowList = {
                     "/api/v1/streams/status",
                     "/api/v1/streams/start",
                     "/api/v1/streams/**/stop",
-                    "/api/v1/systems/**"};
+                    "/api/v1/systems/**",
+                    "/actuator/caches/**"};
 
             http
                     .csrf().disable()
