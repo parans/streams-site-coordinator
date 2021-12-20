@@ -20,9 +20,9 @@
 
     <properties>
         <spring.boot.version>2.4.7</spring.boot.version>
-        <aws.sdk.version>1.11.992</aws.sdk.version>
-        <kafka.sdk.version>2.7.0</kafka.sdk.version>
-        <micrometer.version>1.6.6</micrometer.version>
+        <aws.sdk.version>1.12.129</aws.sdk.version>
+        <kafka.sdk.version>3.0.0</kafka.sdk.version>
+        <micrometer.version>1.8.1</micrometer.version>
         <log4j2.version>2.16.0</log4j2.version>
     </properties>
 
@@ -222,7 +222,7 @@
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
-            <version>3.0.0</version>
+            <version>3.0.5</version>
         </dependency>
 
         <!-- Test Dependencies -->
