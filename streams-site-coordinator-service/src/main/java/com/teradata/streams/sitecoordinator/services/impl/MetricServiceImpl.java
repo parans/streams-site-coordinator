@@ -9,13 +9,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 
 @Service
-@EnableAsync
 public class MetricServiceImpl implements MetricService {
     public static final String RECORDS_READ_STATISTICS_KEY = "Records_Read";
     public static final String ERROR_COUNT_STATISTICS_KEY = "Error_Count";

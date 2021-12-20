@@ -8,9 +8,11 @@ import static org.mockito.ArgumentMatchers.any;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.amazonaws.services.ecs.model.*;
+import com.teradata.streams.sitecoordinator.configurations.AwsWorkerOrchestratorConfiguration;
 import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
 import com.teradata.streams.sitecoordinator.services.utils.IdGenerator;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
@@ -20,13 +22,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -39,6 +45,7 @@ import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrate
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.mockito.Mockito.*;
 
@@ -67,15 +74,22 @@ public class AwsWorkerOrchestratorServiceTest {
         }
     }
     
-    @Autowired
+    @InjectMocks
     private AwsWorkerOrchestratorService orchestrator;
+
+    @Autowired
+    private AwsWorkerOrchestratorConfiguration awsWorkerOrchestratorConfiguration;
+
+    @Mock
+    private ExecutorService executorService;
 
     @BeforeEach
     public void setUp() {
        stream = mock(Stream.class);
+       ReflectionTestUtils.setField(orchestrator, "awsWorkerOrchestratorConfiguration", awsWorkerOrchestratorConfiguration);
+       ReflectionTestUtils.setField(orchestrator, "awsWorkerOrchestratorFixedThreadPool", executorService);
 
-       spyOrchestrator = spy(orchestrator);
-
+        spyOrchestrator = spy(orchestrator);
     }
 
     @Test
@@ -565,8 +579,8 @@ public class AwsWorkerOrchestratorServiceTest {
 
         spyOrchestrator.deleteAllWorkers();
 
-        verify(spyOrchestrator, times(4))
-            .destroyWorkers(anyString());
+        verify(executorService, times(4))
+                .submit(any(Runnable.class));
     }
 
     @Test
@@ -615,9 +629,8 @@ public class AwsWorkerOrchestratorServiceTest {
 
         spyOrchestrator.deleteAllWorkers();
 
-        verify(spyOrchestrator, times(1))
-                .destroyWorkers(streamIdArgumentCaptor.capture());
-        assertEquals("3f388658-57fe-4af2-a6fa-688496a283ea", streamIdArgumentCaptor.getValue());
+        verify(executorService, times(1))
+                .submit(any(Runnable.class));
     }
 
     @Test
@@ -681,8 +694,8 @@ public class AwsWorkerOrchestratorServiceTest {
         // so all of them services must be 
         spyOrchestrator.deleteAllWorkers();
 
-        verify(spyOrchestrator, times(8))
-            .destroyWorkers(anyString());
+        verify(executorService, times(8))
+                .submit(any(Runnable.class));
     }
 
 
