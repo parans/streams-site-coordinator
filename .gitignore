@@ -68,3 +68,5 @@ pip-delete-this-directory.txt
 cover/
 .runNumber
 
+# Generated Release Notes
+CHANGELOG.md

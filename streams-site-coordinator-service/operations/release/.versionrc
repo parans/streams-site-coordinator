@@ -1,0 +1,23 @@
+{
+  "standard-version": {
+    "skip": {
+      "commit": true
+    }
+  },
+  "types": [
+    { "type": "feat", "section": "Features" },
+    { "type": "feature", "section": "Features" },
+    { "type": "fix", "section": "Bug Fixes" },
+    { "type": "perf", "section": "Performance Improvements" },
+    { "type": "revert", "section": "Reverts", "hidden": true },
+    { "type": "docs", "section": "Documentation" },
+    { "type": "style", "section": "Styles" },
+    { "type": "chore", "section": "Miscellaneous Chores" },
+    { "type": "refactor", "section": "Code Refactoring" },
+    { "type": "test", "section": "Tests" },
+    { "type": "build", "section": "CI/CD" },
+    { "type": "ci", "section": "CI/CD" }
+  ],
+  "issuePrefixes": ["[A-Za-z]+-"],
+  "issueUrlFormat": "https://jira.td.teradata.com/jira/browse/{{prefix}}{{id}}"
+}
