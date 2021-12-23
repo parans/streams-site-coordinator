@@ -16,7 +16,7 @@ Resources:
           - Effect: Allow
             Principal:
               AWS:
-                - "arn:aws:iam::${StreamsServiceAccountID}:root"
+                - !Sub "arn:aws:iam::${StreamsServiceAccountID}:root"
             Action:
               - 'sts:AssumeRole'
       Path: "/"
@@ -131,6 +131,8 @@ Resources:
                   - ecs:TagResource
                   - ecs:UntagResource
                   - ec2:AuthorizeSecurityGroupEgress
+                  - ec2:RevokeSecurityGroupEgress
+                  - ec2:RevokeSecurityGroupIngress
                   - elasticloadbalancing:CreateLoadBalancer
                   - ec2:DetachNetworkInterface
                   - logs:UntagLogGroup
@@ -156,6 +158,7 @@ Resources:
                   - s3:GetObjectVersion
                   - elasticloadbalancing:DeleteListener
                   - secretsmanager:TagResource
+                  - elasticloadbalancing:ModifyLoadBalancerAttributes
                 Resource:
                   - !Sub arn:aws:kms:*:${AWS::AccountId}:key/*
                   - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:loadbalancer/app/*stream*/*
@@ -199,6 +202,7 @@ Resources:
                   - route53:GetChange
                   - iam:RemoveRoleFromInstanceProfile
                   - ssm:GetParameter
+                  - iam:PassRole
                   - iam:AddRoleToInstanceProfile
                   - elasticloadbalancing:AddTags
                   - route53:ChangeTagsForResource

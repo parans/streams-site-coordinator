@@ -188,11 +188,7 @@ Resources:
           - Effect: "Allow"
             Principal:
               AWS:
-                Fn::If:
-                  - ProdResources
-                  - "arn:aws:iam::558407772891:root"
-                  - - "arn:aws:iam::982141577555:root"
-                    - "arn:aws:iam::516657036323:root"
+                - !Sub "arn:aws:iam::${StreamsServiceAccountID}:root"
             Action: "sts:AssumeRole"
           - Effect: "Allow"
             Principal:
