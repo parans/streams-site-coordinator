@@ -3,13 +3,22 @@ package com.teradata.streams.sitecoordinator.util;
 import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.auth.AWSStaticCredentialsProvider;
 import com.amazonaws.auth.BasicSessionCredentials;
+import com.amazonaws.services.secretsmanager.AWSSecretsManager;
+import com.amazonaws.services.secretsmanager.AWSSecretsManagerClientBuilder;
+import com.amazonaws.services.secretsmanager.model.GetSecretValueRequest;
+import com.amazonaws.services.secretsmanager.model.ResourceNotFoundException;
 import com.amazonaws.services.securitytoken.AWSSecurityTokenService;
 import com.amazonaws.services.securitytoken.AWSSecurityTokenServiceAsyncClientBuilder;
 import com.amazonaws.services.securitytoken.model.AWSSecurityTokenServiceException;
 import com.amazonaws.services.securitytoken.model.AssumeRoleRequest;
 import com.amazonaws.services.securitytoken.model.AssumeRoleResult;
 import com.amazonaws.services.securitytoken.model.Credentials;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.sitecoordinator.exceptions.AWSAssumeRoleException;
+import com.teradata.streams.sitecoordinator.exceptions.MalformedSecretException;
+import com.teradata.streams.sitecoordinator.exceptions.SecretNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,4 +58,33 @@ public class AWSUtil {
             throw new AWSAssumeRoleException(ex.getErrorMessage());
         }
     }
+
+    public static JsonNode getPropertiesFromSecretsManager(String region , String secretKey) {
+
+        JsonNode secretStringJson = null;
+
+        AWSSecretsManager client = AWSSecretsManagerClientBuilder.standard()
+                .withRegion(region)
+                .build();
+
+        GetSecretValueRequest getSecretValueRequest = new GetSecretValueRequest()
+                .withSecretId(secretKey);
+
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            secretStringJson = mapper.readTree(client.getSecretValue(getSecretValueRequest).getSecretString());
+        } catch (JsonProcessingException e) {
+            logger.error("Failed to get properties from secret manager", e);
+
+            throw new MalformedSecretException(e.getMessage());
+        } catch (ResourceNotFoundException e) {
+            logger.error("The requested secret "+ secretKey + " was not found", e);
+
+            throw new SecretNotFoundException(e.getMessage());
+        }
+
+
+        return secretStringJson;
+    }
+
 }

@@ -12,27 +12,26 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.amazonaws.services.ecs.model.*;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.sitecoordinator.configurations.AwsWorkerOrchestratorConfiguration;
 import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
 import com.teradata.streams.sitecoordinator.services.utils.IdGenerator;
+import com.teradata.streams.sitecoordinator.util.AWSUtil;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.apache.http.HttpStatus;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.Mockito;
-import org.mockito.Spy;
+import org.mockito.*;
 import org.mockito.invocation.InvocationOnMock;
 import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -57,6 +56,9 @@ public class AwsWorkerOrchestratorServiceTest {
     private static final String WORKER_PREFIX = "streams-worker-";
     public static AmazonECS amazonEcs = Mockito.mock(AmazonECS.class);
     private static final IdGenerator idGenerator = Mockito.mock(IdGenerator.class);
+    
+    ObjectMapper mapper = new ObjectMapper();
+    private static MockedStatic<AWSUtil> mockUtil;
     
     private Stream stream;
     
@@ -89,11 +91,19 @@ public class AwsWorkerOrchestratorServiceTest {
        ReflectionTestUtils.setField(orchestrator, "awsWorkerOrchestratorConfiguration", awsWorkerOrchestratorConfiguration);
        ReflectionTestUtils.setField(orchestrator, "awsWorkerOrchestratorFixedThreadPool", executorService);
 
-        spyOrchestrator = spy(orchestrator);
+       mockUtil = Mockito.mockStatic(AWSUtil.class);
+       spyOrchestrator = spy(orchestrator);
+
+    }
+    
+    @AfterEach
+    public void teardown() {
+        //  To create a new mock, the existing static mock registration must be deregistered.
+        mockUtil.close();
     }
 
     @Test
-    public void testSpawnWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
+    public void testSpawnWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException, JsonProcessingException {
         
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
@@ -105,6 +115,8 @@ public class AwsWorkerOrchestratorServiceTest {
         RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
         CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
         ListTasksResult listTasksResult = mock(ListTasksResult.class);
+        
+        JsonNode jsonNode = mapper.readTree("{ \"ingest-worker.tag\" : \"dummy-tag\" }");
         
         when(stream.getId()).thenReturn("demostream");
         
@@ -138,13 +150,16 @@ public class AwsWorkerOrchestratorServiceTest {
         
         when(stream.getStreamStatus()).thenReturn(internalStatus);
         
+        mockUtil.when(() -> AWSUtil.getPropertiesFromSecretsManager(any(), any()))
+                .thenReturn(jsonNode);
+        
         orchestrator.spawnWorkers(stream);
         
         assertEquals(StreamStatus.STATE.CREATED, internalStatus.getCurrentState().get());
     }
 
     @Test
-    public void testSpawnWorkers_listTasksThrowsServiceNotFoundException_shouldRetry() throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
+    public void testSpawnWorkers_listTasksThrowsServiceNotFoundException_shouldRetry() throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException, JsonProcessingException {
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
         Service service = Mockito.mock(Service.class);
@@ -155,6 +170,8 @@ public class AwsWorkerOrchestratorServiceTest {
         CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
         ListTasksResult listTasksResult = mock(ListTasksResult.class);
 
+        JsonNode jsonNode = mapper.readTree("{ \"ingest-worker.tag\" : \"dummy-tag\" }");
+        
         when(stream.getId()).thenReturn("demostream");
 
         when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
@@ -187,28 +204,36 @@ public class AwsWorkerOrchestratorServiceTest {
 
         when(stream.getStreamStatus()).thenReturn(internalStatus);
 
+        mockUtil.when(() -> AWSUtil.getPropertiesFromSecretsManager(any(), any()))
+                .thenReturn(jsonNode);
+        
         orchestrator.spawnWorkers(stream);
 
         assertEquals(StreamStatus.STATE.CREATED, internalStatus.getCurrentState().get());
     }
 
     @Test
-    public void testSpawnWorkers_registerTaskDefinitionThrowsServerException_shouldThrowWorkerOrchestratorException() {
+    public void testSpawnWorkers_registerTaskDefinitionThrowsServerException_shouldThrowWorkerOrchestratorException() throws JsonProcessingException {
         StreamAllocationPlan streamAllocationPlan = new StreamAllocationPlan("demostream", 1, 1,
                 new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
 
+        JsonNode jsonNode = mapper.readTree("{ \"ingest-worker.tag\" : \"dummy-tag\" }");   
+        
         when(stream.getId()).thenReturn("demostream");
 
         when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
 
         when(amazonEcs.registerTaskDefinition(any(RegisterTaskDefinitionRequest.class))).thenThrow(ServerException.class);
 
+        mockUtil.when(() -> AWSUtil.getPropertiesFromSecretsManager(any(), any()))
+                .thenReturn(jsonNode);
+        
         Assertions.assertThrows(WorkerOrchestratorException.class,
                 () -> orchestrator.spawnWorkers(stream));
     }
 
     @Test
-    public void testSpawnWorkers_createServiceReturnsBadRequest_shouldThrowWorkerOrchestratorException() {
+    public void testSpawnWorkers_createServiceReturnsBadRequest_shouldThrowWorkerOrchestratorException() throws JsonProcessingException {
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         SdkHttpMetadata clientServiceHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
@@ -218,6 +243,8 @@ public class AwsWorkerOrchestratorServiceTest {
         RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
         CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
 
+        JsonNode jsonNode = mapper.readTree("{ \"ingest-worker.tag\" : \"dummy-tag\" }");  
+        
         when(stream.getId()).thenReturn("demostream");
 
         when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
@@ -234,6 +261,9 @@ public class AwsWorkerOrchestratorServiceTest {
 
         when(amazonEcs.createService(any(CreateServiceRequest.class))).thenReturn(createServiceResult);
 
+        mockUtil.when(() -> AWSUtil.getPropertiesFromSecretsManager(any(), any()))
+                .thenReturn(jsonNode);
+        
         when(createServiceResult.getSdkHttpMetadata()).thenReturn(clientServiceHttpMetadata);
         when(clientServiceHttpMetadata.getHttpStatusCode()).thenReturn(400);
 
@@ -242,7 +272,7 @@ public class AwsWorkerOrchestratorServiceTest {
     }
 
     @Test
-    public void testSpawnWorkers_createServiceThrowsServiceNotFoundException_shouldThrowWorkerOrchestratorException() {
+    public void testSpawnWorkers_createServiceThrowsServiceNotFoundException_shouldThrowWorkerOrchestratorException() throws JsonProcessingException{
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
 
@@ -250,6 +280,8 @@ public class AwsWorkerOrchestratorServiceTest {
                 new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
         RegisterTaskDefinitionResult taskDefResult = mock(RegisterTaskDefinitionResult.class);
 
+        JsonNode jsonNode = mapper.readTree("{ \"ingest-worker.tag\" : \"dummy-tag\" }");
+        
         when(stream.getId()).thenReturn("demostream");
 
         when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
@@ -263,6 +295,9 @@ public class AwsWorkerOrchestratorServiceTest {
         when(taskDefResult.getTaskDefinition()).thenReturn(taskDef);
 
         when(taskDef.getFamily()).thenReturn("lol");
+        
+        mockUtil.when(() -> AWSUtil.getPropertiesFromSecretsManager(any(), any()))
+                .thenReturn(jsonNode);
 
         when(amazonEcs.createService(any(CreateServiceRequest.class))).thenThrow(ServerException.class);
 
@@ -271,7 +306,7 @@ public class AwsWorkerOrchestratorServiceTest {
     }
 
     @Test
-    public void testSpawnWorkers_listTasksReturnsBadRequest_shouldThrowWorkerTimedWaitException() {
+    public void testSpawnWorkers_listTasksReturnsBadRequest_shouldThrowWorkerTimedWaitException() throws JsonProcessingException {
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         SdkHttpMetadata listTasksHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
         TaskDefinition taskDef = Mockito.mock(TaskDefinition.class);
@@ -282,6 +317,8 @@ public class AwsWorkerOrchestratorServiceTest {
         CreateServiceResult createServiceResult = mock(CreateServiceResult.class);
         ListTasksResult listTasksResult = mock(ListTasksResult.class);
 
+        JsonNode jsonNode = mapper.readTree("{ \"ingest-worker.tag\" : \"dummy-tag\" }");   
+        
         when(stream.getId()).thenReturn("demostream");
 
         when(stream.getStreamAllocationPlan()).thenReturn(streamAllocationPlan);
@@ -310,16 +347,24 @@ public class AwsWorkerOrchestratorServiceTest {
 
         when(listTasksHttpMetadata.getHttpStatusCode()).thenReturn(400);
 
+        mockUtil.when(() -> AWSUtil.getPropertiesFromSecretsManager(any(), any()))
+                .thenReturn(jsonNode);
+        
         Assertions.assertThrows(WorkerTimedWaitException.class,
                 () -> orchestrator.spawnWorkers(stream));
     }
 
     @Test
-    public void testSpawnWorkersThrowsOnFailure() {
+    public void testSpawnWorkersThrowsOnFailure() throws JsonProcessingException{
 
         SdkHttpMetadata httpMetadata = Mockito.mock(SdkHttpMetadata.class);
         RegisterTaskDefinitionResult registerTaskDefinitionResult = Mockito.mock(RegisterTaskDefinitionResult.class);
 
+        JsonNode jsonNode = mapper.readTree("{ \"ingest-worker.tag\" : \"dummy-tag\" }");
+
+        mockUtil.when(() -> AWSUtil.getPropertiesFromSecretsManager(any(), any()))
+                .thenReturn(jsonNode);
+        
         doReturn(httpMetadata)
             .when(registerTaskDefinitionResult)
             .getSdkHttpMetadata();

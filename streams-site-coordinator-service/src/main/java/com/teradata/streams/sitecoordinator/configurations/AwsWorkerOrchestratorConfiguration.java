@@ -32,9 +32,6 @@ public class AwsWorkerOrchestratorConfiguration {
     @Value("${site-coordinator.site.worker.image:worker-image}")
     private String ingestWorkerImageName;
 
-    @Value("${site-coordinator.site.worker.tag:}")
-    private String ingestWorkerImageTag;
-
     @Value("${site-coordinator.site.url:}")
     private String siteUrl;
 
@@ -95,6 +92,13 @@ public class AwsWorkerOrchestratorConfiguration {
     @Value("${site-coordinator.site.ecs.drain.maxRetryCount:10}")
     private int ecsDrainMaxRetryCount;
 
+    @Value("${site-coordinator.application.secret-name}")
+    private String secretKey;
+
+    public String getSecretKey() {
+        return secretKey;
+    }
+
     public String getRegion() {
         return region;
     }
@@ -125,10 +129,6 @@ public class AwsWorkerOrchestratorConfiguration {
 
     public String getIngestWorkerImageName() {
         return ingestWorkerImageName;
-    }
-
-    public String getIngestWorkerImageTag() {
-        return ingestWorkerImageTag;
     }
 
     public String getSiteUrl() {

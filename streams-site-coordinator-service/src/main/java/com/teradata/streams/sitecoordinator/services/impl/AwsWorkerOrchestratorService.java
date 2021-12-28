@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.teradata.streams.sitecoordinator.configurations.AwsWorkerOrchestratorConfiguration;
 import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
 import com.teradata.streams.sitecoordinator.services.utils.IdGenerator;
@@ -58,6 +59,9 @@ import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
+import org.springframework.cache.annotation.Cacheable;
+
+import static com.teradata.streams.sitecoordinator.util.AWSUtil.getPropertiesFromSecretsManager;
 
 
 /**
@@ -131,9 +135,16 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         this.idGenerator = idGenerator;
     }
     
+    @Cacheable(value = "ingestWorkerTag")
     private String ingestWorkerImageName() {
         return awsWorkerOrchestratorConfiguration.getIngestWorkerImageName().concat(":")
-                .concat(awsWorkerOrchestratorConfiguration.getIngestWorkerImageTag());
+                .concat(ingestWorkerTag());
+    }
+
+    private String ingestWorkerTag() {
+        JsonNode ssoSecretsJson = getPropertiesFromSecretsManager(awsWorkerOrchestratorConfiguration.getRegion(),
+                awsWorkerOrchestratorConfiguration.getSecretKey());
+        return ssoSecretsJson.get("ingest-worker.tag").asText();
     }
 
     private LinkedList<Tag> createWorkerTags(String streamId) {
