@@ -3,6 +3,11 @@ package com.teradata.streams.sitecoordinator.util;
 import com.amazonaws.auth.AWSCredentialsProvider;
 import com.amazonaws.auth.AWSStaticCredentialsProvider;
 import com.amazonaws.auth.BasicSessionCredentials;
+import com.amazonaws.services.ecs.AmazonECS;
+import com.amazonaws.services.ecs.AmazonECSClientBuilder;
+import com.amazonaws.services.ecs.model.Cluster;
+import com.amazonaws.services.ecs.model.DescribeClustersRequest;
+import com.amazonaws.services.ecs.model.DescribeClustersResult;
 import com.amazonaws.services.secretsmanager.AWSSecretsManager;
 import com.amazonaws.services.secretsmanager.AWSSecretsManagerClientBuilder;
 import com.amazonaws.services.secretsmanager.model.GetSecretValueRequest;
@@ -21,6 +26,8 @@ import com.teradata.streams.sitecoordinator.exceptions.MalformedSecretException;
 import com.teradata.streams.sitecoordinator.exceptions.SecretNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.List;
 
 public class AWSUtil {
     private static final Logger logger = LoggerFactory.getLogger(AWSUtil.class);
@@ -85,6 +92,26 @@ public class AWSUtil {
 
 
         return secretStringJson;
+    }
+
+    public static String getCapacityProviderName(String ecsCluster)  {
+        AmazonECS amazonECS = AmazonECSClientBuilder.standard().build();
+        DescribeClustersRequest describeClustersRequest = new DescribeClustersRequest().withClusters(ecsCluster);
+        DescribeClustersResult describeClustersResult = amazonECS.describeClusters(describeClustersRequest);
+        List<Cluster> clustersList = describeClustersResult.getClusters();
+        if(clustersList.size() == 0){
+            String errorMessage = String.format("Cluster {} not found.", ecsCluster);
+            logger.error(errorMessage);
+            throw new ResourceNotFoundException(errorMessage);
+        }
+        Cluster mainCluster = clustersList.get(0);
+        List<String> capacityProviderList = mainCluster.getCapacityProviders();
+        if(capacityProviderList.size() == 0){
+            String errorMessage = String.format("No capacity provider found in cluster {}.", ecsCluster);
+            logger.error(errorMessage);
+            throw new ResourceNotFoundException(errorMessage);
+        }
+        return capacityProviderList.get(0);
     }
 
 }

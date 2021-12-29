@@ -50,9 +50,6 @@ public class AwsWorkerOrchestratorConfiguration {
     @Value("${site-coordinator.site.worker.javaflags:}")
     private String ingestWorkerJavaFlags;
 
-    @Value("${site-coordinator.site.worker.capacity-provider:default_capacity_provider}")
-    private String capacityProviderName;
-
     @Value("${site-coordinator.site.worker.capacity-provider.base:0}")
     private Integer capacityProviderBase;
 
@@ -153,10 +150,6 @@ public class AwsWorkerOrchestratorConfiguration {
 
     public String getIngestWorkerJavaFlags() {
         return ingestWorkerJavaFlags;
-    }
-
-    public String getCapacityProviderName() {
-        return capacityProviderName;
     }
 
     public Integer getCapacityProviderBase() {

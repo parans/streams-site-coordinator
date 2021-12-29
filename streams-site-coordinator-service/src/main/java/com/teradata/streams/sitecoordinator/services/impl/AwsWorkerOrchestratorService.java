@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.teradata.streams.sitecoordinator.configurations.AwsWorkerOrchestratorConfiguration;
 import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
 import com.teradata.streams.sitecoordinator.services.utils.IdGenerator;
+import com.teradata.streams.sitecoordinator.util.AWSUtil;
 import org.apache.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -340,10 +341,12 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private Service spawnIngestWorkerTasks(Stream stream,
             TaskDefinition taskDefinition) throws WorkerOrchestratorException, StreamIdempotencyException {
 
+        String ecsClusterName = awsWorkerOrchestratorConfiguration.getEcsCluster();
         String streamId = stream.getId();
+        String capacityProviderName = AWSUtil.getCapacityProviderName(ecsClusterName);
         CapacityProviderStrategyItem capacityProviderStrategyItem =
                 new CapacityProviderStrategyItem()
-                .withCapacityProvider(awsWorkerOrchestratorConfiguration.getCapacityProviderName())
+                .withCapacityProvider(capacityProviderName)
                 .withBase(awsWorkerOrchestratorConfiguration.getCapacityProviderBase())
                 .withWeight(awsWorkerOrchestratorConfiguration.getCapacityProviderWeight());
 
@@ -353,7 +356,7 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
 
         CreateServiceRequest csr = new CreateServiceRequest()
                 .withServiceName(serviceName(streamId))
-                .withCluster(awsWorkerOrchestratorConfiguration.getEcsCluster())
+                .withCluster(ecsClusterName)
                 .withDesiredCount(stream.getStreamAllocationPlan().numberOfWorkers())
                 .withTaskDefinition(taskDefinition.getFamily())
                 .withCapacityProviderStrategy(capacityProviderStrategyItem)
