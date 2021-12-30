@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.teradata.streams</groupId>
         <artifactId>streams-site-coordinator-parent</artifactId>
-        <version>1.41.3-SNAPSHOT</version>
+        <version>1.41.6-SNAPSHOT</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -23,7 +23,7 @@
         <aws.sdk.version>1.12.129</aws.sdk.version>
         <kafka.sdk.version>3.0.0</kafka.sdk.version>
         <micrometer.version>1.8.1</micrometer.version>
-        <log4j2.version>2.17.0</log4j2.version>
+        <log4j2.version>2.17.1</log4j2.version>
     </properties>
 
     <dependencyManagement>
@@ -167,7 +167,7 @@
         <dependency>
             <groupId>com.teradata.streams</groupId>
             <artifactId>streams-site-coordinator-common</artifactId>
-            <version>1.41.3-SNAPSHOT</version>
+            <version>1.41.6-SNAPSHOT</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
