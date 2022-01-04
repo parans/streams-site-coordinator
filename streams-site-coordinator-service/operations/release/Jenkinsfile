@@ -1,5 +1,15 @@
 #!/usr/bin/env groovy
 pipeline {
+    parameters {
+        gitParameter name: 'BRANCH_NAME',
+                branchFilter: 'origin/(.*)',
+                quickFilterEnabled: true,
+                selectedValue: 'DEFAULT',
+                type: 'PT_BRANCH',
+                defaultValue: 'develop',
+                listSize: '1'
+    }
+
     agent {
         docker {
             image 'sdartifact.td.teradata.com:7001/streams-service/streams-build-image'
@@ -12,17 +22,20 @@ pipeline {
         AWS_ACCESS_KEY_ID=credentials("streams-svc-usr-aws-access-key-dev")
         AWS_SECRET_ACCESS_KEY=credentials("streams-svc-usr-aws-secret-key-dev")
         AWS_DEFAULT_REGION="us-west-2"
+        CUSTOM_BRANCH_NAME = "${params.BRANCH_NAME}"
     }
     stages {
         stage('Release') {
             steps {
-                sh '''
+                sh '''#!/bin/bash
                     git config --global user.email "va230079@teradata.com"
                     # We are not using Jenkins Git plugin because, it causes issue while pushing version update
                     # changes back to git on release update. 
                     git clone "https://${STREAMS_SERVICE_CRED_USR}:${STREAMS_SERVICE_CRED_PSW}@github.td.teradata.com/vantage-streams/streams-site-coordinator.git"
                     
                     cd streams-site-coordinator
+                    
+                    git checkout "\${CUSTOM_BRANCH_NAME}"
                     
                     docker login -u $STREAMS_SERVICE_CRED_USR -p $ARTIFACTORY_API_KEY \
                         sdartifact.td.teradata.com:7002
