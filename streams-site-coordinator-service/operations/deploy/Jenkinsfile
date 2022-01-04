@@ -21,28 +21,6 @@ pipeline {
                 description: 'Specify the Ingest-Worker version to release, e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-ingest-worker/tags',
                 trim: true
         )
-        string(
-                defaultValue: 'streams-ecs-execution-role-{site-id}',
-                name: 'EXECUTION_ROLE',
-                description: 'Specify the execution role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}',
-                trim: true
-        )
-        string(
-                defaultValue: 'streams-ecs-task-role-{site-id}',
-                name: 'TASK_ROLE',
-                description: 'Specify the task role for service. This is typically in the format mentioned in the above text box, make sure you update the {site-id}',
-                trim: true
-        )
-        string(
-                name: 'INTERNAL_LOAD_BALANCER_DNS',
-                description: 'Specify the DNS for the internal loadbalancer URL. This is passed to the worker for communication to SC. e.g. internal-streams-internal-tdicam3090dev22-1602414397.us-west-2.elb.amazonaws.com',
-                trim: true
-        )
-        string(
-                name: 'EXTERNAL_LOAD_BALANCER_DNS',
-                description: 'Specify the DNS for the external loadbalancer URL. This is typically the Site Gateway DNS e.g. site-gateway-alb-79t5427w-1518332722.us-west-2.elb.amazonaws.com',
-                trim: true
-        )
         choice(
                 name: 'REGION',
                 choices: ['us-west-2', 'us-west-1', 'us-east-1', 'us-east-2', 'ap-south-1', 'ap-east-1', 'ap-south-1',
@@ -120,10 +98,24 @@ pipeline {
             steps {
                 dir("streams-site-coordinator-service/operations/infrastructure") {
                     script {
+                        EXTERNAL_LOAD_BALANCER_DNS = sh(script: """
+                            aws elbv2 describe-load-balancers \
+                                --load-balancer-arns \$(aws elbv2 describe-target-groups \
+                                --name streams-external-${params.SITE_ID} --region ${params.REGION} | \
+                                jq -r '.TargetGroups[] | .LoadBalancerArns[]') \
+                                --region ${params.REGION} | jq '.LoadBalancers[] | .DNSName' | tr -d '"'
+                            """, returnStdout: true).trim()
+
                         String completeStackName = "Streams-SC-Task-New-Revision-${params.SITE_ID}"
                         String templateName = "streams-site-coordinator-task-definition.yaml"
                         try {
                             sh """
+                                export INTERNAL_LOAD_BALANCER_DNS=\$(aws elbv2 describe-load-balancers \
+                                            --load-balancer-arns \$(aws elbv2 describe-target-groups \
+                                            --name streams-internal-${params.SITE_ID} --region ${params.REGION} | \
+                                            jq -r '.TargetGroups[] | .LoadBalancerArns[]') \
+                                            --region ${params.REGION} | jq '.LoadBalancers[] | .DNSName' | tr -d '"')
+
                                 export SITE_ID_UPPER_CASE=\$(echo "$SITE_ID" | tr '[a-z]' '[A-Z]')
 
                                 aws cloudformation create-stack --stack-name  ${completeStackName}\
@@ -137,9 +129,9 @@ pipeline {
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
-                                    ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
-                                    ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
-                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=streams-ecs-execution-role-${params.SITE_ID} \
+                                    ParameterKey=SiteCoordinatorTaskRole,ParameterValue=streams-ecs-task-role-${params.SITE_ID} \
+                                    ParameterKey=LoadBalancerUrl,ParameterValue=\$INTERNAL_LOAD_BALANCER_DNS \
                                     ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
@@ -147,6 +139,12 @@ pipeline {
                             """
                         } catch (err) {
                             sh """
+                                export INTERNAL_LOAD_BALANCER_DNS=\$(aws elbv2 describe-load-balancers \
+                                            --load-balancer-arns \$(aws elbv2 describe-target-groups \
+                                            --name streams-internal-${params.SITE_ID} --region ${params.REGION} | \
+                                            jq -r '.TargetGroups[] | .LoadBalancerArns[]') \
+                                            --region ${params.REGION} | jq '.LoadBalancers[] | .DNSName' | tr -d '"')
+
                                 export SITE_ID_UPPER_CASE=\$(echo "$SITE_ID" | tr '[a-z]' '[A-Z]')
 
                                 aws cloudformation update-stack --stack-name  ${completeStackName}\
@@ -160,9 +158,9 @@ pipeline {
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
-                                    ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
-                                    ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
-                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=streams-ecs-execution-role-${params.SITE_ID} \
+                                    ParameterKey=SiteCoordinatorTaskRole,ParameterValue=streams-ecs-task-role-${params.SITE_ID} \
+                                    ParameterKey=LoadBalancerUrl,ParameterValue=\$INTERNAL_LOAD_BALANCER_DNS \
                                     ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
@@ -185,10 +183,24 @@ pipeline {
             steps {
                 dir("streams-site-coordinator-service/operations/infrastructure") {
                     script {
+                        EXTERNAL_LOAD_BALANCER_DNS = sh(script: """
+                            aws elbv2 describe-load-balancers \
+                                --load-balancer-arns \$(aws elbv2 describe-target-groups \
+                                --name streams-external-${params.SITE_ID} --region ${params.REGION} | \
+                                jq -r '.TargetGroups[] | .LoadBalancerArns[]') \
+                                --region ${params.REGION} | jq '.LoadBalancers[] | .DNSName' | tr -d '"'
+                            """, returnStdout: true).trim()
+
                         String completeStackName = "Streams-SC-Task-New-Revision-${params.SITE_ID}"
                         String templateName = "streams-site-coordinator-task-definition.yaml"
                         try {
                             sh """
+                                export INTERNAL_LOAD_BALANCER_DNS=\$(aws elbv2 describe-load-balancers \
+                                            --load-balancer-arns \$(aws elbv2 describe-target-groups \
+                                            --name streams-internal-${params.SITE_ID} --region ${params.REGION} | \
+                                            jq -r '.TargetGroups[] | .LoadBalancerArns[]') \
+                                            --region ${params.REGION} | jq '.LoadBalancers[] | .DNSName' | tr -d '"')
+
                                 export SITE_ID_UPPER_CASE=\$(echo "$SITE_ID" | tr '[a-z]' '[A-Z]')
 
                                 aws cloudformation create-stack --stack-name  ${completeStackName}\
@@ -201,9 +213,9 @@ pipeline {
                                     ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
-                                    ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
-                                    ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
-                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=streams-ecs-execution-role-${params.SITE_ID} \
+                                    ParameterKey=SiteCoordinatorTaskRole,ParameterValue=streams-ecs-task-role-${params.SITE_ID} \
+                                    ParameterKey=LoadBalancerUrl,ParameterValue=\$INTERNAL_LOAD_BALANCER_DNS \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
                                     ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
@@ -212,6 +224,12 @@ pipeline {
                             """
                         } catch (err) {
                             sh """
+                                export INTERNAL_LOAD_BALANCER_DNS=\$(aws elbv2 describe-load-balancers \
+                                            --load-balancer-arns \$(aws elbv2 describe-target-groups \
+                                            --name streams-internal-${params.SITE_ID} --region ${params.REGION} | \
+                                            jq -r '.TargetGroups[] | .LoadBalancerArns[]') \
+                                            --region ${params.REGION} | jq '.LoadBalancers[] | .DNSName' | tr -d '"')
+
                                 export SITE_ID_UPPER_CASE=\$(echo "$SITE_ID" | tr '[a-z]' '[A-Z]')
 
                                 aws cloudformation update-stack --stack-name  ${completeStackName} \
@@ -224,9 +242,9 @@ pipeline {
                                     ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
-                                    ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=${params.EXECUTION_ROLE} \
-                                    ParameterKey=SiteCoordinatorTaskRole,ParameterValue=${params.TASK_ROLE} \
-                                    ParameterKey=LoadBalancerUrl,ParameterValue=${params.INTERNAL_LOAD_BALANCER_DNS} \
+                                    ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=streams-ecs-execution-role-${params.SITE_ID} \
+                                    ParameterKey=SiteCoordinatorTaskRole,ParameterValue=streams-ecs-task-role-${params.SITE_ID} \
+                                    ParameterKey=LoadBalancerUrl,ParameterValue=\$INTERNAL_LOAD_BALANCER_DNS \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
                                     ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
@@ -294,9 +312,10 @@ pipeline {
                     sleep 120
 
                     def retryCount = 10
+
                     while(retryCount-- > 0){
                         try {
-                            def serviceVersion = sh(script: """curl -X GET https://${params.EXTERNAL_LOAD_BALANCER_DNS}/streams-site-coordinator/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
+                            def serviceVersion = sh(script: """curl -X GET https://${EXTERNAL_LOAD_BALANCER_DNS}/streams-site-coordinator/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
                             if(params.SC_RELEASE_VERSION == serviceVersion) {
                                 println "Build deployed successfully"
                                 break
@@ -324,7 +343,7 @@ pipeline {
                             "\nJenkins Job Build URL: ${env.BUILD_URL} \n" +
                             "\nVersion of Site-Coordinator Deployed: ${params.SC_RELEASE_VERSION}" +
                             "\nVersion of Ingest Worker Deployed: ${params.WORKER_RELEASE_VERSION}" +
-                            "\nSwagger URL: https://${params.EXTERNAL_LOAD_BALANCER_DNS}/swagger-ui.html"
+                            "\nSwagger URL: https://${EXTERNAL_LOAD_BALANCER_DNS}/swagger-ui.html"
         }
         failure {
             slackSend channel: '#vantage-streams-jenkins',
