@@ -11,15 +11,25 @@ pipeline {
                 description: 'Specify the site id(In lower case)',
                 trim: true
         )
-        string(
+        gitParameter(
                 name: 'SC_RELEASE_VERSION',
-                description: 'Specify the Site-Coordinator version to release. e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-site-coordinator/tags',
-                trim: true
+                branchFilter: 'origin/(.*)',
+                sortMode: 'DESCENDING_SMART',
+                type: 'PT_TAG',
+                tagFilter: 'streams-site-coordinator-parent-*',
+                listSize: '1',
+                useRepository: 'https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git',
+                defaultValue: 'streams-site-coordinator-parent-1.41.32'
         )
-        string(
-                name: 'WORKER_RELEASE_VERSION',
-                description: 'Specify the Ingest-Worker version to release, e.g.: 1.11.0. Check it here: https://github.td.teradata.com/vantage-streams/streams-ingest-worker/tags',
-                trim: true
+        gitParameter(
+                name: 'IW_RELEASE_VERSION',
+                branchFilter: 'origin/(.*)',
+                sortMode: 'DESCENDING_SMART',
+                type: 'PT_TAG',
+                tagFilter: 'streaming-ingest-worker-*',
+                listSize: '1',
+                useRepository: 'https://github.td.teradata.com/vantage-streams/streams-ingest-worker.git',
+                defaultValue: 'streaming-ingest-worker-1.28.15'
         )
         choice(
                 name: 'REGION',
@@ -50,6 +60,12 @@ pipeline {
         stage("Initialization") {
             steps {
                 script {
+                    sc_release_tag = sh(script: """echo ${params.SC_RELEASE_VERSION} | sed 's/streams-site-coordinator-parent-//g'""",
+                                                                                                    returnStdout: true).trim()
+
+                    iw_release_tag = sh(script: """echo ${params.IW_RELEASE_VERSION} | sed 's/streaming-ingest-worker-//g'""",
+                                                                                returnStdout: true).trim()
+
                     switch("${params.STAGE}") {
                         case "dev":
                             ACCOUNT_ID = "839396675571"
@@ -77,13 +93,15 @@ pipeline {
         }
         stage('Pull Image from SDArtifact') {
             steps {
-                sh """
-                    docker pull \
-                    sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${params.SC_RELEASE_VERSION}
+                script {
+                    sh """
+                        docker pull \
+                        sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${sc_release_tag}
 
-                    docker pull \
-                    sdartifact.td.teradata.com:7001/streams-service/streams-ingest-worker:${params.WORKER_RELEASE_VERSION}
-                """
+                        docker pull \
+                        sdartifact.td.teradata.com:7001/streams-service/streams-ingest-worker:${iw_release_tag}
+                    """
+                }
             }
         }
         stage('Push Image to service account ECR') {
@@ -128,11 +146,11 @@ pipeline {
                                     ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
-                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
+                                    ParameterKey=WorkerImageVersion,ParameterValue=${iw_release_tag} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=streams-ecs-execution-role-${params.SITE_ID} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=streams-ecs-task-role-${params.SITE_ID} \
                                     ParameterKey=LoadBalancerUrl,ParameterValue=\$INTERNAL_LOAD_BALANCER_DNS \
-                                    ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
+                                    ParameterKey=SCVersion,ParameterValue=${sc_release_tag} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
                                 aws cloudformation wait stack-create-complete --stack-name ${completeStackName}
@@ -157,11 +175,11 @@ pipeline {
                                     ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
-                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
+                                    ParameterKey=WorkerImageVersion,ParameterValue=${iw_release_tag} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=streams-ecs-execution-role-${params.SITE_ID} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=streams-ecs-task-role-${params.SITE_ID} \
                                     ParameterKey=LoadBalancerUrl,ParameterValue=\$INTERNAL_LOAD_BALANCER_DNS \
-                                    ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
+                                    ParameterKey=SCVersion,ParameterValue=${sc_release_tag} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
                                 aws cloudformation wait stack-update-complete --stack-name ${completeStackName}
@@ -212,12 +230,12 @@ pipeline {
                                     ParameterKey=CPU,ParameterValue=${CPU} \
                                     ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
-                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
+                                    ParameterKey=WorkerImageVersion,ParameterValue=${iw_release_tag} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=streams-ecs-execution-role-${params.SITE_ID} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=streams-ecs-task-role-${params.SITE_ID} \
                                     ParameterKey=LoadBalancerUrl,ParameterValue=\$INTERNAL_LOAD_BALANCER_DNS \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
-                                    ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
+                                    ParameterKey=SCVersion,ParameterValue=${sc_release_tag} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
                                 aws cloudformation wait stack-create-complete --stack-name ${completeStackName}
@@ -241,12 +259,12 @@ pipeline {
                                     ParameterKey=CPU,ParameterValue=${CPU} \
                                     ParameterKey=Memory,ParameterValue=${MEMORY} \
                                     ParameterKey=DockerRepoRegion,ParameterValue=${params.REGION} \
-                                    ParameterKey=WorkerImageVersion,ParameterValue=${params.WORKER_RELEASE_VERSION} \
+                                    ParameterKey=WorkerImageVersion,ParameterValue=${iw_release_tag} \
                                     ParameterKey=SiteCoordinatorExecutionRole,ParameterValue=streams-ecs-execution-role-${params.SITE_ID} \
                                     ParameterKey=SiteCoordinatorTaskRole,ParameterValue=streams-ecs-task-role-${params.SITE_ID} \
                                     ParameterKey=LoadBalancerUrl,ParameterValue=\$INTERNAL_LOAD_BALANCER_DNS \
                                     ParameterKey=SCLogGroup,ParameterValue=/ecs/streams-${params.SITE_ID}/site-coordinator \
-                                    ParameterKey=SCVersion,ParameterValue=${params.SC_RELEASE_VERSION} \
+                                    ParameterKey=SCVersion,ParameterValue=${sc_release_tag} \
                                     --region ${params.REGION} --capabilities CAPABILITY_NAMED_IAM
 
                                 aws cloudformation wait stack-update-complete --stack-name ${completeStackName}
@@ -316,7 +334,7 @@ pipeline {
                     while(retryCount-- > 0){
                         try {
                             def serviceVersion = sh(script: """curl -X GET https://${EXTERNAL_LOAD_BALANCER_DNS}/streams-site-coordinator/actuator/info -ks | jq -r '.version'""", returnStdout: true).trim()
-                            if(params.SC_RELEASE_VERSION == serviceVersion) {
+                            if(sc_release_tag == serviceVersion) {
                                 println "Build deployed successfully"
                                 break
                             }
@@ -341,8 +359,8 @@ pipeline {
                     color: "good",
                     message: "Job ${currentBuild.fullDisplayName} has finished successfully for site: ${params.SITE_ID} in ${params.STAGE} environment" +
                             "\nJenkins Job Build URL: ${env.BUILD_URL} \n" +
-                            "\nVersion of Site-Coordinator Deployed: ${params.SC_RELEASE_VERSION}" +
-                            "\nVersion of Ingest Worker Deployed: ${params.WORKER_RELEASE_VERSION}" +
+                            "\nVersion of Site-Coordinator Deployed: ${sc_release_tag}" +
+                            "\nVersion of Ingest Worker Deployed: ${iw_release_tag}" +
                             "\nSwagger URL: https://${EXTERNAL_LOAD_BALANCER_DNS}/swagger-ui.html"
         }
         failure {
@@ -359,19 +377,19 @@ def pushImageToECR() {
         
         sh """
             docker tag \
-            sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${params.SC_RELEASE_VERSION} \
-            ${ECR_URI}/${params.STAGE}/vantage-streams/streams-site-coordinator:${params.SC_RELEASE_VERSION}
+            sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${sc_release_tag} \
+            ${ECR_URI}/${params.STAGE}/vantage-streams/streams-site-coordinator:${sc_release_tag}
             
             docker tag \
-            sdartifact.td.teradata.com:7001/streams-service/streams-ingest-worker:${params.WORKER_RELEASE_VERSION} \
-            ${ECR_URI}/${params.STAGE}/vantage-streams/ingest-worker:${params.WORKER_RELEASE_VERSION}
+            sdartifact.td.teradata.com:7001/streams-service/streams-ingest-worker:${iw_release_tag} \
+            ${ECR_URI}/${params.STAGE}/vantage-streams/ingest-worker:${iw_release_tag}
 
             aws ecr get-login-password --region ${params.REGION} | docker login --username AWS \
                    --password-stdin ${ECR_URI}
                    
-            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/streams-site-coordinator:${params.SC_RELEASE_VERSION}
+            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/streams-site-coordinator:${sc_release_tag}
             
-            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/ingest-worker:${params.WORKER_RELEASE_VERSION}
+            docker push ${ECR_URI}/${params.STAGE}/vantage-streams/ingest-worker:${iw_release_tag}
 
         """
     }
