@@ -115,6 +115,8 @@ Resources:
                   - ec2:DeleteTags
                   - secretsmanager:PutSecretValue
                   - secretsmanager:CreateSecret
+                  - secretsmanager:UpdateSecretVersionStage
+                  - secretsmanager:UpdateSecret
                   - ecs:DeleteCapacityProvider
                   - elasticloadbalancing:DeleteLoadBalancer
                   - ecs:UpdateService
@@ -150,6 +152,7 @@ Resources:
                   - autoscaling:CreateOrUpdateTags
                   - elasticloadbalancing:AddTags
                   - ec2:DeleteSecurityGroup
+                  - ec2:RevokeSecurityGroupIngress
                   - kms:GenerateDataKey
                   - elasticloadbalancing:SetSecurityGroups
                   - autoscaling:DeleteAutoScalingGroup
