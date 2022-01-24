@@ -1,6 +1,6 @@
 package com.teradata.streams.sitecoordinator;
 
-import com.amazonaws.services.ecs.AmazonECSClientBuilder;
+import software.amazon.awssdk.services.ecs.EcsClient;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
@@ -14,12 +14,6 @@ import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorS
 import com.teradata.streams.sitecoordinator.services.utils.UUIDGenerator;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
 
-
-import com.amazonaws.services.cloudwatch.AmazonCloudWatchAsyncClientBuilder;
-import io.micrometer.cloudwatch.CloudWatchMeterRegistry;
-import io.micrometer.cloudwatch.CloudWatchConfig;
-import io.micrometer.core.instrument.Clock;
-import io.micrometer.core.instrument.MeterRegistry;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -114,7 +108,7 @@ public class AppConfig {
     @Bean(name = "awsWorkerOrchestratorService")
     @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "AWS")
     public WorkerOrchestratorService awsWorkerOrchestrator() {
-        return new AwsWorkerOrchestratorService(AmazonECSClientBuilder.standard().build(), new UUIDGenerator());
+        return new AwsWorkerOrchestratorService(EcsClient.create(), new UUIDGenerator());
     }
     
     /**
@@ -175,29 +169,6 @@ public class AppConfig {
         startUpHandlerService.bootstrap();
 
         databaseIngestScheduler.startUp();
-    }
-
-    @Bean
-    @SuppressWarnings("deprecation")
-    @ConditionalOnProperty(prefix = "site-coordinator.stream.cloudwatch", name = "enabled", havingValue = "true")
-    //@todo remove it once datadog is integrated.
-    public MeterRegistry cloudWatchConfig() {
-        
-        var cloudWatchConfig = new CloudWatchConfig() {
-        
-            @Override
-            public String get(String s) {
-                return null;
-            }
-
-            @Override
-            public String namespace() {
-                return "streams-site-coordinator";
-            }
-        };
-        
-        logger.debug("Enabling cloudwatch metrics");
-        return new CloudWatchMeterRegistry(cloudWatchConfig, Clock.SYSTEM, AmazonCloudWatchAsyncClientBuilder.defaultClient());
     }
 
     @PreDestroy

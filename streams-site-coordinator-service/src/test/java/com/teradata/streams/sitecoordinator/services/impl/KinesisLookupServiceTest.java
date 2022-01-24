@@ -1,18 +1,5 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.amazonaws.auth.AWSCredentialsProvider;
-import com.amazonaws.services.kinesis.AmazonKinesis;
-import com.amazonaws.services.kinesis.AmazonKinesisClientBuilder;
-import com.amazonaws.services.kinesis.model.DescribeStreamResult;
-import com.amazonaws.services.kinesis.model.GetRecordsResult;
-import com.amazonaws.services.kinesis.model.GetShardIteratorRequest;
-import com.amazonaws.services.kinesis.model.GetShardIteratorResult;
-import com.amazonaws.services.kinesis.model.ListShardsResult;
-import com.amazonaws.services.kinesis.model.ListStreamsResult;
-import com.amazonaws.services.kinesis.model.ResourceNotFoundException;
-import com.amazonaws.services.kinesis.model.SequenceNumberRange;
-import com.amazonaws.services.kinesis.model.Shard;
-import com.amazonaws.services.kinesis.model.StreamDescription;
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KinesisConsumerConfigDTO;
@@ -38,6 +25,23 @@ import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.services.kinesis.KinesisClient;
+import software.amazon.awssdk.services.kinesis.KinesisClientBuilder;
+import software.amazon.awssdk.services.kinesis.model.DescribeStreamRequest;
+import software.amazon.awssdk.services.kinesis.model.DescribeStreamResponse;
+import software.amazon.awssdk.services.kinesis.model.GetRecordsRequest;
+import software.amazon.awssdk.services.kinesis.model.GetRecordsResponse;
+import software.amazon.awssdk.services.kinesis.model.GetShardIteratorRequest;
+import software.amazon.awssdk.services.kinesis.model.GetShardIteratorResponse;
+import software.amazon.awssdk.services.kinesis.model.ListShardsRequest;
+import software.amazon.awssdk.services.kinesis.model.ListShardsResponse;
+import software.amazon.awssdk.services.kinesis.model.ListStreamsResponse;
+import software.amazon.awssdk.services.kinesis.model.ResourceNotFoundException;
+import software.amazon.awssdk.services.kinesis.model.SequenceNumberRange;
+import software.amazon.awssdk.services.kinesis.model.Shard;
+import software.amazon.awssdk.services.kinesis.model.StreamDescription;
+import software.amazon.awssdk.services.kinesis.model.StreamStatus;
 
 import java.io.IOException;
 import java.text.MessageFormat;
@@ -45,10 +49,16 @@ import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class KinesisLookupServiceTest {
@@ -60,22 +70,20 @@ class KinesisLookupServiceTest {
     private ArgumentCaptor<GetShardIteratorRequest> getShardIteratorRequestArgumentCaptor;
 
     private static MockedStatic<AWSUtil> mockUtil;
-
-    private static MockedStatic<AmazonKinesisClientBuilder> mockAmazonKinesisClientBuilder;
+    private static MockedStatic<KinesisClient> mockKinesisClient;
 
     @BeforeAll
     public static void setup() {
         // static mocks
         mockUtil = Mockito.mockStatic(AWSUtil.class);
-        mockAmazonKinesisClientBuilder =
-                Mockito.mockStatic(AmazonKinesisClientBuilder.class);
+        mockKinesisClient = Mockito.mockStatic(KinesisClient.class);
     }
 
     @AfterAll
     public static void teardown() {
         //  To create a new mock, the existing static mock registration must be deregistered.
         mockUtil.close();
-        mockAmazonKinesisClientBuilder.close();
+        mockKinesisClient.close();
     }
 
 
@@ -86,14 +94,14 @@ class KinesisLookupServiceTest {
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient kinesisClient = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        DescribeStreamResult mockDescribeStreamResult = mock(DescribeStreamResult.class);
+        DescribeStreamResponse mockDescribeStreamResult = mock(DescribeStreamResponse.class);
         StreamDescription mockStreamDescription = mock(StreamDescription.class);
-        when(mockDescribeStreamResult.getStreamDescription()).thenReturn(mockStreamDescription);
-        when(amazonKinesis.describeStream(anyString())).thenReturn(mockDescribeStreamResult);
-        when(mockDescribeStreamResult.getStreamDescription().getStreamStatus()).thenReturn("ACTIVE");
+        when(mockDescribeStreamResult.streamDescription()).thenReturn(mockStreamDescription);
+        when(kinesisClient.describeStream(any(DescribeStreamRequest.class))).thenReturn(mockDescribeStreamResult);
+        when(mockDescribeStreamResult.streamDescription().streamStatus()).thenReturn(StreamStatus.ACTIVE);
 
         assertDoesNotThrow(() -> kinesisLookupService.validateConfig(stream));
     }
@@ -110,19 +118,19 @@ class KinesisLookupServiceTest {
         KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
         KinesisConsumerConfigDTO kinesisConsumerConfigDTO = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        DescribeStreamResult mockDescribeStreamResult = mock(DescribeStreamResult.class);
+        DescribeStreamResponse mockDescribeStreamResult = mock(DescribeStreamResponse.class);
         StreamDescription mockStreamDescription = mock(StreamDescription.class);
-        when(mockDescribeStreamResult.getStreamDescription()).thenReturn(mockStreamDescription);
-        when(amazonKinesis.describeStream(anyString())).thenReturn(mockDescribeStreamResult);
-        when(mockDescribeStreamResult.getStreamDescription().getStreamStatus()).thenReturn("CREATING");
+        when(mockDescribeStreamResult.streamDescription()).thenReturn(mockStreamDescription);
+        when(amazonKinesis.describeStream(any(DescribeStreamRequest.class))).thenReturn(mockDescribeStreamResult);
+        when(mockDescribeStreamResult.streamDescription().streamStatus()).thenReturn(StreamStatus.CREATING);
 
         Exception ex = assertThrows(InvalidConfigException.class,() -> kinesisLookupService.validateConfig(stream));
         assertEquals(MessageFormat.format(ErrorMessageTemplates.KINESIS_STREAM_NOT_ACTIVE_ERROR_MESSAGE,
                 kinesisConsumerConfigDTO.getStreamName(), kinesisConnectionConfig.getRegion(),
-                mockDescribeStreamResult.getStreamDescription().getStreamStatus()), ex.getMessage());
+                mockDescribeStreamResult.streamDescription().streamStatus()), ex.getMessage());
     }
 
     @Test
@@ -133,13 +141,13 @@ class KinesisLookupServiceTest {
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
         mockUtil.when(() -> AWSUtil.assumeRoleAndGetTemporarySessionCredentials(anyString(), anyString(), anyString()))
                 .thenThrow(AWSAssumeRoleException.class);
 
         Exception ex = assertThrows(InvalidConfigException.class,() -> kinesisLookupService.validateConfig(stream));
         assertEquals("There was an error in assuming the role - arn:aws:iam::123456789012:role/KinesisRoleForTD. " +
-                "Please verify that the role exists and has a trust relationship established with the Teradata account.",
+                        "Please verify that the role exists and has a trust relationship established with the Teradata account.",
                 ex.getMessage());
     }
 
@@ -155,10 +163,10 @@ class KinesisLookupServiceTest {
         KinesisConnectionConfigDTO kinesisConnectionConfig = kinesisStreamSourceConfig.getKinesisConnectionConfigDTO();
         KinesisConsumerConfigDTO kinesisConsumerConfigDTO = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        when(amazonKinesis.describeStream(anyString())).thenThrow(ResourceNotFoundException.class);
+        when(amazonKinesis.describeStream(any(DescribeStreamRequest.class))).thenThrow(ResourceNotFoundException.class);
 
         Exception ex = assertThrows(InvalidConfigException.class,() -> kinesisLookupService.validateConfig(stream));
         assertEquals(MessageFormat.format(ErrorMessageTemplates.KINESIS_STREAM_NOT_FOUND_ERROR_MESSAGE,
@@ -172,12 +180,12 @@ class KinesisLookupServiceTest {
         StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamKinesisDTO();
         Stream stream = new StreamResource(startStreamRequestDTO);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        ListStreamsResult mockListStreamResult = mock(ListStreamsResult.class);
+        ListStreamsResponse mockListStreamResult = mock(ListStreamsResponse.class);
         when(amazonKinesis.listStreams()).thenReturn(mockListStreamResult);
-        when(mockListStreamResult.getStreamNames()).thenReturn(getDummyStreams());
+        when(mockListStreamResult.streamNames()).thenReturn(getDummyStreams());
 
         // execute
         List<String> topics = kinesisLookupService.getTopics(stream.getSourceConfig());
@@ -251,20 +259,20 @@ class KinesisLookupServiceTest {
 
         kinesisConsumerConfigDTO.setShardSequenceNumbers(partitionOffsetsDTOS);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        ListShardsResult listShardsResult = mock(ListShardsResult.class);
-        when(amazonKinesis.listShards(any())).thenReturn(listShardsResult);
-        when(listShardsResult.getShards()).thenReturn(shardList);
+        ListShardsResponse listShardsResult = mock(ListShardsResponse.class);
+        when(amazonKinesis.listShards(any(ListShardsRequest.class))).thenReturn(listShardsResult);
+        when(listShardsResult.shards()).thenReturn(shardList);
 
-        GetShardIteratorResult mockGetShardIteratorResult = mock(GetShardIteratorResult.class);
-        when(amazonKinesis.getShardIterator(any())).thenReturn(mockGetShardIteratorResult);
+        GetShardIteratorResponse mockGetShardIteratorResult = mock(GetShardIteratorResponse.class);
+        when(amazonKinesis.getShardIterator(any(GetShardIteratorRequest.class))).thenReturn(mockGetShardIteratorResult);
 
-        GetRecordsResult mockGetRecordsResult = mock(GetRecordsResult.class);
-        when(amazonKinesis.getRecords(any())).thenReturn(mockGetRecordsResult);
+        GetRecordsResponse mockGetRecordsResult = mock(GetRecordsResponse.class);
+        when(amazonKinesis.getRecords(any(GetRecordsRequest.class))).thenReturn(mockGetRecordsResult);
 
-        when(mockGetRecordsResult.getNextShardIterator()).thenReturn(null);
+        when(mockGetRecordsResult.nextShardIterator()).thenReturn(null);
 
         // execute
         List<String> topicPartitionList = kinesisLookupService.getTopicPartitionList(stream.getSourceConfig());
@@ -302,20 +310,20 @@ class KinesisLookupServiceTest {
 
         kinesisConsumerConfigDTO.setShardSequenceNumbers(partitionOffsetsDTOS);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        ListShardsResult listShardsResult = mock(ListShardsResult.class);
-        when(amazonKinesis.listShards(any())).thenReturn(listShardsResult);
-        when(listShardsResult.getShards()).thenReturn(shardList);
+        ListShardsResponse listShardsResult = mock(ListShardsResponse.class);
+        when(amazonKinesis.listShards(any(ListShardsRequest.class))).thenReturn(listShardsResult);
+        when(listShardsResult.shards()).thenReturn(shardList);
 
-        GetShardIteratorResult mockGetShardIteratorResult = mock(GetShardIteratorResult.class);
-        when(amazonKinesis.getShardIterator(any())).thenReturn(mockGetShardIteratorResult);
+        GetShardIteratorResponse mockGetShardIteratorResult = mock(GetShardIteratorResponse.class);
+        when(amazonKinesis.getShardIterator(any(GetShardIteratorRequest.class))).thenReturn(mockGetShardIteratorResult);
 
-        GetRecordsResult mockGetRecordsResult = mock(GetRecordsResult.class);
-        when(amazonKinesis.getRecords(any())).thenReturn(mockGetRecordsResult);
+        GetRecordsResponse mockGetRecordsResult = mock(GetRecordsResponse.class);
+        when(amazonKinesis.getRecords(any(GetRecordsRequest.class))).thenReturn(mockGetRecordsResult);
 
-        when(mockGetRecordsResult.getNextShardIterator()).thenReturn(null).thenReturn("2346");
+        when(mockGetRecordsResult.nextShardIterator()).thenReturn(null).thenReturn("2346");
 
         // execute
         List<String> topicPartitionList = kinesisLookupService.getTopicPartitionList(stream.getSourceConfig());
@@ -349,20 +357,20 @@ class KinesisLookupServiceTest {
 
         kinesisConsumerConfigDTO.setShardSequenceNumbers(partitionOffsetsDTOS);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        ListShardsResult listShardsResult = mock(ListShardsResult.class);
-        when(amazonKinesis.listShards(any())).thenReturn(listShardsResult);
-        when(listShardsResult.getShards()).thenReturn(shardList);
+        ListShardsResponse listShardsResult = mock(ListShardsResponse.class);
+        when(amazonKinesis.listShards(any(ListShardsRequest.class))).thenReturn(listShardsResult);
+        when(listShardsResult.shards()).thenReturn(shardList);
 
-        GetShardIteratorResult mockGetShardIteratorResult = mock(GetShardIteratorResult.class);
-        when(amazonKinesis.getShardIterator(any())).thenReturn(mockGetShardIteratorResult);
+        GetShardIteratorResponse mockGetShardIteratorResult = mock(GetShardIteratorResponse.class);
+        when(amazonKinesis.getShardIterator(any(GetShardIteratorRequest.class))).thenReturn(mockGetShardIteratorResult);
 
-        GetRecordsResult mockGetRecordsResult = mock(GetRecordsResult.class);
-        when(amazonKinesis.getRecords(any())).thenReturn(mockGetRecordsResult);
+        GetRecordsResponse mockGetRecordsResult = mock(GetRecordsResponse.class);
+        when(amazonKinesis.getRecords(any(GetRecordsRequest.class))).thenReturn(mockGetRecordsResult);
 
-        when(mockGetRecordsResult.getNextShardIterator()).thenReturn("2346");
+        when(mockGetRecordsResult.nextShardIterator()).thenReturn("2346");
 
         // execute
         List<String> topicPartitionList = kinesisLookupService.getTopicPartitionList(stream.getSourceConfig());
@@ -396,12 +404,12 @@ class KinesisLookupServiceTest {
 
         kinesisConsumerConfigDTO.setShardSequenceNumbers(partitionOffsetsDTOS);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        ListShardsResult listShardsResult = mock(ListShardsResult.class);
-        when(amazonKinesis.listShards(any())).thenReturn(listShardsResult);
-        when(listShardsResult.getShards()).thenReturn(shardList);
+        ListShardsResponse listShardsResult = mock(ListShardsResponse.class);
+        when(amazonKinesis.listShards(any(ListShardsRequest.class))).thenReturn(listShardsResult);
+        when(listShardsResult.shards()).thenReturn(shardList);
 
 
         // execute
@@ -436,12 +444,12 @@ class KinesisLookupServiceTest {
 
         kinesisConsumerConfigDTO.setShardSequenceNumbers(partitionOffsetsDTOS);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        ListShardsResult listShardsResult = mock(ListShardsResult.class);
-        when(amazonKinesis.listShards(any())).thenReturn(listShardsResult);
-        when(listShardsResult.getShards()).thenReturn(shardList);
+        ListShardsResponse listShardsResult = mock(ListShardsResponse.class);
+        when(amazonKinesis.listShards(any(ListShardsRequest.class))).thenReturn(listShardsResult);
+        when(listShardsResult.shards()).thenReturn(shardList);
 
 
         // execute
@@ -487,20 +495,20 @@ class KinesisLookupServiceTest {
 
             kinesisConsumerConfigDTO.setShardSequenceNumbers(partitionOffsetsDTOS);
 
-            AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-            AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+            AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+            KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-            ListShardsResult listShardsResult = mock(ListShardsResult.class);
-            when(amazonKinesis.listShards(any())).thenReturn(listShardsResult);
-            when(listShardsResult.getShards()).thenReturn(shardList);
+            ListShardsResponse listShardsResult = mock(ListShardsResponse.class);
+            when(amazonKinesis.listShards(any(ListShardsRequest.class))).thenReturn(listShardsResult);
+            when(listShardsResult.shards()).thenReturn(shardList);
 
-            GetShardIteratorResult mockGetShardIteratorResult = spy(GetShardIteratorResult.class);
-            when(amazonKinesis.getShardIterator(any())).thenReturn(mockGetShardIteratorResult);
+            GetShardIteratorResponse mockGetShardIteratorResult = mock(GetShardIteratorResponse.class);
+            when(amazonKinesis.getShardIterator(any(GetShardIteratorRequest.class))).thenReturn(mockGetShardIteratorResult);
 
-            GetRecordsResult mockGetRecordsResult = mock(GetRecordsResult.class);
-            when(amazonKinesis.getRecords(any())).thenReturn(mockGetRecordsResult);
+            GetRecordsResponse mockGetRecordsResult = mock(GetRecordsResponse.class);
+            when(amazonKinesis.getRecords(any(GetRecordsRequest.class))).thenReturn(mockGetRecordsResult);
 
-            when(mockGetRecordsResult.getNextShardIterator()).thenReturn("2356");
+            when(mockGetRecordsResult.nextShardIterator()).thenReturn("2356");
 
             // execute
             List<String> topicPartitionList = kinesisLookupService.getTopicPartitionList(stream.getSourceConfig());
@@ -512,7 +520,8 @@ class KinesisLookupServiceTest {
             assertTrue(topicPartitionList.containsAll(expectedActivePartitions));
 
             verify(amazonKinesis, atLeastOnce()).getShardIterator(getShardIteratorRequestArgumentCaptor.capture());
-            assertEquals(shardIteratorType.name(), getShardIteratorRequestArgumentCaptor.getValue().getShardIteratorType());
+            assertEquals(shardIteratorType.name(),
+                    getShardIteratorRequestArgumentCaptor.getValue().shardIteratorTypeAsString());
         }
     }
 
@@ -539,20 +548,21 @@ class KinesisLookupServiceTest {
 
         kinesisConsumerConfigDTO.setShardSequenceNumbers(partitionOffsetsDTOS);
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
 
-        ListShardsResult listShardsResult = mock(ListShardsResult.class);
-        when(amazonKinesis.listShards(any())).thenReturn(listShardsResult);
-        when(listShardsResult.getShards()).thenReturn(shardList);
+        ListShardsResponse listShardsResult = mock(ListShardsResponse.class);
+        when(amazonKinesis.listShards(any(ListShardsRequest.class))).thenReturn(listShardsResult);
 
-        GetShardIteratorResult mockGetShardIteratorResult = spy(GetShardIteratorResult.class);
-        when(amazonKinesis.getShardIterator(any())).thenReturn(mockGetShardIteratorResult);
+        when(listShardsResult.shards()).thenReturn(shardList);
 
-        GetRecordsResult mockGetRecordsResult = mock(GetRecordsResult.class);
-        when(amazonKinesis.getRecords(any())).thenReturn(mockGetRecordsResult);
+        GetShardIteratorResponse mockGetShardIteratorResult = mock(GetShardIteratorResponse.class);
+        when(amazonKinesis.getShardIterator(any(GetShardIteratorRequest.class))).thenReturn(mockGetShardIteratorResult);
 
-        when(mockGetRecordsResult.getNextShardIterator()).thenReturn("2356");
+        GetRecordsResponse mockGetRecordsResult = mock(GetRecordsResponse.class);
+        when(amazonKinesis.getRecords(any(GetRecordsRequest.class))).thenReturn(mockGetRecordsResult);
+
+        when(mockGetRecordsResult.nextShardIterator()).thenReturn("2356");
 
         // execute
         List<String> topicPartitionList = kinesisLookupService.getTopicPartitionList(stream.getSourceConfig());
@@ -564,7 +574,7 @@ class KinesisLookupServiceTest {
         assertTrue(topicPartitionList.containsAll(expectedActivePartitions));
 
         verify(amazonKinesis, atLeastOnce()).getShardIterator(getShardIteratorRequestArgumentCaptor.capture());
-        assertEquals("AFTER_SEQUENCE_NUMBER", getShardIteratorRequestArgumentCaptor.getValue().getShardIteratorType());
+        assertEquals("AFTER_SEQUENCE_NUMBER", getShardIteratorRequestArgumentCaptor.getValue().shardIteratorTypeAsString());
 
     }
 
@@ -610,9 +620,9 @@ class KinesisLookupServiceTest {
 
         KinesisConsumerConfigDTO kinesisConsumerConfigDTO = kinesisStreamSourceConfig.getKinesisConsumerConfigDTO();
 
-        AWSCredentialsProvider awsCredentialsProvider = mock(AWSCredentialsProvider.class);
-        AmazonKinesis amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
-        when(amazonKinesis.listShards(any())).thenThrow(ResourceNotFoundException.class);
+        AwsCredentialsProvider awsCredentialsProvider = mock(AwsCredentialsProvider.class);
+        KinesisClient amazonKinesis = getMockedAmazonKinesisClient(awsCredentialsProvider);
+        when(amazonKinesis.listShards(any(ListShardsRequest.class))).thenThrow(ResourceNotFoundException.class);
 
         // execute
         Exception ex = assertThrows(InvalidConfigException.class, () ->
@@ -757,21 +767,21 @@ class KinesisLookupServiceTest {
 
     }
 
-    private static AmazonKinesis getMockedAmazonKinesisClient(AWSCredentialsProvider awsCredentialsProvider) {
+    private static KinesisClient getMockedAmazonKinesisClient(AwsCredentialsProvider awsCredentialsProvider) {
+        KinesisClient kinesisClient = mock(KinesisClient.class);
+        KinesisClientBuilder kinesisClientBuilder = mock(KinesisClientBuilder.class);
+
         mockUtil.when(() -> AWSUtil.assumeRoleAndGetTemporarySessionCredentials(anyString(), anyString(), anyString()))
                 .thenReturn(awsCredentialsProvider);
 
-        AmazonKinesisClientBuilder amazonKinesisClientBuilder = mock(AmazonKinesisClientBuilder.class);
-        AmazonKinesis amazonKinesis = mock(AmazonKinesis.class);
+        mockKinesisClient.when(() -> KinesisClient.builder()).thenReturn(kinesisClientBuilder);
 
-        mockAmazonKinesisClientBuilder.when(AmazonKinesisClientBuilder::standard)
-                .thenReturn(amazonKinesisClientBuilder);
+        when(kinesisClientBuilder.credentialsProvider(any())).thenReturn(kinesisClientBuilder);
+        when(kinesisClientBuilder.region(any())).thenReturn(kinesisClientBuilder);
 
-        when(amazonKinesisClientBuilder.withCredentials(awsCredentialsProvider)).thenReturn(amazonKinesisClientBuilder);
-        when(amazonKinesisClientBuilder.withRegion(anyString())).thenReturn(amazonKinesisClientBuilder);
+        when(kinesisClientBuilder.build()).thenReturn(kinesisClient);
 
-        when(amazonKinesisClientBuilder.build()).thenReturn(amazonKinesis);
-        return amazonKinesis;
+        return kinesisClient;
     }
 
     private List<String> getDummyStreams(){
@@ -785,11 +795,13 @@ class KinesisLookupServiceTest {
     private List<Shard> getOpenShards(int initialShardId, int count) {
         List<Shard> openShards = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            Shard shard = spy(Shard.class);
-            shard.setShardId(String.valueOf(initialShardId));
-            SequenceNumberRange sequenceNumberRange1 = new SequenceNumberRange();
-            sequenceNumberRange1.setEndingSequenceNumber(null);
-            shard.setSequenceNumberRange(sequenceNumberRange1);
+            SequenceNumberRange sequenceNumberRange1 = SequenceNumberRange.builder()
+                    .endingSequenceNumber(null)
+                    .build();
+            Shard shard = Shard.builder()
+                    .shardId(String.valueOf(initialShardId))
+                    .sequenceNumberRange(sequenceNumberRange1)
+                    .build();
             openShards.add(shard);
             initialShardId++;
         }
@@ -800,12 +812,14 @@ class KinesisLookupServiceTest {
     private List<Shard> getClosedShards(int initialShardId, int count) {
         List<Shard> closedShards = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            Shard shard = spy(Shard.class);
-            shard.setShardId(String.valueOf(initialShardId));
-            SequenceNumberRange sequenceNumberRange3 = new SequenceNumberRange();
             String randomSequenceNumber = RandomStringUtils.randomNumeric(10).toUpperCase();
-            sequenceNumberRange3.setEndingSequenceNumber(randomSequenceNumber);
-            shard.setSequenceNumberRange(sequenceNumberRange3);
+            SequenceNumberRange sequenceNumberRange3 = SequenceNumberRange.builder()
+                    .endingSequenceNumber(randomSequenceNumber)
+                    .build();
+            Shard shard = Shard.builder()
+                    .shardId(String.valueOf(initialShardId))
+                    .sequenceNumberRange(sequenceNumberRange3)
+                    .build();
             closedShards.add(shard);
             initialShardId++;
         }

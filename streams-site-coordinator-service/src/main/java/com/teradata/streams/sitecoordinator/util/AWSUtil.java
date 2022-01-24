@@ -1,23 +1,21 @@
 package com.teradata.streams.sitecoordinator.util;
 
-import com.amazonaws.auth.AWSCredentialsProvider;
-import com.amazonaws.auth.AWSStaticCredentialsProvider;
-import com.amazonaws.auth.BasicSessionCredentials;
-import com.amazonaws.services.ecs.AmazonECS;
-import com.amazonaws.services.ecs.AmazonECSClientBuilder;
-import com.amazonaws.services.ecs.model.Cluster;
-import com.amazonaws.services.ecs.model.DescribeClustersRequest;
-import com.amazonaws.services.ecs.model.DescribeClustersResult;
-import com.amazonaws.services.secretsmanager.AWSSecretsManager;
-import com.amazonaws.services.secretsmanager.AWSSecretsManagerClientBuilder;
-import com.amazonaws.services.secretsmanager.model.GetSecretValueRequest;
-import com.amazonaws.services.secretsmanager.model.ResourceNotFoundException;
-import com.amazonaws.services.securitytoken.AWSSecurityTokenService;
-import com.amazonaws.services.securitytoken.AWSSecurityTokenServiceAsyncClientBuilder;
-import com.amazonaws.services.securitytoken.model.AWSSecurityTokenServiceException;
-import com.amazonaws.services.securitytoken.model.AssumeRoleRequest;
-import com.amazonaws.services.securitytoken.model.AssumeRoleResult;
-import com.amazonaws.services.securitytoken.model.Credentials;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.ecs.EcsClient;
+import software.amazon.awssdk.services.ecs.model.Cluster;
+import software.amazon.awssdk.services.ecs.model.DescribeClustersRequest;
+import software.amazon.awssdk.services.ecs.model.DescribeClustersResponse;
+import software.amazon.awssdk.services.secretsmanager.SecretsManagerClient;
+import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueRequest;
+import software.amazon.awssdk.services.secretsmanager.model.ResourceNotFoundException;
+import software.amazon.awssdk.services.sts.StsClient;
+import software.amazon.awssdk.services.sts.model.StsException;
+import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
+import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
+import software.amazon.awssdk.services.sts.model.Credentials;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,32 +35,33 @@ public class AWSUtil {
     private AWSUtil() {
     }
 
-    public static AWSCredentialsProvider assumeRoleAndGetTemporarySessionCredentials(
+    public static AwsCredentialsProvider assumeRoleAndGetTemporarySessionCredentials(
             String roleArn, String externalId, String region) {
 
-        AWSSecurityTokenService stsClient = AWSSecurityTokenServiceAsyncClientBuilder
-                .standard()
-                .withRegion(region)
+        StsClient stsClient = StsClient.builder()
+                .region(Region.of(region))
                 .build();
 
-        AssumeRoleRequest assumeRoleRequest = new AssumeRoleRequest()
-                .withRoleArn(roleArn)
-                .withRoleSessionName(ROLE_SESSION_NAME)
-                .withExternalId(externalId);
-
         try {
-            AssumeRoleResult roleResponse = stsClient.assumeRole(assumeRoleRequest);
-            Credentials sessionCredentials = roleResponse.getCredentials();
+            AssumeRoleRequest assumeRoleRequest = AssumeRoleRequest.builder()
+                    .roleArn(roleArn)
+                    .roleSessionName(ROLE_SESSION_NAME)
+                    .externalId(externalId)
+                    .build();
 
-            return new AWSStaticCredentialsProvider(
-                    new BasicSessionCredentials(sessionCredentials.getAccessKeyId(),
-                            sessionCredentials.getSecretAccessKey(),
-                            sessionCredentials.getSessionToken()));
+            AssumeRoleResponse roleResponse = stsClient.assumeRole(assumeRoleRequest);
+            Credentials sessionCredentials = roleResponse.credentials();
 
-        } catch (AWSSecurityTokenServiceException ex) {
+            return StaticCredentialsProvider.create(
+                    AwsSessionCredentials.create(sessionCredentials.accessKeyId(),
+                            sessionCredentials.secretAccessKey(),
+                            sessionCredentials.sessionToken())
+            );
+
+        } catch (StsException ex) {
             logger.error("An error occurred while assuming role. Request details may be invalid.", ex);
 
-            throw new AWSAssumeRoleException(ex.getErrorMessage());
+            throw new AWSAssumeRoleException(ex.getMessage());
         }
     }
 
@@ -70,16 +69,16 @@ public class AWSUtil {
 
         JsonNode secretStringJson = null;
 
-        AWSSecretsManager client = AWSSecretsManagerClientBuilder.standard()
-                .withRegion(region)
+        SecretsManagerClient client = SecretsManagerClient.builder()
+                .region(Region.of(region))
                 .build();
 
-        GetSecretValueRequest getSecretValueRequest = new GetSecretValueRequest()
-                .withSecretId(secretKey);
+        GetSecretValueRequest getSecretValueRequest = GetSecretValueRequest.builder()
+                .secretId(secretKey).build();
 
         try {
             ObjectMapper mapper = new ObjectMapper();
-            secretStringJson = mapper.readTree(client.getSecretValue(getSecretValueRequest).getSecretString());
+            secretStringJson = mapper.readTree(client.getSecretValue(getSecretValueRequest).secretString());
         } catch (JsonProcessingException e) {
             logger.error("Failed to get properties from secret manager", e);
 
@@ -95,21 +94,23 @@ public class AWSUtil {
     }
 
     public static String getCapacityProviderName(String ecsCluster)  {
-        AmazonECS amazonECS = AmazonECSClientBuilder.standard().build();
-        DescribeClustersRequest describeClustersRequest = new DescribeClustersRequest().withClusters(ecsCluster);
-        DescribeClustersResult describeClustersResult = amazonECS.describeClusters(describeClustersRequest);
-        List<Cluster> clustersList = describeClustersResult.getClusters();
-        if(clustersList.size() == 0){
-            String errorMessage = String.format("Cluster {} not found.", ecsCluster);
+        EcsClient amazonECS = EcsClient.builder().build();
+        DescribeClustersRequest describeClustersRequest = DescribeClustersRequest.builder()
+                                                            .clusters(ecsCluster)
+                                                            .build();
+        DescribeClustersResponse describeClustersResult = amazonECS.describeClusters(describeClustersRequest);
+        List<Cluster> clustersList = describeClustersResult.clusters();
+        if(clustersList.isEmpty()){
+            String errorMessage = String.format("Cluster %s not found.", ecsCluster);
             logger.error(errorMessage);
-            throw new ResourceNotFoundException(errorMessage);
+            throw ResourceNotFoundException.builder().message(errorMessage).build();
         }
         Cluster mainCluster = clustersList.get(0);
-        List<String> capacityProviderList = mainCluster.getCapacityProviders();
-        if(capacityProviderList.size() == 0){
-            String errorMessage = String.format("No capacity provider found in cluster {}.", ecsCluster);
+        List<String> capacityProviderList = mainCluster.capacityProviders();
+        if(capacityProviderList.isEmpty()){
+            String errorMessage = String.format("No capacity provider found in cluster %s.", ecsCluster);
             logger.error(errorMessage);
-            throw new ResourceNotFoundException(errorMessage);
+            throw ResourceNotFoundException.builder().message(errorMessage).build();
         }
         return capacityProviderList.get(0);
     }

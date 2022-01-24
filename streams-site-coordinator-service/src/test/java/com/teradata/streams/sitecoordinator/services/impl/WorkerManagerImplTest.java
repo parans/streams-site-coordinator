@@ -1,8 +1,8 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.amazonaws.http.SdkHttpMetadata;
-import com.amazonaws.services.ecs.model.StopTaskRequest;
-import com.amazonaws.services.ecs.model.StopTaskResult;
+import software.amazon.awssdk.http.SdkHttpResponse;
+import software.amazon.awssdk.services.ecs.model.StopTaskRequest;
+import software.amazon.awssdk.services.ecs.model.StopTaskResponse;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
@@ -264,7 +264,7 @@ class WorkerManagerImplTest {
 		assertEquals(0, stream.getStreamStatus().readyForIngestRecordsCount());
 		assertEquals(0, stream.getStreamStatus().readyForIngestErrorRecordsCount());
 	}
-	
+
 	@Test
 	void testReportStatus() throws Exception {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
@@ -273,7 +273,7 @@ class WorkerManagerImplTest {
 
 		String streamId = "demostream";
 		String workerId = "worker0";
-		
+
 		ConsumeTaskStatusDTO consumeTaskStatus = new ConsumeTaskStatusDTO();
 		consumeTaskStatus.setStreamId(stream.getId());
 		consumeTaskStatus.setConsumeStatus(ConsumeTaskStatusDTO.Status.ERROR);
@@ -282,9 +282,9 @@ class WorkerManagerImplTest {
 		TaskRequestDTO dto = new TaskRequestDTO();
 		dto.setIngestWorkerId(workerId);
 		dto.setConsumeTaskStatus(consumeTaskStatus);
-		
+
 		assertDoesNotThrow(() -> workerManager.reportStatus(dto));
-		
+
 		siteManager.invalidateStreamAndWorkers(streamId);
 	}
 
@@ -292,10 +292,10 @@ class WorkerManagerImplTest {
 	void testCheckWorkerHealth_destroy_inactive_worker_success() throws IOException, InvalidConfigException {
 		// Implement mock for stopTask
 
-		SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
-		StopTaskResult stopTaskResult = new StopTaskResult();
-		when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_OK);
-		stopTaskResult.setSdkHttpMetadata(sdkHttpMetadata);
+		SdkHttpResponse sdkHttpMetadata = Mockito.mock(SdkHttpResponse.class);
+		StopTaskResponse stopTaskResult = (StopTaskResponse) StopTaskResponse.builder()
+                .sdkHttpResponse(sdkHttpMetadata).build();
+		when(sdkHttpMetadata.statusCode()).thenReturn(HttpStatus.SC_OK);
 		when(AwsWorkerOrchestratorServiceTest.amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
 
 
@@ -320,10 +320,10 @@ class WorkerManagerImplTest {
 	void testCheckWorkerHealth_destroy_inactive_worker_failure() throws IOException, InvalidConfigException {
 		// Implement mock for stopTask
 
-		SdkHttpMetadata sdkHttpMetadata = Mockito.mock(SdkHttpMetadata.class);
-		StopTaskResult stopTaskResult = new StopTaskResult();
-		when(sdkHttpMetadata.getHttpStatusCode()).thenReturn(HttpStatus.SC_BAD_REQUEST);
-		stopTaskResult.setSdkHttpMetadata(sdkHttpMetadata);
+		SdkHttpResponse sdkHttpMetadata = Mockito.mock(SdkHttpResponse.class);
+		StopTaskResponse stopTaskResult = (StopTaskResponse) StopTaskResponse.builder()
+                .sdkHttpResponse(sdkHttpMetadata).build();
+		when(sdkHttpMetadata.statusCode()).thenReturn(HttpStatus.SC_BAD_REQUEST);
 		when(AwsWorkerOrchestratorServiceTest.amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
 
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
@@ -340,7 +340,7 @@ class WorkerManagerImplTest {
 		workerManager.checkWorkerHealth();
 		verify(AwsWorkerOrchestratorServiceTest.amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
 	}
-	
+
 	@Test
 	void testSubmitActionThrowsInvalidStreamStateExceptionWhenWorkerIsNotFound() throws Exception {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
@@ -351,10 +351,10 @@ class WorkerManagerImplTest {
 		String workerId = "workerId";
 		IngestWorkerAction action = new IngestWorkerStopAction(streamId, workerId);
 		assertThrows(InvalidStreamStateException.class, () -> workerManager.submitAction(action));
-		
+
 		siteManager.invalidateStreamAndWorkers(streamId);
 	}
-	
+
 	@Test
 	void testFetchActionsThrowsInvalidStreamStateExceptionWhenWorkerIsNotFound() throws Exception {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
@@ -367,7 +367,7 @@ class WorkerManagerImplTest {
 
 		siteManager.invalidateStreamAndWorkers(streamId);
 	}
-	
+
 	@Test
 	void testGetActiveWorkersReturnsRegisteredWorkers() throws Exception {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
@@ -375,13 +375,13 @@ class WorkerManagerImplTest {
 		siteManager.registerIngestWorkers(stream);
 
 		String streamId = "demostream";
-		
+
 		List<Worker> workers = workerManager.getActiveWorkers(streamId);
 		assertTrue(workers.isEmpty());
-		
+
 		siteManager.invalidateStreamAndWorkers(streamId);
 	}
-	
+
 	@Test
 	void testGetStreamIfValidThrowsInvalidStreamStateExceptionWhenStreamIsStopped() throws Exception {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
@@ -392,7 +392,7 @@ class WorkerManagerImplTest {
 		String streamId = "demostream";
 		String workerId = "workerId";
 		IngestWorkerAction action = new IngestWorkerStopAction(streamId, workerId);
-		
+
 		assertThrows(InvalidStreamStateException.class, () -> workerManager.submitAction(action));
 
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
@@ -416,5 +416,5 @@ class WorkerManagerImplTest {
 
 		assertDoesNotThrow(() -> workerManager.unregisterIngestWorkers(stream.getId()));
 	}
-	
+
 }
