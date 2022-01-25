@@ -281,12 +281,12 @@ public class DatabaseIngestSchedulerTest {
 
         Thread.sleep(5000);
 
-        IntStream.range(0, 6).forEach(i -> {
+        IntStream.range(0, 5).forEach(i -> {
             dupSched.signalReady("stream" + i);
         });
 
         Thread.sleep(100);
-        IntStream.range(6, 10).forEach(i -> {
+        IntStream.range(5, 10).forEach(i -> {
             dupSched.signalReady("stream" + i);
         });
 
