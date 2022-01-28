@@ -175,15 +175,20 @@ service.user.password = dummy-password
 ```
 
 If you want to test with actual service user credentials, update the above properties. Also,
-encode the service user password with [bcrpyt encoder](https://www.browserling.com/tools/bcrypt) and
+encode the service user password with [sha256 encoder](https://emn178.github.io/online-tools/sha256.html) and
 set the encoded value in
 
 ```bash
-service.user.password.encoded = <bcrypt-encoded-serviceuser-password>
+service.user.password.encoded = <sha256-encoded-serviceuser-password>
 ```
 
 - For APIs with `OAuth` enabled:
   Use service user Bearer token. Curl command to generate the JWT token can be found in
   the `Aws Dev secrets manager` with the secret name `StreamsCustomersForTesting`. Set the service username in
   the `service.user.name` property in the application.properties.
+  
+NOTE: update oauth2 resource server properties to point to the correct SSO environment
+spring.security.oauth2.resourceserver.jwt.issuer-uri = <SSO-URL>
+spring.security.oauth2.resourceserver.jwt.jwk-set-uri = <SSO-URL>/pf/JWKS
+
   
