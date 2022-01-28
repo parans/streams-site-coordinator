@@ -37,4 +37,10 @@ public interface WorkerOrchestratorService {
      * @param workerSystemId
      */
 	void destroyWorkerInstance(String streamId, String workerSystemId);
+
+    /**
+     * Return the private IP address of the host where SC will be hosted.
+     * This IP address will be used to update the site gateway target group.
+     */
+	String getPrivateIpAddress();
 }

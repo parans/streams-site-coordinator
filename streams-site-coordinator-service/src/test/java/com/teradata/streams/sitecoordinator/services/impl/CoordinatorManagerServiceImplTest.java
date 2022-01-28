@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -24,6 +25,7 @@ import java.net.URISyntaxException;
 
 @ExtendWith(MockitoExtension.class)
 class CoordinatorManagerServiceImplTest {
+
     @Mock
     MeterRegistry meterRegistry;
     
@@ -32,15 +34,18 @@ class CoordinatorManagerServiceImplTest {
 
     @Mock
     HttpUtil httpUtil;
-    
+
+    private static final String PRIVATE_IP_ADDRESS = "109.49.15.39";
+
     @BeforeEach
     public void setUp() {
         ReflectionTestUtils.setField(coordinatorManagerService, "httpUtil", httpUtil);
         ReflectionTestUtils.setField(coordinatorManagerService, "managementPlaneBaseUrl", "https://BaseUrl/");
         ReflectionTestUtils.setField(coordinatorManagerService, "stateUrl", "/status/");
         ReflectionTestUtils.setField(coordinatorManagerService, "metricsUrl", "/metrics/");
-        ReflectionTestUtils.setField(coordinatorManagerService, "bootstrapUrl", "internal/api/v1/%s/init");
+        ReflectionTestUtils.setField(coordinatorManagerService, "bootstrapUrl", "internal/api/v1/%s/actions");
         ReflectionTestUtils.setField(coordinatorManagerService, "siteId", "testSite");
+        ReflectionTestUtils.setField(coordinatorManagerService, "objectMapper", new ObjectMapper());
     }
 
     @Test
@@ -116,12 +121,20 @@ class CoordinatorManagerServiceImplTest {
 
     @Test
     void testBootStrapRequestHappyPath() throws  CoordinatorManagerException, Exception {
-        var URI= "https://BaseUrl/internal/api/v1/sites/testSite/init";
+        var URI= "https://BaseUrl/internal/api/v1/sites/testSite/actions";
 
-        coordinatorManagerService.bootstrapRequest();
+        String requestBody = "{\n" +
+                "  \"action\": \"INIT\",\n" +
+                "  \"parameters\" : {\n" +
+                "\"site_coordinator_ip\" : \"109.49.15.39\"\n" +
+                "}\n" + "}";
+        ObjectMapper mockObjectMapper = mock(ObjectMapper.class);
+        ReflectionTestUtils.setField(coordinatorManagerService, "objectMapper", mockObjectMapper );
+        when(mockObjectMapper.writeValueAsString(any())).thenReturn(requestBody);
+        coordinatorManagerService.bootstrapRequest(PRIVATE_IP_ADDRESS);
 
         verify(httpUtil, times(1))
-            .postMessage("{}", URI);
+            .postMessage(requestBody, URI);
     }
 
     @Test
@@ -133,7 +146,7 @@ class CoordinatorManagerServiceImplTest {
             .postMessage(anyString(), anyString());
         
          assertThrows(CoordinatorManagerException.class, ()-> {
-            coordinatorManagerService.bootstrapRequest();
+            coordinatorManagerService.bootstrapRequest(PRIVATE_IP_ADDRESS);
          });            
      }
 }

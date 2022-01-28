@@ -1,8 +1,12 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.api.common.external.streams.StreamStatus;
+import com.teradata.streams.api.common.external.streams.actions.parameters.InitActionParametersDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventType;
+import com.teradata.streams.api.common.internal.sites.SiteActionType;
+import com.teradata.streams.api.common.internal.sites.SiteActionsDto;
 import com.teradata.streams.api.common.internal.streams.PostStreamStatusDto;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
@@ -28,6 +32,7 @@ import java.util.stream.Collectors;
  */
 public class CoordinatorManagerServiceImpl implements CoordinatorManagerService {
     private static Logger logger = LoggerFactory.getLogger(CoordinatorManagerServiceImpl.class);
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Value("${site-coordinator.managementplane.url:http://ecsloadbalancer-940247153.us-west-2.elb.amazonaws.com/}")
     private String managementPlaneBaseUrl;
@@ -38,7 +43,7 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     @Value("${site-coordinator.managementplane.url.metrics:internal/api/v1/metrics}")
     private String metricsUrl;
 
-    @Value("${site-coordinator.managementplane.url.bootstrap:internal/api/v1/%s/init}")
+    @Value("${site-coordinator.managementplane.url.bootstrap:internal/api/v1/%s/actions}")
     private String bootstrapUrl;
 
     @Value("${site-coordinator.site.id:UnknownSiteId}")
@@ -119,11 +124,18 @@ public class CoordinatorManagerServiceImpl implements CoordinatorManagerService 
     }
 
     @Override
-    public void bootstrapRequest() throws CoordinatorManagerException {
+    public void bootstrapRequest(String privateIpAddress) throws CoordinatorManagerException {
 
         try {
-            // the bootstrap does not have anything in body
-            String requestBody = "{}";
+            InitActionParametersDto initActionParametersDto = new InitActionParametersDto();
+            initActionParametersDto.setSiteCoordinatorIp(privateIpAddress);
+
+            SiteActionsDto siteActionsDto = new SiteActionsDto();
+            siteActionsDto.setAction(SiteActionType.INIT);
+            siteActionsDto.setParameters(initActionParametersDto);
+
+            String requestBody = objectMapper.writeValueAsString(siteActionsDto);
+
             String siteURLSuffix = "sites/"+ siteId;
             String url = managementPlaneBaseUrl + String.format(bootstrapUrl, siteURLSuffix);
 

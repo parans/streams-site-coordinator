@@ -26,6 +26,8 @@ public class StartUpHandlerServiceTest {
     @Mock
     CoordinatorManagerService coordinatorManagerService;
 
+    private static final String PRIVATE_IP_ADDRESS = "109.49.15.39";
+
     @Test
     public void testBootStrapHappyPath() throws Exception{
 
@@ -34,13 +36,13 @@ public class StartUpHandlerServiceTest {
             .deleteAllWorkers();
         doNothing()
             .when(coordinatorManagerService)
-            .bootstrapRequest();
+            .bootstrapRequest(PRIVATE_IP_ADDRESS);
 
         startUpHandlerService.bootstrap();
 
         verify(workerOrchestratorService, times(1))
             .deleteAllWorkers();
         verify(coordinatorManagerService, times(1))
-            .bootstrapRequest();   
+            .bootstrapRequest(PRIVATE_IP_ADDRESS);
     }    
 }

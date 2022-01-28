@@ -29,12 +29,12 @@ public class StartUpHandlerService {
         }
 
         try {
-            
+            String privateIpAddress = workerOrchestratorService.getPrivateIpAddress();
             log.info("Deleting all ingest workers at Site coordinator startup");
             // delete all the workers at startup 
             workerOrchestratorService.deleteAllWorkers();
             // send Bootstrap
-            coordinatorManagerService.bootstrapRequest();
+            coordinatorManagerService.bootstrapRequest(privateIpAddress);
 
         } catch (Exception e) {
             log.error("Unable to bootstrap due to ", e);

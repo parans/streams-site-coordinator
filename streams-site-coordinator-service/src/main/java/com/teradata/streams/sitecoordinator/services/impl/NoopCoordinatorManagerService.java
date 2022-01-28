@@ -52,7 +52,7 @@ public class NoopCoordinatorManagerService implements CoordinatorManagerService 
     }
 
     @Override
-    public void bootstrapRequest() throws CoordinatorManagerException {
+    public void bootstrapRequest(String privateIpAddress) throws CoordinatorManagerException {
         logger.info("Not sending the request as its NO Op");
     }
 }

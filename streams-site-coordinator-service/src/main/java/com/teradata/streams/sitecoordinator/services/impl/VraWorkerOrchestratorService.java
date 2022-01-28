@@ -40,4 +40,11 @@ public class VraWorkerOrchestratorService implements WorkerOrchestratorService {
         // Do nothing on dev/local setup
         logger.warn("No workers provisioned in this setup, nop");
     }
+
+    @Override
+    public String getPrivateIpAddress() {
+        // Do nothing on dev/local setup
+        logger.warn("No ip address is being returned in this setup, nop");
+        return null;
+    }
 }

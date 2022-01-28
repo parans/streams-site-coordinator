@@ -35,5 +35,5 @@ public interface CoordinatorManagerService {
      * This helps the management plane to resend all the start stream requests so that we can restore 
      * the site coordinator state
      */
-    void bootstrapRequest() throws CoordinatorManagerException;
+    void bootstrapRequest(String privateIpAddress) throws CoordinatorManagerException;
 }

@@ -18,6 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import software.amazon.awssdk.regions.internal.util.EC2MetadataUtils;
 import software.amazon.awssdk.services.ecs.EcsClient;
 import software.amazon.awssdk.services.ecs.model.CapacityProviderStrategyItem;
 import software.amazon.awssdk.services.ecs.model.ClientException;
@@ -642,6 +643,11 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         if(!success) {
             logger.error("destroyWorkerInstance() Unable to stop worker task after 3 retries.streamId: {} workerSystemId: {}", streamId, workerSystemId);
         }
+    }
+
+    @Override
+    public String getPrivateIpAddress() {
+        return EC2MetadataUtils.getInstanceInfo().getPrivateIp();
     }
 
     private ListServicesResponse getNextBatchOfServices(String lastToken) throws WorkerOrchestratorException {
