@@ -4,6 +4,10 @@ import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TargetTableConfDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
+
 public class StreamResource implements Stream {
     public static final String ERROR_STREAM_PREFIX = "err-";
     
@@ -18,6 +22,7 @@ public class StreamResource implements Stream {
     private StreamAllocationPlan streamAllocationPlan;
     private ErrorRecordsConfig recordErrorHandlingConfig;
     private ThroughputConfig throughputConfig;
+    private Set<String> erredWorkers;
 
     @Override
     public String getId() {
@@ -68,6 +73,9 @@ public class StreamResource implements Stream {
         return recordErrorHandlingConfig;
     }
 
+    @Override
+    public Set<String> getConsumeErredWorkers() { return erredWorkers; }
+
     public StreamResource() {
     }
 
@@ -91,6 +99,7 @@ public class StreamResource implements Stream {
         this.streamStatus = new StreamStatus();
         this.streamAllocationPlan = null;
         this.throughputConfig = ThroughputConfig.from(startStreamRequestDTO.getThroughputConfig());
+        this.erredWorkers = new HashSet<>();
     }
 
     @Override
@@ -107,4 +116,7 @@ public class StreamResource implements Stream {
     public ThroughputConfig getThroughputConfig() {
         return throughputConfig;
     }
+
+    @Override
+    public void addConsumeErredWorker(String workerId) { this.erredWorkers.add(workerId); }
 }

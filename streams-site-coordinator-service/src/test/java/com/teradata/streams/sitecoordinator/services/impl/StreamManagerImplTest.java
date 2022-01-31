@@ -309,13 +309,39 @@ class StreamManagerImplTest {
 		siteManager.registerStream(stream);
 		streamManager.startStreamSequence(stream);
 		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
 		// Stream should still be active
 		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
 		assertNotNull(stream);
 		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test application-test.properties
 		Thread.sleep(6_000);
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
+		// Now the stream should close
+		assertThrows(ResourceNotFoundException.class,()->{
+			siteManager.getStream(startStreamRequestDTO.getStreamId());
+		});
+	}
+
+	@Test
+	void testStreamConsumeErrorCompetingWorkers_consume() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException, StreamIdempotencyException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
+		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
+
+		Stream stream = new StreamResource(startStreamRequestDTO);
+		siteManager.registerStream(stream);
+		streamManager.startStreamSequence(stream);
+		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
+
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "1", -1, -1, StreamRuntimeError.NO_ERROR, null);
+
+		// Stream should still be active
+		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
+		assertNotNull(stream);
+		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test application-test.properties
+		Thread.sleep(6_000);
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
 		// Now the stream should close
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
@@ -416,7 +442,7 @@ class StreamManagerImplTest {
 		siteManager.registerStream(stream);
 		streamManager.startStreamSequence(stream);
 		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), -1, -1, StreamRuntimeError.INGEST_ERROR, "Ingest error");
+		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.INGEST_ERROR, "Ingest error");
         
 		assertNotNull(stream);
 

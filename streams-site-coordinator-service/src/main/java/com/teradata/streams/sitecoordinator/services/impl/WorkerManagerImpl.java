@@ -172,7 +172,7 @@ public class WorkerManagerImpl implements WorkerManager {
         }
        
         // Report Consume status to Stream Manager
-        streamManager.updateConsumeStatus(streamId, ingestReadyCount(stream),ingestReadyErrorCount(stream), error, errorMessage);
+        streamManager.updateConsumeStatus(streamId, workerId, ingestReadyCount(stream),ingestReadyErrorCount(stream), error, errorMessage);
 
         // signal ingest data ready to scheduler
         if (isWorkerReadyForIngest(stream, consumeTaskStatusDTO)) {

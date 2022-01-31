@@ -36,7 +36,7 @@ public interface StreamManager {
      * @param errorMessage error message if any during consume
      * @throws InvalidConfigException when stream is absent
      */
-    void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount, StreamRuntimeError streamRuntimeError, String errorMessage) throws InvalidConfigException;
+    void updateConsumeStatus(String streamId, String workerId, int readyForIngestCount, int errorsReadyForIngestCount, StreamRuntimeError streamRuntimeError, String errorMessage) throws InvalidConfigException;
 
     /**
      * Called by DataIngestQueryManager after Ingest Transfer to update the stream status

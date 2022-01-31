@@ -19,8 +19,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
@@ -233,17 +235,24 @@ public class StreamManagerImpl implements StreamManager {
     }
 
     @Override
-    public void updateConsumeStatus(String streamId, int readyForIngestCount, int errorsReadyForIngestCount,
+    public void updateConsumeStatus(String streamId, String workerId, int readyForIngestCount, int errorsReadyForIngestCount,
             StreamRuntimeError streamRuntimeError, String errorMessage) throws InvalidConfigException {
         logger.info("Capture worker consume status - readyForIngestCount: {}, streamRuntimeError: {}", readyForIngestCount, streamRuntimeError);
         Stream stream = siteManager.getStream(streamId);
         if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
-            StreamStatus streamStatus = stream.getStreamStatus();
-            streamStatus.updateReadyForIngestRecordsCount(readyForIngestCount);
-            streamStatus.updateReadyForIngestErrorRecordsCount(errorsReadyForIngestCount);
-            streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
-            clearStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
+            Set<String> erredWorkers = stream.getConsumeErredWorkers();
+
+            erredWorkers.remove(workerId);
+
+            if (erredWorkers.size() == 0) {
+                StreamStatus streamStatus = stream.getStreamStatus();
+                streamStatus.updateReadyForIngestRecordsCount(readyForIngestCount);
+                streamStatus.updateReadyForIngestErrorRecordsCount(errorsReadyForIngestCount);
+                streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
+                clearStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
+            }
         } else {
+            stream.addConsumeErredWorker(workerId);
             handleStreamError(stream, streamRuntimeError, errorMessage);
         }
     }
@@ -344,6 +353,7 @@ public class StreamManagerImpl implements StreamManager {
                 }
                 break;
             case RETRYABLE_INGEST_ERROR:
+                // workerId should be used for retryable errors
                 if (errorCounts.get(StreamRuntimeError.RETRYABLE_INGEST_ERROR).getCount() >= retryableIngestFailureThresholdCountThreshold) {
                     // Stop stream if the ingest error has not be cleared within a threshold period
                     // A ingest failure can be cleared by a subsequent successful ingest
