@@ -125,12 +125,8 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                 .stream()
                 .forEach(entry-> streamStatus.updateOffset(entry.getKey(), entry.getValue()));
 
-        if (ingestTransferTaskStatusDTO.getTransferredCount() > 0) {
-            boolean isErrorExport = transferSession.qgTransferRequestDTO.isErrorRecords();
-            streamStatus.updateStats(workerId, ingestTransferTaskStatusDTO.getOldestTimestampMs(),
-                    ingestTransferTaskStatusDTO.getAverageTimestampMs(), ingestTransferTaskStatusDTO.getTransferredCount(),
-                    ingestTransferTaskStatusDTO.getTransferredBytes(), isErrorExport);
-        }
+        boolean isErrorExport = transferSession.qgTransferRequestDTO.isErrorRecords();
+        streamStatus.updateStats(workerId, ingestTransferTaskStatusDTO, isErrorExport);
         
         logger.debug("updateStream() stream offsets now - streamId: {}, offsets: {}. Oldest timestamp = {}, " 
                         +  "Average timestamp = {}", streamId, streamStatus.getCurrentIngestedOffsets(), 

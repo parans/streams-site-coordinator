@@ -114,7 +114,7 @@ class QGExportManagerImplTests {
         verify(streamStatus)
                 .updateOffset("0", "1");
         verify(streamStatus)
-                .updateStats(workerId, oldestTimestampMs, averageTimestampMs, transferredCount, transferredBytes, false);
+                .updateStats(workerId, taskStatusDto, false);
     }
     
     private void executeTransfer() throws IngestExecutionException, InvalidStreamStateException, InvalidConfigException {

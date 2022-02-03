@@ -48,7 +48,7 @@ class DataIngestQueryManagerImplTest {
         when(mockStreamStatus.getMaxLatencyMs())
                 .thenReturn(Long.valueOf(10000));
         when(mockStreamStatus.getThroughput())
-                .thenReturn(Long.valueOf(9999));
+                .thenReturn(Double.valueOf(9999));
         
         when(metricService.generateMetricStatistic(MetricServiceImpl.INGESTED_COUNT_STATISTICS_KEY, 100))
                 .thenReturn(new MetricEventDto.MetricStatistic());

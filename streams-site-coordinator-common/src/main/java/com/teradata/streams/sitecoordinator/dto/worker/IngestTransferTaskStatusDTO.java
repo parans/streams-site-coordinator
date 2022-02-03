@@ -60,6 +60,11 @@ public class IngestTransferTaskStatusDTO {
             description = "Average milliseconds since epoch for the records that were exported")
     private Long averageTimestampMs;
 
+    @Schema(example = "1630362292893",
+            description = "Milliseconds since epoch for the time at which the oldest record was read " +
+                    "from the event streaming system")
+    private Long oldestReadTimestampMs;
+
     @Override
     public String toString() {
         return "IngestTransferTaskStatusDTO{" +
@@ -74,6 +79,7 @@ public class IngestTransferTaskStatusDTO {
                 ", transferredOffsets=" + transferredOffsets +
                 ", oldestTimestampMs=" + oldestTimestampMs + 
                 ", averageTimestampMs=" + averageTimestampMs +
+                ", oldestReadTimestampMs=" + oldestReadTimestampMs +
                 '}';
     }
 
@@ -163,6 +169,14 @@ public class IngestTransferTaskStatusDTO {
 
     public void setAverageTimestampMs(Long averageTimestampMs) {
         this.averageTimestampMs = averageTimestampMs;
+    }
+
+    public Long getOldestReadTimestampMs() {
+        return oldestReadTimestampMs;
+    }
+
+    public void setOldestReadTimestampMs(Long oldestReadTimestampMs) {
+        this.oldestReadTimestampMs = oldestReadTimestampMs;
     }
 
 }

@@ -10,7 +10,11 @@ import java.time.Instant;
  */
 public class StreamStatistics {
     
+    // Oldest timestamp from the event streaming service (when the record was written)
     private Instant oldestTimestamp;
+    // Oldest timestamp from when the record was read from the event streaming service
+    private Instant oldestReadTimestamp;
+    // Average timestamp of the records from the event streaming service (when the records were written)
     private Instant averageTimestamp;
     private long recordsExported;
     private long bytesExported;
@@ -18,11 +22,14 @@ public class StreamStatistics {
     private Instant exportFinishedTimestamp;
     // The following will be calculated after the export completes
     private long maxLatencyMs;
+    private long avgInternalLatencyMs;
     private long averageLatencyMs;
-    private long throughput;
+    private double throughput;
     
-    public StreamStatistics(long oldestTimestamp, long averageTimestamp, long recordsExported, long bytesExported) {
+    public StreamStatistics(long oldestTimestamp, long oldestReadTimestamp, 
+                            long averageTimestamp, long recordsExported, long bytesExported) {
         this.oldestTimestamp = Instant.ofEpochMilli(oldestTimestamp);
+        this.oldestReadTimestamp = Instant.ofEpochMilli(oldestReadTimestamp);
         this.averageTimestamp = Instant.ofEpochMilli(averageTimestamp);
         this.recordsExported = recordsExported;
         this.bytesExported = bytesExported;
@@ -64,6 +71,14 @@ public class StreamStatistics {
     public void setMaxLatencyMs(long maxLatencyMs) {
         this.maxLatencyMs = maxLatencyMs;
     }
+    
+    public long getAvgInternalLatencyMs() {
+        return avgInternalLatencyMs;
+    }
+    
+    public void setAvgInternalLatencyMs(long avgInternalLatencyMs) {
+        this.avgInternalLatencyMs = avgInternalLatencyMs;
+    }
 
     public long getAverageLatencyMs() {
         return averageLatencyMs;
@@ -73,11 +88,11 @@ public class StreamStatistics {
         this.averageLatencyMs = averageLatencyMs;
     }
 
-    public long getThroughput() {
+    public double getThroughput() {
         return throughput;
     }
 
-    public void setThroughput(long throughput) {
+    public void setThroughput(double throughput) {
         this.throughput = throughput;
     }
     
@@ -85,6 +100,7 @@ public class StreamStatistics {
         maxLatencyMs = Duration.between(oldestTimestamp, exportFinishedTimestamp).toMillis();
         Duration averageDuration = Duration.between(averageTimestamp, exportFinishedTimestamp);
         averageLatencyMs = averageDuration.toMillis();
+        avgInternalLatencyMs = Duration.between(oldestReadTimestamp, exportFinishedTimestamp).toMillis();
         throughput = Math.round(recordsExported / (averageDuration.toMillis() / 1000.0));
     }
 
@@ -99,15 +115,22 @@ public class StreamStatistics {
         StreamStatistics newStats = new StreamStatistics();
         newStats.setMaxLatencyMs(Math.max(first.getMaxLatencyMs(), second.getMaxLatencyMs()));
         
+        // Calculate overall average latency
         double firstAverageLatency = first.getAverageLatencyMs() * (first.getRecordsExported() * 1.0);
         double secondAverageLatency = second.getAverageLatencyMs() * (second.getRecordsExported() * 1.0);
         long totalRecordsExported = first.getRecordsExported() + second.getRecordsExported();
         long averageLatency = Math.round((firstAverageLatency + secondAverageLatency) / totalRecordsExported);
         newStats.setAverageLatencyMs(averageLatency);
         
+        // Calculate internal average latency
+        double firstInternalLatency = first.getAvgInternalLatencyMs() * (first.getRecordsExported() * 1.0);
+        double secondInternalLatency = second.getAvgInternalLatencyMs() * (second.getRecordsExported() * 1.0);
+        long internalLatency = Math.round((firstInternalLatency + secondInternalLatency) / totalRecordsExported);
+        newStats.setAvgInternalLatencyMs(internalLatency);
+        
         double firstThroughput = first.getThroughput() * first.getRecordsExported() * 1.0;
         double secondThroughput = second.getThroughput() * second.getRecordsExported() * 1.0;
-        long newThroughput = Math.round((firstThroughput + secondThroughput) / totalRecordsExported);
+        double newThroughput = (firstThroughput + secondThroughput) / totalRecordsExported;
         newStats.setThroughput(newThroughput);
         
         newStats.setRecordsExported(totalRecordsExported);
