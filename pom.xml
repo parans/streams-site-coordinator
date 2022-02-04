@@ -239,6 +239,19 @@
                             <keys>cert.p12</keys>
                         </configuration>
                     </execution>
+                    <execution>
+                        <id>open-source-third-party-license-download</id>
+                        <phase>${streams.s3.phase}</phase>
+                        <goals>
+                            <goal>s3-download</goal>
+                        </goals>
+                        <configuration>
+                            <region>us-west-2</region>
+                            <bucket>streams-licenses</bucket>
+                            <downloadPath>${project.build.directory}/Streams-Site-coordinator_Service-Open_source_third_party_license_file.pdf</downloadPath>
+                            <keys>Streams-Site-coordinator_Service-Open_source_third_party_license_file.pdf</keys>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
