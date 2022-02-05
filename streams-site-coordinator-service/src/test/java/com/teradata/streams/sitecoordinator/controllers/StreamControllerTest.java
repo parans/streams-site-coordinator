@@ -6,6 +6,8 @@ import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.api.common.internal.metrics.MetricEventType;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamConfigChangeRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
@@ -28,6 +30,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -45,6 +48,7 @@ class StreamControllerTest {
     public static final String GET_STREAM_STATUS_ENDPOINT = "/api/v1/streams/status";
     public static final String STOP_STREAM_API_ENDPOINT = "/api/v1/streams/{streamId}/stop";
     public static final String START_STREAM_API_ENDPOINT = "/api/v1/streams/start";
+    public static final String CONFIGURE_API_ENDPOINT = "/api/v1/streams/configure";
 
     @MockBean
     private MetricService metricService;
@@ -345,5 +349,42 @@ class StreamControllerTest {
         tags.add(tag1);
         tags.add(tag);
         return tags;
+    }
+
+    private StreamingConfigDTO getDummyStreamingConfigDTO() {
+        StreamingConfigDTO dto = new StreamingConfigDTO();
+        dto.setScalerID("aaa");
+        dto.setConfiguration("bbb");
+        dto.setTracker("ccc");
+
+        HashMap<String, StreamConfigChangeRequestDTO> streams = new HashMap<>();
+
+        StreamConfigChangeRequestDTO one = new StreamConfigChangeRequestDTO();
+        one.setStreamId("1234-5678-90ab-cdrf");
+        one.setOperation(StreamConfigChangeRequestDTO.ConfigChangeType.SCALE_OUT);
+        one.setVersion("1234.xxx");
+        one.setTarget(12);
+        one.setReason("just testing");
+        streams.put("1234-5678-90ab-cdrf", one);
+        dto.setStreams(streams);
+
+        return dto;
+    }
+
+    @Test
+    void testConfigure_success_shouldReturn200() throws Exception {
+        // Setup
+        StreamingConfigDTO dummy = getDummyStreamingConfigDTO();
+        String requestBody = objectMapper.writeValueAsString(dummy);
+
+        MockHttpServletRequestBuilder requestBuilder =
+                MockMvcRequestBuilders.post(CONFIGURE_API_ENDPOINT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody);
+
+        // Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isOk())
+                .andReturn();
     }
 }

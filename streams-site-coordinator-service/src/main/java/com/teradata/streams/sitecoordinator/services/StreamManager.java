@@ -3,6 +3,7 @@ package com.teradata.streams.sitecoordinator.services;
 
 import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -63,4 +64,10 @@ public interface StreamManager {
     void handleStreamError(Stream stream, StreamRuntimeError runtimeError, String errorMessage);
 
     List<GetStreamStatusDTO> getStreams();
+
+    /**
+     * Performs/initialize requested changes for specified stream(s).
+     * @param streamingConfigDTO Requested changes in Streams Configuration
+     */
+    void configureStreams(StreamingConfigDTO streamingConfigDTO);
 }

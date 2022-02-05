@@ -7,6 +7,7 @@ import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
@@ -82,7 +83,7 @@ public class StreamController {
     @PostMapping(value = "/start", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<StreamStatusDTO> startStream(
             @Valid @RequestBody StartStreamRequestDTO startStreamRequestDTO
-    ) throws InvalidConfigException {
+    ) {
         logger.info("startStream() startStreamRequestDTO: {}" , startStreamRequestDTO);
 
         streamManager.startStream(startStreamRequestDTO);
@@ -128,7 +129,7 @@ public class StreamController {
     }
 
     @PostMapping(value = "/metrics", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "report streaming errors")
+    @Operation(summary = "report metrics")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200"),
             @ApiResponse(responseCode = "404",
@@ -140,6 +141,22 @@ public class StreamController {
             @Valid @RequestBody MetricEventDto metricEventDto) {
 
         metricService.postMetric(metricEventDto);
+        return new ResponseEntity<>(HttpStatus.OK);
+    }
+
+    @Operation(summary = "Configure Streams")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200"),
+            @ApiResponse(description = "invalid request parameters", responseCode = "400", content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(description = "Unauthorized", responseCode = "401", content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    })
+    @PostMapping(value = "/configure", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> configureStreams(
+            @RequestBody StreamingConfigDTO streamingConfigDTO
+    ) {
+        logger.info("configureStreams() streamingConfigDTO: {}" , streamingConfigDTO);
+        streamManager.configureStreams(streamingConfigDTO);
         return new ResponseEntity<>(HttpStatus.OK);
     }
 }

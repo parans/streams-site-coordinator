@@ -4,6 +4,7 @@ import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
@@ -481,4 +482,14 @@ class StreamManagerImplTest {
 		assertEquals("Dummy error", streamStatusDTOS.get(0).getMessage());
 	}
 
+	@Test
+	void testConfigureStreams_blank() throws InvalidConfigException {
+		StreamingConfigDTO config = new StreamingConfigDTO();
+		config.setScalerID("unit.test.001");
+		config.setConfiguration("none");
+		config.setTracker("00000000");
+
+		streamManager.configureStreams(config);
+		assertEquals(null, config.getStreams());
+	}
 }

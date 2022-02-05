@@ -1,9 +1,9 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
@@ -223,7 +223,7 @@ public class StreamManagerImpl implements StreamManager {
         siteCoordinatorScheduler.submitTask(stopStreamTask);
     }
 
-    void stopStreamSequence(Stream stream) throws InvalidStreamStateException, InvalidConfigException, WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
+    void stopStreamSequence(Stream stream) throws WorkerOrchestratorException, CoordinatorManagerException, WorkerTimedWaitException {
         String streamId = stream.getId();
         logger.info("stopStreamAction() begin the stop stream sequence - streamId: {}", streamId);
         // 2. Invalidate Stream with Site Manager - this invalidates workers too
@@ -423,5 +423,10 @@ public class StreamManagerImpl implements StreamManager {
             getStreamStatusDTO.setMessage(stream.getStreamStatus().getReason());
         }
         return getStreamStatusDTO;
+    }
+
+    @Override
+    public void configureStreams(StreamingConfigDTO streamingConfigDTO) {
+        // next: wire up
     }
 }
