@@ -44,6 +44,13 @@ pipeline {
                     export GIT_USERNAME="${STREAMS_SERVICE_CRED_USR}"
                     export GIT_PASSWORD="${STREAMS_SERVICE_CRED_PSW}"
                     export JAVA_HOME=$(readlink -f /usr/bin/java | sed "s:/bin/java::")
+
+                    # Get keystore password from secrets manager
+                    export KEYSTORE_PASSWORD=$(aws secretsmanager get-secret-value --secret-id \
+                                                                    /vantage-streams/java/keystore \
+                                                                    | jq -rc '.SecretString' \
+                                                                    | jq '.KEYSTORE_PASSWORD' \
+                                                                    | tr -d '"')
                     
                     set +x
                     
@@ -56,7 +63,9 @@ pipeline {
                         --secret-id /vantage-streams/keystore-password | jq '.SecretString' | tr -d '"') \
                         -Dsonar.jacoco.reportPath=streams-api-service/target/jacoco.exec \
                         -Dsonar.surefire.reportsPath=streams-api-service/target/surefire_report \
-                        -Dsonar.java.binaries=target -P jenkins clean install sonar:sonar conventional-commits:version \
+                        -Dsonar.java.binaries=target \
+                        -Dkeystore.password=${KEYSTORE_PASSWORD} \
+                        -P jenkins clean install sonar:sonar conventional-commits:version  \
                         release:clean release:prepare release:perform
                 '''
             }

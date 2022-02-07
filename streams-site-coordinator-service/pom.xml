@@ -294,6 +294,7 @@
                     <tag>${project.version}</tag>
                     <buildArgs>
                         <JAR_FILE>./target/${project.build.finalName}.jar</JAR_FILE>
+                        <KEYSTORE_PASSWORD>${keystore.password}</KEYSTORE_PASSWORD>
                     </buildArgs>
                 </configuration>
             </plugin>

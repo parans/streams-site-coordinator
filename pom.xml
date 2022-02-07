@@ -32,7 +32,7 @@
         <profile>
             <id>jenkins</id>
             <properties>
-                <streams.s3.phase>package</streams.s3.phase>
+                <streams.s3.phase>initialize</streams.s3.phase>
                 <skipDownloadLicenses>false</skipDownloadLicenses>
                 <dockerfile.skip>false</dockerfile.skip>
                 <license.skip>process-sources</license.skip>
@@ -234,9 +234,22 @@
                         </goals>
                         <configuration>
                             <region>us-west-2</region>
-                            <bucket>streams-site-coordinator-certificate</bucket>
-                            <downloadPath>${project.build.directory}/cert.p12</downloadPath>
+                            <bucket>streams-certificates</bucket>
+                            <downloadPath>${project.build.directory}/certificates/cert.p12</downloadPath>
                             <keys>cert.p12</keys>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>entrust_l1k-certificate-download</id>
+                        <phase>${streams.s3.phase}</phase>
+                        <goals>
+                            <goal>s3-download</goal>
+                        </goals>
+                        <configuration>
+                            <region>us-west-2</region>
+                            <bucket>streams-certificates</bucket>
+                            <downloadPath>${project.build.directory}/certificates/entrust_l1k.cer</downloadPath>
+                            <keys>entrust_l1k.cer</keys>
                         </configuration>
                     </execution>
                     <execution>
