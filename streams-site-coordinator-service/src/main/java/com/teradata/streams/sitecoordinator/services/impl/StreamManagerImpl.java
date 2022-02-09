@@ -19,7 +19,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -70,7 +69,7 @@ public class StreamManagerImpl implements StreamManager {
     private MeterRegistry meterRegistry;
     
     @Autowired
-    private StreamErrorMonitor streamErrorMonitor;
+    private StreamMonitor streamMonitor;
 
     private void handleWorkerTimedWaitException(Stream stream) {
         try {
@@ -165,7 +164,7 @@ public class StreamManagerImpl implements StreamManager {
             // 8. report status of the stream to the control plane
             managementPlane.reportStreamStatus(stream);
             // 9. Let the StreamStatusMonitor know this stream is running
-            streamErrorMonitor.registerRunningStream(streamId);
+            streamMonitor.registerRunningStream(streamId);
             logger.info("startStreamSequence() completed - streamId: {}", streamId);
         } catch (IngestSchedulerException | CoordinatorManagerException | WorkerTimedWaitException e) {
             // When there is worker timed wait exception destroy worker
@@ -174,7 +173,7 @@ public class StreamManagerImpl implements StreamManager {
             handleWorkerTimedWaitException(stream);
 
             siteManager.invalidateStreamAndWorkers(streamId);
-            streamErrorMonitor.removeStreamState(streamId);
+            streamMonitor.removeStreamState(streamId);
             setAndReportError(stream, e.getMessage());
 
         } catch (StreamIdempotencyException e) {
@@ -236,7 +235,7 @@ public class StreamManagerImpl implements StreamManager {
         }
         //report status to control plane
         this.managementPlane.reportStreamStatus(stream);
-        streamErrorMonitor.removeStreamState(streamId);
+        streamMonitor.removeStreamState(streamId);
         logger.info("stopStreamAction() completed - streamId: {}", streamId);
     }
 
@@ -325,7 +324,7 @@ public class StreamManagerImpl implements StreamManager {
             case UNCHECKED_ERROR:
                 // Stop stream on an unchecked runtime error
                 logger.error("Encountered an unchecked runtime exception, streamId: {}", streamId);
-                streamErrorMonitor.updateStreamState(streamId, StreamRuntimeError.UNCHECKED_ERROR);
+                streamMonitor.updateStreamState(streamId, StreamRuntimeError.UNCHECKED_ERROR);
                 stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
                 stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, streamId, ""));
                 stream.getStreamStatus().setErrorAction(errorAction);
@@ -333,7 +332,7 @@ public class StreamManagerImpl implements StreamManager {
             case OFFSET_COMMIT_ERROR:
                 // Stop stream on an offset commit runtime error
                 logger.error("Encountered an error in committing offsets, streamId: {}", streamId);
-                streamErrorMonitor.updateStreamState(streamId, StreamRuntimeError.UNCHECKED_ERROR);
+                streamMonitor.updateStreamState(streamId, StreamRuntimeError.UNCHECKED_ERROR);
                 stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
                 stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, streamId, " (OFFSET)"));
                 stream.getStreamStatus().setErrorAction(errorAction);
@@ -343,7 +342,7 @@ public class StreamManagerImpl implements StreamManager {
                     // Stop stream if the connection error count is more than a threshold
                     logger.error("Encountered more than {} Connection errors, streamId: {}",
                         connectionFailureThresholdCount, streamId);
-                    streamErrorMonitor.updateStreamState(streamId, StreamRuntimeError.CONNECTION_ERROR);
+                    streamMonitor.updateStreamState(streamId, StreamRuntimeError.CONNECTION_ERROR);
                     stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
                     stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, streamId, " (CONNECTION)"));
                     stream.getStreamStatus().setErrorAction(errorAction);
@@ -356,7 +355,7 @@ public class StreamManagerImpl implements StreamManager {
                     // A consume failure can be cleared by a subsequent successful consume
                     logger.error("Encountered an consume error that has not been cleared since {} seconds, streamId: {}",
                         failedStateWaitThresholdSeconds, streamId);
-                    streamErrorMonitor.updateStreamState(streamId, StreamRuntimeError.CONSUME_ERROR);
+                    streamMonitor.updateStreamState(streamId, StreamRuntimeError.CONSUME_ERROR);
                     stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
                     stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, streamId, " (CONSUME)"));
                     stream.getStreamStatus().setErrorAction(errorAction);
@@ -368,7 +367,7 @@ public class StreamManagerImpl implements StreamManager {
                     // Stop stream if the ingest error has not be cleared within a threshold period
                     // A ingest failure can be cleared by a subsequent successful ingest
                     logger.error("Encountered an more than {} Ingest errors, streamId: {}", retryableIngestFailureThresholdCountThreshold, streamId);
-                    streamErrorMonitor.updateStreamState(streamId, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
+                    streamMonitor.updateStreamState(streamId, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
                     stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
                     stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, streamId, " (INGEST)"));
                     stream.getStreamStatus().setErrorAction(errorAction);
@@ -380,7 +379,7 @@ public class StreamManagerImpl implements StreamManager {
                 // Stop stream if the ingest error has not be cleared within a threshold period
                 // A ingest failure can be cleared by a subsequent successful ingest
                 logger.error("Encountered a disk full Ingest error, streamId: {}", streamId);
-                streamErrorMonitor.updateStreamState(streamId, StreamRuntimeError.INGEST_DISK_FULL_ERROR);
+                streamMonitor.updateStreamState(streamId, StreamRuntimeError.INGEST_DISK_FULL_ERROR);
                 stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
                 stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.DISK_FULL_ERROR_MESSAGE, streamId));
                 stream.getStreamStatus().setErrorAction(errorAction);
@@ -389,7 +388,7 @@ public class StreamManagerImpl implements StreamManager {
                 // Stop stream if the ingest error has not be cleared within a threshold period
                 // A ingest failure can be cleared by a subsequent successful ingest
                 logger.error("Encountered a non-retriable Ingest error, streamId: {}", streamId);
-                streamErrorMonitor.updateStreamState(streamId, StreamRuntimeError.INGEST_ERROR);
+                streamMonitor.updateStreamState(streamId, StreamRuntimeError.INGEST_ERROR);
                 stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
                 stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_INGEST_ERROR_MESSAGE, streamId, errorMessage));
                 stream.getStreamStatus().setErrorAction(errorAction);

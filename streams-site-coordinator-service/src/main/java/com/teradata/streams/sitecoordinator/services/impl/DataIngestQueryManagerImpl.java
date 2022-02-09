@@ -8,12 +8,12 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateExc
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.MetricService;
+import com.teradata.streams.sitecoordinator.services.StreamMonitor;
 import com.teradata.streams.sitecoordinator.util.QueryBandBuilder;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Timer;
-import org.apache.commons.lang3.mutable.MutableDouble;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,9 +23,7 @@ import org.springframework.stereotype.Service;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service("dataIngestQueryManager")
@@ -34,6 +32,9 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
 
     @Autowired
     private MetricService metricService;
+    
+    @Autowired
+    private StreamMonitor streamMonitor;
 
     private static final String MAX_LATENCY_KEY = "Max_Latency_Milliseconds";
     private static final String AVERAGE_LATENCY_KEY = "Average_Latency_Milliseconds";
@@ -47,17 +48,6 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
     // The error Code for timeout is 802
     @Value("${site-coordinator.ingestion.timeout: 600}")
     private int ingestionTimeoutSeconds ;
-
-    /**
-     * Micrometer needs an object to track so this map holds the latency/throughput stats. 
-     * The map contains: stream id -> (micrometer gauge name -> MutableDouble)
-     * (e.g. stream123 -> {latency.avg -> 0.55})
-     */
-    private final Map<String, Map<String, MutableDouble>> streamGauges = new HashMap<>();
-    private static final String MICROMETER_MAX_LATENCY = "latency.max";
-    private static final String MICROMETER_AVG_INTERNAL_LATENCY = "latency.internal.avg";
-    private static final String MICROMETER_AVG_LATENCY = "latency.avg";
-    private static final String MICROMETER_THROUGHPUT = "throughput";
 
     public DataIngestQueryManagerImpl(MeterRegistry meterRegistry) {
        super(meterRegistry);
@@ -156,7 +146,7 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
         long averageLatency = stream.getStreamStatus().getAverageLatencyMs();
         double throughput = stream.getStreamStatus().getThroughput();
 
-        addMicrometerMetrics(maxLatency, avgInternalLatency, averageLatency, throughput, stream.getId());
+        streamMonitor.updateStreamStats(stream.getId(), averageLatency, avgInternalLatency, maxLatency, throughput);
 
         MetricEventDto.MetricStatistic maxLatencyStat = new MetricEventDto.MetricStatistic();
         maxLatencyStat.setKey(MAX_LATENCY_KEY);
@@ -177,32 +167,4 @@ public class DataIngestQueryManagerImpl extends AbstractIngestQueryManagerImpl {
                 maxLatency, averageLatency, avgInternalLatency, throughput, stream.getId());
     }
 
-    private void addMicrometerMetrics(long maxLatency, long avgInternalLatency, long averageLatency, double throughput, 
-                                      String streamId) {
-        if (streamGauges.containsKey(streamId)) {
-            Map<String, MutableDouble> metrics = streamGauges.get(streamId);
-            metrics.get(MICROMETER_MAX_LATENCY).setValue(maxLatency);
-            metrics.get(MICROMETER_AVG_INTERNAL_LATENCY).setValue(avgInternalLatency);
-            metrics.get(MICROMETER_THROUGHPUT).setValue(throughput);
-            metrics.get(MICROMETER_AVG_LATENCY).setValue(averageLatency);
-        } else {
-            MutableDouble maxLatencyLong = new MutableDouble(maxLatency);
-            MutableDouble averageLatencyLong = new MutableDouble(averageLatency);
-            MutableDouble throughputLong = new MutableDouble(throughput);
-            MutableDouble avgInternalLatencyLong = new MutableDouble(avgInternalLatency);
-            
-            Map<String, MutableDouble> metrics = new HashMap<>();
-            metrics.put(MICROMETER_MAX_LATENCY, maxLatencyLong);
-            metrics.put(MICROMETER_AVG_LATENCY, averageLatencyLong);
-            metrics.put(MICROMETER_THROUGHPUT, throughputLong);
-            metrics.put(MICROMETER_AVG_INTERNAL_LATENCY, avgInternalLatencyLong);
-            streamGauges.put(streamId, metrics);
-
-            List<Tag> tags = List.of(Tag.of("stream.id", streamId));
-            meterRegistry.gauge(MICROMETER_MAX_LATENCY, tags, maxLatencyLong);
-            meterRegistry.gauge(MICROMETER_AVG_LATENCY, tags, averageLatencyLong);
-            meterRegistry.gauge(MICROMETER_AVG_INTERNAL_LATENCY, tags, avgInternalLatencyLong);
-            meterRegistry.gauge(MICROMETER_THROUGHPUT, tags, throughputLong);
-        }
-    }
 }

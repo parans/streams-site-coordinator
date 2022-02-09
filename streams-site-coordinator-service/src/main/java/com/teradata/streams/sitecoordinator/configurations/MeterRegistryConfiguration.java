@@ -31,8 +31,11 @@ public class MeterRegistryConfiguration {
     @Value("${datadog.tag.cust_id}")
     private String cust_id;
 
-    @Value("site-coordinator.stream.orchestrator.platform")
+    @Value("${site-coordinator.stream.orchestrator.platform}")
     private String platform;
+    
+    @Value("${site-coordinator.site.id:siteId}")
+    private String siteId;
 
     @Bean
     MeterRegistryCustomizer<MeterRegistry> metricsCommonTags() {
@@ -44,6 +47,7 @@ public class MeterRegistryConfiguration {
         tags.add(Tag.of("cust_id", cust_id));
         tags.add(Tag.of("product_id", product_id));
         tags.add(Tag.of("env", activeProfile));
+        tags.add(Tag.of("site_id", siteId));
 
         tags.add(Tag.of("service", appName));
         return registry -> registry.config().commonTags(tags);

@@ -4,7 +4,7 @@ import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.services.MetricService;
-import io.micrometer.core.instrument.MeterRegistry;
+import com.teradata.streams.sitecoordinator.services.StreamMonitor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,7 +22,7 @@ class DataIngestQueryManagerImplTest {
     MetricService metricService;
     
     @Mock
-    MeterRegistry meterRegistry;
+    StreamMonitor streamMonitor;
     
     @InjectMocks
     DataIngestQueryManagerImpl queryManager;
@@ -30,6 +30,7 @@ class DataIngestQueryManagerImplTest {
     @BeforeEach
     public void setup() {
         ReflectionTestUtils.setField(queryManager, "metricService", metricService);
+        ReflectionTestUtils.setField(queryManager, "streamMonitor", streamMonitor);
     }
     
     @Test
