@@ -64,6 +64,18 @@ public class IngestTransferTaskStatusDTO {
             description = "Milliseconds since epoch for the time at which the oldest record was read " +
                     "from the event streaming system")
     private Long oldestReadTimestampMs;
+    
+    public Integer getExportedRecordBatches() {
+        return exportedRecordBatches;
+    }
+
+    public void setExportedRecordBatches(Integer exportedRecordBatches) {
+        this.exportedRecordBatches = exportedRecordBatches;
+    }
+
+    @Schema(example = "55",
+            description = "Number of batches exported")
+    private Integer exportedRecordBatches;
 
     @Override
     public String toString() {
@@ -80,6 +92,7 @@ public class IngestTransferTaskStatusDTO {
                 ", oldestTimestampMs=" + oldestTimestampMs + 
                 ", averageTimestampMs=" + averageTimestampMs +
                 ", oldestReadTimestampMs=" + oldestReadTimestampMs +
+                ", exportedRecordBatches=" + exportedRecordBatches +
                 '}';
     }
 
@@ -178,5 +191,4 @@ public class IngestTransferTaskStatusDTO {
     public void setOldestReadTimestampMs(Long oldestReadTimestampMs) {
         this.oldestReadTimestampMs = oldestReadTimestampMs;
     }
-
 }

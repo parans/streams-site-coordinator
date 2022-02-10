@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.models;
 
 import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskStatusDTO;
+import com.teradata.streams.sitecoordinator.ancillary.StreamRecordsIngestStats;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import org.apache.commons.lang3.tuple.MutablePair;
 
@@ -10,6 +11,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class StreamStatus {
@@ -50,6 +52,7 @@ public class StreamStatus {
         this.lastCommitedOffsets = new HashMap<>();
         this.workerToStreamStats = new HashMap<>();
         this.workerToErrorStats = new HashMap<>();
+        this.batchesIngested = new AtomicInteger(0);
     }
     private AtomicReference<STATE> currentState;
     // Timestamps
@@ -65,6 +68,7 @@ public class StreamStatus {
     private Map<String, String> currentIngestedOffsets;
     private Map<String, String> lastCommitedOffsets;
     private Callable<Boolean> errorAction;
+    private AtomicInteger batchesIngested;
     
     // The Left part of the pair is the running stats for the stream, the Right part of the pair 
     // is for the current export occurring. 
@@ -361,5 +365,13 @@ public class StreamStatus {
 
     public void updateReadyForIngestErrorRecordsCount(int errorRecordsCount) {
         this.readyForIngestErrorRecordCount.set(errorRecordsCount);
+    }
+
+    public int getLastIngestedRecordBatches() {
+        return this.batchesIngested.get();
+    }
+
+    public void setLastIngestRecordBatches(int batchesIngested) {
+        this.batchesIngested.set(batchesIngested);
     }
 }

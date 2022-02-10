@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.DuplicateStreamActionRequestException;
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
@@ -147,7 +148,9 @@ class SiteManagerImplTest {
 	@Test
 	public void testReconfigureStream() throws IOException, IngestSchedulerException, InvalidStreamStateException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
-		DefaultIngestTask task = new DefaultIngestTask(stream, mock(StreamManagerImpl.class), mock(CoordinatorManagerServiceImpl.class));
+		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
+		DefaultIngestTask task = new DefaultIngestTask(stream, mock(StreamManagerImpl.class), mock(CoordinatorManagerServiceImpl.class),
+				mock(RecordBatchTunerServiceImpl.class));
 		databaseIngestScheduler.submit(task);
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
@@ -165,7 +168,8 @@ class SiteManagerImplTest {
 	public void testReconfigureStreamInvalidTaskState() throws IOException, IngestSchedulerException, InvalidStreamStateException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
-		DefaultIngestTask task = new DefaultIngestTask(stream, mock(StreamManagerImpl.class), mock(CoordinatorManagerServiceImpl.class));
+		DefaultIngestTask task = new DefaultIngestTask(stream, mock(StreamManagerImpl.class), mock(CoordinatorManagerServiceImpl.class),
+				mock(RecordBatchTunerServiceImpl.class));
 		databaseIngestScheduler.submit(task);
 		task.setTaskStatus(IngestTask.IngestTaskStatus.TERMINATE);
 		doThrow(InvalidStateException.class).when(databaseIngestScheduler).block(any(String.class));
@@ -177,7 +181,8 @@ class SiteManagerImplTest {
 	public void testReconfigureStreamWorkerException() throws IOException, IngestSchedulerException, InvalidStreamStateException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
-		DefaultIngestTask task = new DefaultIngestTask(stream, mock(StreamManagerImpl.class), mock(CoordinatorManagerServiceImpl.class));
+		DefaultIngestTask task = new DefaultIngestTask(stream, mock(StreamManagerImpl.class), mock(CoordinatorManagerServiceImpl.class),
+				 mock(RecordBatchTunerServiceImpl.class));
 		databaseIngestScheduler.submit(task);
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);

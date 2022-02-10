@@ -16,7 +16,7 @@ public class IngestWorkerActionTests {
         dto.setQueryId("haha");
         dto.setErrorRecords(false);
         dto.setInitiatorColumns("{columns}");
-        IngestWorkerAction action = IngestWorkerAction.from(dto, "workerid");
+        IngestWorkerAction action = IngestWorkerAction.from(dto, "workerid", 100);
         assertTrue(action instanceof IngestWorkerTransferAction);
     }
 
@@ -27,7 +27,7 @@ public class IngestWorkerActionTests {
         dto.setQueryId("haha");
         dto.setErrorRecords(true);
         dto.setInitiatorColumns("{columns}");
-        IngestWorkerTransferErrorAction action = (IngestWorkerTransferErrorAction)IngestWorkerAction.from(dto, "workerid");
+        IngestWorkerTransferErrorAction action = (IngestWorkerTransferErrorAction)IngestWorkerAction.from(dto, "workerid", 100);
         IngestTransferTaskDTO ttdto = action.getIngestTransferTaskDTO();
         action.setIngestTransferTaskDTO(ttdto);
         assertEquals("haha", action.getIngestTransferTaskDTO().getQueryId());

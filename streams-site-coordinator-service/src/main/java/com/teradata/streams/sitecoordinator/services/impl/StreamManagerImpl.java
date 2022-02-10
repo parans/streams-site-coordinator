@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
@@ -70,6 +71,10 @@ public class StreamManagerImpl implements StreamManager {
     
     @Autowired
     private StreamMonitor streamMonitor;
+
+
+    @Autowired
+    private RecordBatchTunerService recordBatchTunerService;
 
     private void handleWorkerTimedWaitException(Stream stream) {
         try {
@@ -158,7 +163,8 @@ public class StreamManagerImpl implements StreamManager {
             // 5. Register ingest  workers
             this.siteManager.registerIngestWorkers(stream);
             // 6. Register ingest tasks
-            dataIngestScheduler.submit(new DefaultIngestTask(stream, ingestInterval, this, managementPlane));
+            dataIngestScheduler.submit(new DefaultIngestTask(stream, ingestInterval, this,
+                    managementPlane, recordBatchTunerService));
             // 7. Mark Stream as STARTED
             stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
             // 8. report status of the stream to the control plane

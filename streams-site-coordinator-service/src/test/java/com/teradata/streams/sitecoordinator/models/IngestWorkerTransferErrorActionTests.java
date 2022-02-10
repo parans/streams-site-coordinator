@@ -20,7 +20,7 @@ public class IngestWorkerTransferErrorActionTests {
         dto.setQueryId("haha");
         dto.setErrorRecords(true);
         dto.setInitiatorColumns("{columns}");
-        IngestWorkerAction action = (IngestWorkerTransferErrorAction)IngestWorkerAction.from(dto, "workerid");
+        IngestWorkerAction action = (IngestWorkerTransferErrorAction)IngestWorkerAction.from(dto, "workerid", 100);
         assertEquals("transferError", action.getAction());
     }
 }

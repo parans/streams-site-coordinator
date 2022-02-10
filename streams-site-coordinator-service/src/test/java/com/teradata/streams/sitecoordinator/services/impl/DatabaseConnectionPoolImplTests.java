@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
 import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
@@ -60,6 +61,8 @@ class DatabaseConnectionPoolImplTests {
 
     StreamManager streamManager = mock(StreamManager.class);
 
+    RecordBatchTunerServiceImpl recordBatchTunerServiceImpl = mock(RecordBatchTunerServiceImpl.class);
+
     MeterRegistry meterRegistry = mock(MeterRegistry.class);
 
     @BeforeEach
@@ -72,7 +75,7 @@ class DatabaseConnectionPoolImplTests {
         String sid;
 
         public DefaultTestStreamTask(Stream stream, long periodInMs) {
-            super(stream, periodInMs, streamManager, new NoopCoordinatorManagerService());
+            super(stream, periodInMs, streamManager, new NoopCoordinatorManagerService(), recordBatchTunerServiceImpl);
             sid = stream.getId();
         }
 

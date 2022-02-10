@@ -12,7 +12,6 @@ import java.util.Map;
         description = "Ingest worker's task definition to push/transfer records to query grid")
 public class IngestTransferTaskDTO {
 
-
     @Override
     public String toString() {
         return "IngestTransferTaskDTO{" +
@@ -22,6 +21,7 @@ public class IngestTransferTaskDTO {
                 ", configInfo='" + configInfo + '\'' +
                 ", initiatorColumns='" + initiatorColumns + '\'' +
                 ", queryGridConfiguration=" + queryGridConfiguration +
+                ", maxRecordBatches=" + maxRecordBatches +
                 '}';
     }
 
@@ -66,6 +66,12 @@ public class IngestTransferTaskDTO {
             description = "Configuration for initiating communication with QG Fabric")
     private Map<String, String> queryGridConfiguration;
 
+    @NotNull
+    @Schema(name = "maxRecordBatches",
+            example = "10",
+            description = "maximum number of record batches to transfer")
+    private Integer maxRecordBatches;
+
     public Map<String, String> getQueryGridConfiguration() {
         return queryGridConfiguration;
     }
@@ -106,6 +112,14 @@ public class IngestTransferTaskDTO {
         this.initiatorColumns = initiatorColumns;
     }
 
+    public Integer getMaxRecordBatches() {
+        return maxRecordBatches;
+    }
+
+    public void setMaxRecordBatches(Integer maxRecordBatches) {
+        this.maxRecordBatches = maxRecordBatches;
+    }
+
     public static IngestTransferTaskDTO from(QGTransferRequestDTO transferRequestDTO) {
         IngestTransferTaskDTO ingestTransferTaskDTO = new IngestTransferTaskDTO();
         ingestTransferTaskDTO.setTaskId(transferRequestDTO.getQueryId());
@@ -116,5 +130,4 @@ public class IngestTransferTaskDTO {
         ingestTransferTaskDTO.setQueryGridConfiguration(transferRequestDTO.getQueryGridConfiguration());
         return ingestTransferTaskDTO;
     }
-
 }

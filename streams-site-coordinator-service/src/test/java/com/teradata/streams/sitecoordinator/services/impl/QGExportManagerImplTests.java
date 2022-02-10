@@ -1,5 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
@@ -30,6 +32,7 @@ import static org.mockito.Mockito.*;
 
 class QGExportManagerImplTests {
     private final SiteManager siteManager = mock(SiteManagerImpl.class);
+    private final RecordBatchTunerService recordBatchTunerService = mock(RecordBatchTunerService.class);
     private final WorkerManager workerManager = mock(WorkerManager.class);
     private final Stream stream = mock(StreamResource.class);
     private final StreamStatus streamStatus = mock(StreamStatus.class);
@@ -39,7 +42,7 @@ class QGExportManagerImplTests {
     private final MeterRegistry meterRegistry = new SimpleMeterRegistry();
     
     private final QGDataExportManager qgDataExportManager = new QGDataExportManagerImpl(meterRegistry, workerManager, 
-            siteManager);
+            siteManager, recordBatchTunerService);
     
     @BeforeEach
     void before() {

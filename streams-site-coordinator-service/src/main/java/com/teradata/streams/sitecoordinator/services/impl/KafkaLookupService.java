@@ -74,7 +74,6 @@ public class KafkaLookupService implements EventStreamingSystemService {
 				.setProperty("key.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
 		kafkaConnectionProperties
 				.setProperty("value.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
-
 		return kafkaConnectionProperties;
 	}
 
@@ -157,7 +156,7 @@ public class KafkaLookupService implements EventStreamingSystemService {
 							.collect(Collectors.toList());
 			// Default begin offsets for the partition computed using the default start offset flag and
 			// current partition offsets in Kafka
-			Map<TopicPartition, Long> defaultBeginOffsetMap;
+			Map<TopicPartition, Long> defaultBeginOffsetMap = new HashMap<>();
 
 			KafkaConsumerConfigDTO.DefaultStartOffset offsetIndicator = kafkaConsumerConfigDTO.getDefaultStartOffset();
 			switch (offsetIndicator) {
@@ -193,6 +192,8 @@ public class KafkaLookupService implements EventStreamingSystemService {
 					throw new InvalidConfigException(MessageFormat.format(
 						ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
 			}
+
+
 
 			Map<Integer, Long> initialOffsetsAtStreamStart =
 					kafkaConsumerConfigDTO.getPartitionOffsets() != null ?
@@ -260,7 +261,6 @@ public class KafkaLookupService implements EventStreamingSystemService {
 				topicName));
 		} catch (KafkaException e) {
 			logger.error("updateOffsets() Kafka Exception -  streamID: {}, topicName: {}, error: {}", stream.getId(), topicName, e);
-
 			throw new InvalidConfigException(MessageFormat.format(
 				ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
 		} catch (IllegalArgumentException e) {

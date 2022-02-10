@@ -1,5 +1,8 @@
 package com.teradata.streams.sitecoordinator;
 
+import com.teradata.streams.sitecoordinator.ancillary.NoopRecordBatchTunerServiceImpl;
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import software.amazon.awssdk.services.ecs.EcsClient;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
@@ -134,7 +137,33 @@ public class AppConfig {
     public CoordinatorManagerService coordinatorManagerService() {
         return new CoordinatorManagerServiceImpl();
     }
-    
+
+
+    /**
+     * Conditionally initialize RecordBatchTunerService. This is a feature flag
+     * NoopRecordBathTunerServiceImpl will be initialized
+     * {site-coordinator.stream.recordbatch.tuner.enabled=false} property is set
+     * @return
+     */
+    @Bean(name = "noopRecordBatchTunerService")
+    @ConditionalOnProperty(prefix = "site-coordinator.stream.recordbatch.tuner", name = "enabled", havingValue = "false")
+    public RecordBatchTunerService noopRecordBatchTunerService() {
+        return new NoopRecordBatchTunerServiceImpl();
+    }
+
+    /**
+     * Conditionally initialize RecordBatchTunerService. This is a feature flag
+     * RecordBatchTunerServiceImpl will be initialized
+     * {site-coordinator.stream.recordbatch.tuner.enabled=true} property is set
+     * @return
+     */
+    @Primary
+    @Bean(name = "recordBatchTunerService")
+    @ConditionalOnProperty(prefix = "site-coordinator.stream.recordbatch.tuner", name = "enabled", havingValue = "true")
+    public RecordBatchTunerService recordBatchTunerService() {
+        return new RecordBatchTunerServiceImpl();
+    }
+
     /**
      * Singleton single threaded Executor used for running short lived Site Coordinator tasks
      * used across Site Coordinator Services
@@ -157,6 +186,9 @@ public class AppConfig {
     }
 
     @Autowired
+    private RecordBatchTunerService recordBatchTunerService;
+
+    @Autowired
     private DatabaseIngestScheduler databaseIngestScheduler;
 
     @Autowired
@@ -169,12 +201,15 @@ public class AppConfig {
         startUpHandlerService.bootstrap();
 
         databaseIngestScheduler.startUp();
+
+        recordBatchTunerService.init();
     }
 
     @PreDestroy
     private void shutdown(){
         logger.info("shutdown()");
         databaseIngestScheduler.shutDown();
+        recordBatchTunerService.shutDown();
     }
 
     private static Properties properties;

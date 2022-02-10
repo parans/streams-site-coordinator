@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
@@ -37,24 +39,29 @@ public class DefaultIngestTask extends AbstractIngestTask {
     private long deadline;
     private CoordinatorManagerService coordinatorManagerService;
     private StreamManager streamManager;
+    private RecordBatchTunerService recordBatchTunerService;
 
-    private void init(long periodInMs, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
+    private void init(long periodInMs, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService,
+                      RecordBatchTunerService recordBatchTunerService) {
         this.periodInMs = periodInMs;
         this.deadline = periodInMs + System.currentTimeMillis();
         this.coordinatorManagerService = coordinatorManagerService;
         this.streamManager = streamManager;
+        this.recordBatchTunerService = recordBatchTunerService;
     }
 
-    public DefaultIngestTask(Stream stream, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
+    public DefaultIngestTask(Stream stream, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService,
+                             RecordBatchTunerService recordBatchTunerService) {
         super(stream);
-        init(DEFAULT_INGEST_INTERVAL_MS, streamManager, coordinatorManagerService);
+        init(DEFAULT_INGEST_INTERVAL_MS, streamManager, coordinatorManagerService, recordBatchTunerService);
     }
 
-    public DefaultIngestTask(Stream stream, long periodInMs, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
+    public DefaultIngestTask(Stream stream, long periodInMs, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService,
+                             RecordBatchTunerService recordBatchTunerService) {
         super(stream);
         if (periodInMs < 0)
             throw new IllegalArgumentException("Invalid scheduling interval");
-        init(periodInMs, streamManager, coordinatorManagerService);
+        init(periodInMs, streamManager, coordinatorManagerService, recordBatchTunerService);
     }
 
     @Override
@@ -208,6 +215,8 @@ public class DefaultIngestTask extends AbstractIngestTask {
         }
         long endTime = System.currentTimeMillis();
         logger.info("execute() - streamId: {}, time(ms):{}", streamId, endTime - startTime);
+        recordBatchTunerService.reportIngestStats(streamId, endTime - startTime,
+                stream.getStreamStatus().getLastIngestedRecordBatches());
     }
 
     @Override

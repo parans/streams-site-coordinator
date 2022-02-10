@@ -9,6 +9,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.stream.IntStream;
 
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
@@ -33,12 +34,14 @@ public class DatabaseIngestSchedulerTest {
 
     StreamManager streamManager = mock(StreamManager.class);
 
+    RecordBatchTunerService recordBatchTunerService = mock(RecordBatchTunerService.class);
+
     class DefaultTestStreamTask extends DefaultIngestTask {
 
         String sid;
 
         public DefaultTestStreamTask(Stream stream, long periodInMs) {
-            super(stream, periodInMs, streamManager, new NoopCoordinatorManagerService());
+            super(stream, periodInMs, streamManager, new NoopCoordinatorManagerService(), recordBatchTunerService);
             sid = stream.getId();
         }
 

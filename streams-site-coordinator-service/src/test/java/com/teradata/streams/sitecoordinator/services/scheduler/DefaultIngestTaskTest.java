@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.IngestQueryStatus;
@@ -44,11 +46,12 @@ public class DefaultIngestTaskTest {
     StreamManager streamManager;
     DataIngestQueryManagerImpl dataIngestQM;
     ErrorIngestQueryManagerImpl errorIngestQM;
+    RecordBatchTunerService recordBatchTunerService;
 
     private class MockIngestTask extends DefaultIngestTask {
 
         public MockIngestTask(Stream stream, StreamManager streamManager, CoordinatorManagerService coordinatorManagerService) {
-            super(stream, streamManager, coordinatorManagerService);
+            super(stream, streamManager, coordinatorManagerService, recordBatchTunerService);
             dataIngestQM = mock(DataIngestQueryManagerImpl.class);
             errorIngestQM = mock(ErrorIngestQueryManagerImpl.class);
         }
@@ -70,11 +73,13 @@ public class DefaultIngestTaskTest {
         stream = mock(Stream.class);
         coordinatorManagerService = new NoopCoordinatorManagerService();
         streamManager = mock(StreamManager.class);
+        recordBatchTunerService = mock(RecordBatchTunerServiceImpl.class);
     }
     
     @Test
     public void testIngestTaskParams() {
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         assertEquals(IngestTaskStatus.WAITING, ingestTask.getIngestTaskStatus());
         
         ingestTask.adjustSchedulingCriteria();
@@ -107,7 +112,8 @@ public class DefaultIngestTaskTest {
     
     @Test
     public void testIngestTaskError() {
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         assertThrows(InvalidStateException.class, () -> ingestTask.setTaskStatus(IngestTaskStatus.RUNNING));
         ingestTask.setTaskStatus(IngestTaskStatus.READY);
         assertEquals(IngestTaskStatus.READY, ingestTask.getIngestTaskStatus());
@@ -119,7 +125,8 @@ public class DefaultIngestTaskTest {
 
     @Test
     public void testIngestTaskBlockAndUnblock() {
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         ingestTask.setTaskStatus(IngestTaskStatus.READY);
         assertEquals(IngestTaskStatus.READY, ingestTask.getIngestTaskStatus());
         ingestTask.setTaskStatus(IngestTaskStatus.RUNNING);
@@ -191,7 +198,8 @@ public class DefaultIngestTaskTest {
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         List<Map<String, String>> offsetList = new LinkedList<>();
         Map<String, String> dataOffsets = new HashMap<>();
         dataOffsets.put("0", "21");
@@ -218,7 +226,8 @@ public class DefaultIngestTaskTest {
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         List<Map<String, String>> offsetList = new LinkedList<>();
         Map<String, String> dataOffsets = new HashMap<>();
         dataOffsets.put("0", "21");
@@ -239,7 +248,8 @@ public class DefaultIngestTaskTest {
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                mock(RecordBatchTunerServiceImpl.class));
         List<Map<String, String>> offsetList = new LinkedList<>();
         Map<String, String> dataOffsets = new HashMap<>();
         dataOffsets.put("0", "21");
@@ -260,7 +270,8 @@ public class DefaultIngestTaskTest {
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         List<Map<String, String>> offsetList = new LinkedList<>();
         Map<String, String> dataOffsets = new HashMap<>();
         offsetList.add(dataOffsets);
@@ -315,7 +326,8 @@ public class DefaultIngestTaskTest {
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         List<Map<String, String>> offsetList = new LinkedList<>();
         Map<String, String> dataOffsets = new HashMap<>();
         dataOffsets.put("0", "21");
@@ -416,7 +428,8 @@ public class DefaultIngestTaskTest {
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         List<Map<String, String>> offsetList = new LinkedList<>();
         Map<String, String> dataOffsets = new HashMap<>();
         dataOffsets.put("shardId-000000000000", "49621794309562052098577634185865805942638218447157198866");
@@ -445,7 +458,8 @@ public class DefaultIngestTaskTest {
         stream.getStreamStatus().updateOffset("0", "0");
         stream.getStreamStatus().updateOffset("1", "0");
 
-        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService);
+        ingestTask = new DefaultIngestTask(stream, streamManager, coordinatorManagerService,
+                recordBatchTunerService);
         List<Map<String, String>> offsetList = new LinkedList<>();
         Map<String, String> dataOffsets = new HashMap<>();
         dataOffsets.put("shardId-000000000000", "49621794309562052098577634185865805942638218447157198866");

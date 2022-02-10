@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
@@ -51,15 +52,19 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     
     private final SiteManager siteManager;
 
+    private final RecordBatchTunerService recordBatchTunerService;
+
     @Value("${query-grid.transferTimeoutMs:45000}")
     private long executeTransferTimeoutMs;
     
     private final MeterRegistry meterRegistry;
     
-    public QGDataExportManagerImpl(MeterRegistry meterRegistry, WorkerManager workerManager, SiteManager siteManager) {
+    public QGDataExportManagerImpl(MeterRegistry meterRegistry, WorkerManager workerManager, SiteManager siteManager,
+                                   RecordBatchTunerService recordBatchTunerService) {
         this.meterRegistry = meterRegistry;
         this.workerManager = workerManager;
         this.siteManager = siteManager;
+        this.recordBatchTunerService = recordBatchTunerService;
         init();
     }
 
@@ -177,7 +182,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                 qgTransferResponseDTO.setError("failed to execute Transfer - " + e.getLocalizedMessage());
             }
         } else {
-            qgTransferResponseDTO = this.fetchTransferResults(transferRequestDTO);
+                qgTransferResponseDTO = this.fetchTransferResults(transferRequestDTO);
         }
         logger.debug("executeTransferAndGetStatus() return - streamId: {}, queryId: {},qgTransferResponse: {}", streamId, queryId, qgTransferResponseDTO);
         return qgTransferResponseDTO;
@@ -187,13 +192,15 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         String queryId = transferRequestDTO.getQueryId();
         logger.debug("Begin registerNewTransferRequest() - queryId {}", queryId);
         String streamId = transferRequestDTO.getStreamId();
+        int maxBatches = recordBatchTunerService.getSuggestedBatchesPerWorker(streamId);
+        logger.debug("Suggested batches per worker:" + maxBatches);
         // Fetch Active worker list for stream from WorkerManager
         List<Worker> workerList = workerManager.getActiveWorkers(streamId);
         // Send a transfer request to workers
 
         boolean workSubmittedToAllWorkers = workerList.stream().allMatch(worker -> {
             try {
-                workerManager.submitAction(IngestWorkerAction.from(transferRequestDTO, worker.getId()));
+                workerManager.submitAction(IngestWorkerAction.from(transferRequestDTO, worker.getId(), maxBatches));
                 return true;
             } catch (CapacityException | InvalidStreamStateException | InvalidWorkerStateException | InvalidConfigException e) {
                 logger.warn("Failed to submit new ingest task to worker, workerId: {}, streamId: {}", worker.getId(), streamId);
@@ -254,7 +261,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         qgTransferSessionByQueryIdCache.invalidate(queryId);
     }
 
-    QGTransferResponseDTO fetchTransferResults(QGTransferRequestDTO transferRequestDTO) {
+    QGTransferResponseDTO fetchTransferResults(QGTransferRequestDTO transferRequestDTO) throws InvalidConfigException {
         String queryId = transferRequestDTO.getQueryId();
         logger.debug("fetchTransferResults() begin - queryId {}", queryId);
         // Get inMemory state
@@ -325,7 +332,16 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                     .map(IngestTransferTaskStatusDTO::getTransferredCount)
                     .reduce(0, Integer::sum);
             qgTransferResponseDTO.setInsertCount(sumOfWorkerIngests);
-            logger.debug("fetchTransferResults() OK - queryId {}", queryId);
+            int totalExportedBatches = workerResponses
+                    .values()
+                    .stream()
+                    .mapToInt(transferStatus -> transferStatus.getExportedRecordBatches())
+                    .sum();
+            siteManager
+                    .getStream(transferRequestDTO.getStreamId())
+                    .getStreamStatus()
+                    .setLastIngestRecordBatches(totalExportedBatches);
+            logger.debug("fetchTransferResults() OK - queryId {}, batches ingested {}", queryId, totalExportedBatches);
             clearTransferSessionState(queryId);
             return qgTransferResponseDTO;
         }

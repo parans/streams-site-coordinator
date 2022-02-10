@@ -32,7 +32,7 @@ public abstract class IngestWorkerAction {
 	this.workerId = workerId;
     }
     
-    public static IngestWorkerAction from(QGTransferRequestDTO qgTransferRequestDTO, String workerId) {
+    public static IngestWorkerAction from(QGTransferRequestDTO qgTransferRequestDTO, String workerId, int maxBatches) {
         IngestWorkerAction action = null;
         String streamId = qgTransferRequestDTO.getStreamId();
 
@@ -42,6 +42,7 @@ public abstract class IngestWorkerAction {
         ingestTransferTaskDTO.setInitiatorColumns(qgTransferRequestDTO.getInitiatorColumns());
         ingestTransferTaskDTO.setConfigInfo(qgTransferRequestDTO.getConfigInfo());
         ingestTransferTaskDTO.setQueryGridConfiguration(qgTransferRequestDTO.getQueryGridConfiguration());
+        ingestTransferTaskDTO.setMaxRecordBatches(maxBatches);
 
         if (qgTransferRequestDTO.isErrorRecords()) {
             // This is an error stream, return IngestWorkerTransferErrorAction instance
