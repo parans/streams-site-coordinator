@@ -110,6 +110,12 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     public static final String WORKER_DATADOG_POLLING_FREQUENCY_MS = "DATADOG_POLLING_FREQUENCY_MS";
     
     public static final String WORKER_DATADOG_STEP_MS = "DATADOG_STEP_MS";
+    
+    public static final String WORKER_DATADOG_TAG_ENV = "DATADOG_TAG_ENV";
+    
+    public static final String WORKER_DATADOG_TAG_PROVIDER = "DATADOG_TAG_PROVIDER";
+    
+    public static final String WORKER_DATADOG_TAG_SITE_ID = "DATADOG_TAG_SITE_ID";
 
     public static final String TYPE = "type";
 
@@ -219,6 +225,21 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
         kvPair = KeyValuePair.builder()
                     .name(WORKER_DATADOG_STEP_MS)
                     .value(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerDatadogStepMs())).build();
+        kValuePairs.add(kvPair);
+        
+        kvPair = KeyValuePair.builder()
+                .name(WORKER_DATADOG_TAG_PROVIDER)
+                .value(awsWorkerOrchestratorConfiguration.getProvider()).build();
+        kValuePairs.add(kvPair);
+        
+        kvPair = KeyValuePair.builder()
+                .name(WORKER_DATADOG_TAG_ENV)
+                .value(awsWorkerOrchestratorConfiguration.getEnvironment()).build();
+        kValuePairs.add(kvPair);
+        
+        kvPair = KeyValuePair.builder()
+                .name(WORKER_DATADOG_TAG_SITE_ID)
+                .value(awsWorkerOrchestratorConfiguration.getSiteId()).build();
         kValuePairs.add(kvPair);
 
         kvPair = KeyValuePair.builder()

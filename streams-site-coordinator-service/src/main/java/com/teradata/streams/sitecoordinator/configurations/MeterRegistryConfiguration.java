@@ -19,17 +19,17 @@ public class MeterRegistryConfiguration {
     @Value("${spring.application.name}")
     private String appName;
 
-    @Value("${datadog.tag.role}")
+    @Value("${datadog.tag.role:vantage_streams}")
     private String role;
 
-    @Value("${datadog.tag.owner}")
+    @Value("${datadog.tag.owner:cloud-streaming-support}")
     private String owner;
 
-    @Value("${datadog.tag.product_id}")
-    private String product_id;
+    @Value("${datadog.tag.product_id:vantage_streams}")
+    private String productId;
 
-    @Value("${datadog.tag.cust_id}")
-    private String cust_id;
+    @Value("${datadog.tag.cust_id:Teradata Cloud}")
+    private String custId;
 
     @Value("${site-coordinator.stream.orchestrator.platform}")
     private String platform;
@@ -44,8 +44,8 @@ public class MeterRegistryConfiguration {
         tags.add(Tag.of("role", role));
         tags.add(Tag.of("provider", platform));
         tags.add(Tag.of("owner", owner));
-        tags.add(Tag.of("cust_id", cust_id));
-        tags.add(Tag.of("product_id", product_id));
+        tags.add(Tag.of("cust_id", custId));
+        tags.add(Tag.of("product_id", productId));
         tags.add(Tag.of("env", activeProfile));
         tags.add(Tag.of("site_id", siteId));
 

@@ -92,6 +92,15 @@ public class AwsWorkerOrchestratorConfiguration {
     @Value("${site-coordinator.application.secret-name}")
     private String secretKey;
 
+    @Value("${spring.profiles.active:Default}")
+    private String environment;
+
+    @Value("${site-coordinator.stream.orchestrator.platform}")
+    private String provider;
+
+    @Value("${site-coordinator.site.id:siteId}")
+    private String siteId;
+
     public String getSecretKey() {
         return secretKey;
     }
@@ -202,5 +211,17 @@ public class AwsWorkerOrchestratorConfiguration {
 
     public int getEcsDrainMaxRetryCount() {
         return ecsDrainMaxRetryCount;
+    }
+    
+    public String getEnvironment() {
+        return environment;
+    }
+    
+    public String getProvider() {
+        return provider;
+    }
+    
+    public String getSiteId() {
+        return siteId;
     }
 }
