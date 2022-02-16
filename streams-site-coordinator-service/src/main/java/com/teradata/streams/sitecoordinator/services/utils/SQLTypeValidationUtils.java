@@ -40,11 +40,11 @@ public final class SQLTypeValidationUtils {
     private static final Set<String> TEMPORAL_SQL_TYPES = new HashSet<>(
             List.of("DATE", "TIME", "TIME_WITH_TIME_ZONE", "TIMESTAMP", "TIMESTAMP_WITH_TIME_ZONE"));
 
-    public static final String NUMERIC_VALUE_OUTSIDE_TERADATA_MINIMUM = "Provided Mininum Boundary, %s, is less than Teradata's Minimum Boundary, %s.";
+    public static final String NUMERIC_VALUE_OUTSIDE_TERADATA_MINIMUM = "Provided Minimum Boundary, %s, is less than Teradata's Minimum Boundary, %s.";
     public static final String NUMERIC_VALUE_OUTSIDE_TERADATA_MAXIMUM = "Provided Maximum Boundary, %s, is greater than Teradata's Maximum Boundary, %s.";
     public static final String NUMERIC_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE = "Provided Minimum Boundary, %s, is greater than or equal to the provided Maximum Boundary, %s.";
 
-    public static final String DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM = "Provided Mininum Boundary, %s, is before the Teradata's Minimum Boundary, %s.";
+    public static final String DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM = "Provided Minimum Boundary, %s, is before the Teradata's Minimum Boundary, %s.";
     public static final String DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM = "Provided Maximum Boundary, %s, is after the Teradata's Maximum Boundary, %s.";
     public static final String DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE = "Provided Minimum Boundary, %s, is equivalent to or after the provided Maximum Boundary, %s.";
 
@@ -109,20 +109,20 @@ public final class SQLTypeValidationUtils {
         }
 
         if (minValue < minimumOfSQLType) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_VALUE_OUTSIDE_TERADATA_MINIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_VALUE_OUTSIDE_TERADATA_MINIMUM, minValue, minimumOfSQLType));
             return false;
         }
 
         if (maxValue > maximumOfSQLType) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_VALUE_OUTSIDE_TERADATA_MAXIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_VALUE_OUTSIDE_TERADATA_MAXIMUM, maxValue, maximumOfSQLType));
             return false;
         }
 
         if (maxValue <= minValue) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE, minValue, maxValue));
             return false;
         }
 
@@ -181,20 +181,20 @@ public final class SQLTypeValidationUtils {
         }
 
         if (minValue.compareTo(minValuePossible) < 0) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_VALUE_OUTSIDE_TERADATA_MINIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_VALUE_OUTSIDE_TERADATA_MINIMUM, minValue, minValuePossible));
             return false;
         }
 
         if (maxValue.compareTo(maxValuePossible) > 0) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_VALUE_OUTSIDE_TERADATA_MAXIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_VALUE_OUTSIDE_TERADATA_MAXIMUM, maxValue, maxValuePossible));
             return false;
         }
 
         if (maxValue.compareTo(minValue) < 0) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE, minValue, maxValue));
             return false;
         }
 
@@ -233,20 +233,20 @@ public final class SQLTypeValidationUtils {
         }
 
         if (minValue < minimumOfSQLType) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_VALUE_OUTSIDE_TERADATA_MINIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_VALUE_OUTSIDE_TERADATA_MINIMUM, minValue, minimumOfSQLType));
             return false;
         }
 
         if (maxValue > maximumOfSQLType) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_VALUE_OUTSIDE_TERADATA_MAXIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_VALUE_OUTSIDE_TERADATA_MAXIMUM, maxValue, maximumOfSQLType));
             return false;
         }
 
         if (maxValue < minValue) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(NUMERIC_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(NUMERIC_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE, minValue, maxValue));
             return false;
         }
 
@@ -315,20 +315,20 @@ public final class SQLTypeValidationUtils {
 
 
         if (minValue.isBefore(minimumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM, minValue, minimumOfSQLType));
             return false;
         }
 
         if (maxValue.isAfter(maximumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM, maxValue, maximumOfSQLType));
             return false;
         }
 
         if (maxValue.isBefore(minValue)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE, minValue, maxValue));
             return false;
         }
 
@@ -372,21 +372,9 @@ public final class SQLTypeValidationUtils {
             maxValue = LocalTime.parse(overrideMaxValue, formatter);
         }
 
-        if (minValue.isBefore(minimumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM);
-            return false;
-        }
-
-        if (maxValue.isAfter(maximumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM);
-            return false;
-        }
-
         if (maxValue.isBefore(minValue)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE, minValue, maxValue));
             return false;
         }
 
@@ -433,20 +421,20 @@ public final class SQLTypeValidationUtils {
         }
 
         if (minValue.isBefore(minimumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM, minValue, minimumOfSQLType));
             return false;
         }
 
         if (maxValue.isAfter(maximumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM, maxValue, maximumOfSQLType));
             return false;
         }
 
         if (maxValue.isBefore(minValue)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE, minValue, maxValue));
             return false;
         }
 
@@ -483,20 +471,20 @@ public final class SQLTypeValidationUtils {
         Instant maximumOfSQLType = (Instant) SQLTypeConstants.TIMESTAMP.getMaximumBySQLType();
 
         if (minValue.isBefore(minimumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM, minValue, minimumOfSQLType));
             return false;
         }
 
         if (maxValue.isAfter(maximumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM, maxValue, maximumOfSQLType));
             return false;
         }
 
         if (maxValue.isBefore(minValue)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE, minValue, maxValue));
             return false;
         }
         return true;
@@ -540,20 +528,20 @@ public final class SQLTypeValidationUtils {
         }
 
         if (minValue.isBefore(minimumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_VALUE_OUTSIDE_TERADATA_MINIMUM, minValue, minimumOfSQLType));
             return false;
         }
 
         if (maxValue.isAfter(maximumOfSQLType)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_VALUE_OUTSIDE_TERADATA_MAXIMUM, maxValue, maximumOfSQLType));
             return false;
         }
 
         if (maxValue.isBefore(minValue)) {
-            recordFieldTranslationRuleDTO.setRuleValid(false);
-            recordFieldTranslationRuleDTO.setValidationError(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE);
+            invalidateTranslationRule(recordFieldTranslationRuleDTO, 
+                    String.format(DATETIME_MINIMUM_VALUE_GREATER_THAN_MAXIMUM_VALUE, minValue, maxValue));
             return false;
         }
 
@@ -608,6 +596,11 @@ public final class SQLTypeValidationUtils {
         // the minimum value can be obtained by negating (* -1.0) the maximum value
         return BigDecimal.TEN.pow(precision-scale, MathContext.DECIMAL128)
                 .subtract(BigDecimal.TEN.pow(-scale, MathContext.DECIMAL128));
+    }
+
+    private static void invalidateTranslationRule(RecordFieldTranslationRuleDTO translationRuleDTO, String errorMessage) {
+        translationRuleDTO.setValidationError(errorMessage);
+        translationRuleDTO.setRuleValid(false);
     }
 
 }

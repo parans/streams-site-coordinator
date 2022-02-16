@@ -525,6 +525,42 @@ public class SQLTypeValidationUtilsTest {
         assertFalse(dto.isRuleValid());
     }
 
+    @Test
+    void testValidateTimeWithTimeZoneHandlesMinLessThanTDMin() {
+        RecordFieldTranslationRuleDTO dto = new RecordFieldTranslationRuleDTO();
+        dto.setRuleValid(true);
+        dto.setDataType("TIME_WITH_TIME_ZONE");
+
+        String min = "00:00:00+13:00";
+        String max = "03:23:44+01:00";
+
+        dto.setMinValue(min);
+        dto.setMaxValue(max);
+
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null, null);
+        boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
+        assertFalse(isValid);
+        assertFalse(dto.isRuleValid());
+    }
+    
+    @Test
+    void testValidateTimeWithTimeZoneHandlesMaxMoreThanTDMax() {
+        RecordFieldTranslationRuleDTO dto = new RecordFieldTranslationRuleDTO();
+        dto.setRuleValid(true);
+        dto.setDataType("TIME_WITH_TIME_ZONE");
+
+        String min = "00:02:30+05:00";
+        String max = "23:59:59-14:30";
+
+        dto.setMinValue(min);
+        dto.setMaxValue(max);
+
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timeCol", "TIME_WITH_TIME_ZONE", null, null, null, null, null, null);
+        boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
+        assertFalse(isValid);
+        assertFalse(dto.isRuleValid());
+    }
+
     // ---------- TIMESTAMP -------------
 
 
@@ -598,6 +634,24 @@ public class SQLTypeValidationUtilsTest {
 
         String min = "9999-12-31 23:59:59";
         String max = "0001-01-01 00:00:00";
+
+        dto.setMinValue(min);
+        dto.setMaxValue(max);
+
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP", null, null, null, null, null, null);
+        boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
+        assertFalse(isValid);
+        assertFalse(dto.isRuleValid());
+    }
+    
+    @Test
+    void testValidateTimestampWithMinLowerThanTDMin() {
+        RecordFieldTranslationRuleDTO dto = new RecordFieldTranslationRuleDTO();
+        dto.setRuleValid(true);
+        dto.setDataType("TIMESTAMP");
+
+        String min = "0000-01-01 00:00:00";
+        String max = "2000-01-01 00:00:00";
 
         dto.setMinValue(min);
         dto.setMaxValue(max);
@@ -682,6 +736,40 @@ public class SQLTypeValidationUtilsTest {
         dto.setMinValue(min);
         dto.setMaxValue(max);
 
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null, null);
+        boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
+        assertFalse(isValid);
+        assertFalse(dto.isRuleValid());
+    }
+    
+    @Test
+    void testValidateTimestampWithTimeZoneWithMinLowerThanTDMin() {
+        RecordFieldTranslationRuleDTO dto = new RecordFieldTranslationRuleDTO();
+        dto.setRuleValid(true);
+        dto.setDataType("TIMESTAMP_WITH_TIME_ZONE");
+        
+        String min = "0000-01-01 00:00:00+12:59";
+        String max = "2000-01-02 03:04:05+06:00";
+        
+        dto.setMinValue(min);
+        dto.setMaxValue(max);
+        DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null, null);
+        boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
+        assertFalse(isValid);
+        assertFalse(dto.isRuleValid());
+    }
+    
+    @Test
+    void testValidateTimestampWithTimeZoneWithMaxHigherThanTDMax() {
+        RecordFieldTranslationRuleDTO dto = new RecordFieldTranslationRuleDTO();
+        dto.setRuleValid(true);
+        dto.setDataType("TIMESTAMP_WITH_TIME_ZONE");
+
+        String min = "2000-01-01 00:00:00+12:59";
+        String max = "9999-12-31 23:59:59-14:30";
+
+        dto.setMinValue(min);
+        dto.setMaxValue(max);
         DBTableColumnMetadata tableColumnInfo = new DBTableColumnMetadata("timestampCol", "TIMESTAMP_WITH_TIME_ZONE", null, null, null, null, null, null);
         boolean isValid = SQLTypeValidationUtils.validateMinMaxValues(dto, tableColumnInfo);
         assertFalse(isValid);
