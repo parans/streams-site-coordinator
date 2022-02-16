@@ -32,6 +32,9 @@ Conditions:
     Fn::Equals:
       - !Ref "Environment"
       - "prod"
+  IsEnvDev: !Equals [ !Ref "Environment", "dev" ]
+  IsEnvPreProd: !Equals [ !Ref "Environment", "preprod" ]
+  IsEnvProd: !Equals [ !Ref "Environment", "prod" ]
 
 Resources:
   # Role which is attached to instance
@@ -188,7 +191,16 @@ Resources:
           - Effect: "Allow"
             Principal:
               AWS:
-                - !Sub "arn:aws:iam::${StreamsServiceAccountID}:root"
+                - !If
+                  - "IsEnvDev"
+                  - "arn:aws:iam::516657036323:root"
+                  - !If
+                    - "IsEnvPreProd"
+                    - "arn:aws:iam::982141577555:root"
+                    - !If
+                      - "IsEnvProd"
+                      - "arn:aws:iam::558407772891:root"
+                      - "arn:aws:iam::516657036323:root"
             Action: "sts:AssumeRole"
           - Effect: "Allow"
             Principal:
