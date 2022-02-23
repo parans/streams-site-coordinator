@@ -3,6 +3,13 @@ package com.teradata.streams.sitecoordinator;
 import com.teradata.streams.sitecoordinator.ancillary.NoopRecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
 import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
+import com.teradata.streams.sitecoordinator.services.impl.KafkaLookupService;
+import com.teradata.streams.sitecoordinator.services.impl.AwsWorkerOrchestratorService;
+import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
+import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServiceImpl;
+import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorService;
+import com.teradata.streams.sitecoordinator.services.impl.mock.MockKafkaConsumer;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import software.amazon.awssdk.services.ecs.EcsClient;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
@@ -10,10 +17,6 @@ import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.StartUpHandlerService;
 import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
-import com.teradata.streams.sitecoordinator.services.impl.AwsWorkerOrchestratorService;
-import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServiceImpl;
-import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
-import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorService;
 import com.teradata.streams.sitecoordinator.services.utils.UUIDGenerator;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
 
@@ -162,6 +165,25 @@ public class AppConfig {
     @ConditionalOnProperty(prefix = "site-coordinator.stream.recordbatch.tuner", name = "enabled", havingValue = "true")
     public RecordBatchTunerService recordBatchTunerService() {
         return new RecordBatchTunerServiceImpl();
+    }
+
+    /**
+     * Conditionally initialize KafkaLookupService. This is a integration testing flag
+     * KafkaLookupService will be initialized
+     * {site-coordinator.stream.mock.kafka.enabled=false} property is set
+     * @return
+     */
+    @Primary
+    @Bean(name = "kafkaLookupService")
+    @ConditionalOnProperty(prefix = "site-coordinator.stream.lookupService.kafka", name = "type", havingValue = "real")
+    public KafkaLookupService kafkaLookupService() {
+        return new KafkaLookupService(KafkaConsumer::new);
+    }
+
+    @Bean(name = "mockKafkaLookupService")
+    @ConditionalOnProperty(prefix = "site-coordinator.stream.lookupService.kafka", name = "type", havingValue = "mock")
+    public KafkaLookupService mockKafkaLookupService() {
+        return new KafkaLookupService(MockKafkaConsumer::new);
     }
 
     /**

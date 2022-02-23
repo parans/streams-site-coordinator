@@ -155,7 +155,7 @@ public class KinesisLookupService implements EventStreamingSystemService {
         }
     }
 
-    private KinesisClient getKinesisClient(KinesisConnectionConfigDTO kinesisConnectionConfigDTO) {
+    protected KinesisClient getKinesisClient(KinesisConnectionConfigDTO kinesisConnectionConfigDTO) {
         String roleArn = kinesisConnectionConfigDTO.getRoleArn();
         String region = kinesisConnectionConfigDTO.getRegion();
 

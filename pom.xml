@@ -142,7 +142,8 @@
                         <exclude>streams-site-coordinator-service/src/main/java/com/teradata/streams/sitecoordinator/
                             util/AWSUtil.class</exclude>
 
-
+			<!-- Excluding MockKafkaLookupService -->
+			<exclude>**/MockKafkaLookupService.class</exclude>
 
                     </excludes>
                 </configuration>

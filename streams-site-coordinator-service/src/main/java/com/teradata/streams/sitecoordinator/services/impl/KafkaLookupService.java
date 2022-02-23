@@ -11,7 +11,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamSourceConfig;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
 import org.apache.kafka.clients.CommonClientConfigs;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.PartitionInfo;
 import org.apache.kafka.common.TopicPartition;
@@ -20,14 +20,12 @@ import org.apache.kafka.common.errors.AuthenticationException;
 import org.apache.kafka.common.errors.AuthorizationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-@Service
 public class KafkaLookupService implements EventStreamingSystemService {
     private static final Logger logger = LoggerFactory.getLogger(KafkaLookupService.class);
     // TODO Evaluate if passing password this is a security vulnerability
@@ -36,7 +34,11 @@ public class KafkaLookupService implements EventStreamingSystemService {
             = "org.apache.kafka.common.security.plain.PlainLoginModule required" +
             " username=\"%s\" %s=\"%s\";";
 	private static final String START_ERROR_MESSAGE_SCOPE = " (START)";
+	private Function<Properties, Consumer<String, String>> consumerProvider;
 
+	public KafkaLookupService(Function<Properties, Consumer<String, String>> consumerProvider) {
+		this.consumerProvider = consumerProvider;
+	}
 
 	Properties getConnectionProperties(KafkaConnectionConfigDTO kafkaConnectionConfigDTO)
 			throws InvalidConfigException {
@@ -83,8 +85,8 @@ public class KafkaLookupService implements EventStreamingSystemService {
 	 * @param kafkaConnectionProperties kafka connection properties
 	 * @return Kafka Consumer
 	 */
-	KafkaConsumer<String, String> getKafkaConsumer(Properties kafkaConnectionProperties) {
-		return new KafkaConsumer<>(kafkaConnectionProperties);
+	protected Consumer<String, String> getKafkaConsumer(Properties kafkaConnectionProperties) {
+		return consumerProvider.apply(kafkaConnectionProperties);
 	}
 
     @Override
@@ -108,7 +110,7 @@ public class KafkaLookupService implements EventStreamingSystemService {
 
         Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 
-        try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
+        try (Consumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
             List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
             if (partitions == null) {
 				logger.info("getTopicPartitionCount() topic was not found found -topicName: {}", topicName);
@@ -147,7 +149,7 @@ public class KafkaLookupService implements EventStreamingSystemService {
 		String topicName = kafkaConsumerConfigDTO.getTopicName();
 		Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 		// Get Kafka consumer
-		try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
+		try (Consumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
 			// Construct partition list for querying the offsets
 			List<TopicPartition> topicPartitionList =
 					activePartitions
@@ -279,7 +281,7 @@ public class KafkaLookupService implements EventStreamingSystemService {
 
         Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 
-        try (KafkaConsumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
+        try (Consumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
             Map<String, List<PartitionInfo>> topicPartitionMap = consumer.listTopics();
             List<String> topics = new ArrayList<>(topicPartitionMap.keySet());
             Collections.sort(topics);
@@ -303,5 +305,4 @@ public class KafkaLookupService implements EventStreamingSystemService {
             throw new InvalidKafkaConfigException(errorMessage);
         }
     }
-
 }
