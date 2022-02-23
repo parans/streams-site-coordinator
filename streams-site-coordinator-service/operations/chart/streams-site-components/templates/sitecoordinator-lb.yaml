@@ -1,0 +1,21 @@
+{{- if .Values.l4LoadBalancer.enabled }}
+
+## TCP/L4 load balancer, mostly used for dev purpose to connect site coordinator to management 
+## plane.
+apiVersion: v1
+kind: Service
+metadata:
+  name: site-coordinator-loadbalancer
+  labels:
+    app: streaming
+spec:
+  type: LoadBalancer
+  ports:
+  - protocol: TCP
+    port: 443
+    targetPort: 8443
+    name: https
+  selector:
+    app: site-coordinator
+
+{{- end }}

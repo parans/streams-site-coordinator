@@ -1,0 +1,54 @@
+# Default values for streams-site-components.
+
+global:
+  imagePullPolicy: IfNotPresent
+  awsSecretsManagerEnabled: "false"
+
+siteCoordinator:
+  imagePath: gcr.io/vantage-streams-dev/streams-site-coordinator@sha256
+  imageTag: b8e045130ff1e4d56e56b46d6726d895b4165a7f476546e5bf86f4508bc4fd5e
+  profileName: "preprod"
+  bootstrapEnabled: "false"
+  managementPlaneEnabled: "false"
+  orchestrationPlatform: "VRA"
+  replicas: 1
+  # Resources allowed to be consumed by site coordinator.
+  resources:
+    # requests define the required resources dedicated to  site coordinator..
+    requests:
+      # memory defines the memory required by site coordinator..
+      memory: 2G
+      # cpu defines the CPU required by site coordinator.
+      cpu: 2
+    # limits define the additional resources the site coordinator can utilize when
+    # needed and available
+    limits:
+      # cpu site coordinator is limited to
+      cpu: 2
+      # memory site coordinator is limited to
+      memory: 4G
+  terminationMessagePath: /dev/termination-log
+  terminationMessagePolicy: File
+  restartPolicy: Always
+  terminationGracePeriodSeconds: 30
+
+# Secrets values that can be override during installation.
+# Will be deleted when we enable secrets manager.    
+secrets:
+  sslKeyStorePassword: ""
+  userName: ""
+  userPassword: ""
+  userPasswordEncoded: ""
+  jwtServiceUserClientId: ""
+  jwtServiceUserClientSecret: ""
+  streamsCustomerId: ""
+  streamsServiceUserCustomerId: ""
+
+# Enables L4 load balancing if enabled
+l4LoadBalancer:
+  enabled: false
+
+# runs ubuntu pod in the same namespace as site coordinator
+ubuntu:
+  enabled: true
+

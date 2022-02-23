@@ -1,0 +1,19 @@
+{{- if .Values.ubuntu.enabled }}
+
+## this is a container to help in debugging
+## will be removed in future
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ubuntu
+  labels:
+    app: ubuntu
+spec:
+  containers:
+  - name: ubuntu
+    image: ubuntu:latest
+    command: ["/bin/sleep", "3650d"]
+    imagePullPolicy: IfNotPresent
+  restartPolicy: Always
+
+  {{- end }}

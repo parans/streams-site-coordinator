@@ -1,0 +1,65 @@
+# This is site coordinator that is deployed. It uses stateful sets because 
+# it gets same network identity and same name in the logs. 
+# makes debugging easier
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: site-coordinator
+  labels:
+    app: site-coordinator
+spec:
+  serviceName: "site-coordinator"
+  selector:
+    matchLabels:
+      app: site-coordinator
+  replicas: {{ .Values.siteCoordinator.replicas }}
+  template:
+    metadata:
+      labels:
+        app: site-coordinator
+    spec:
+      containers:
+      - image: {{ .Values.siteCoordinator.imagePath }}:{{ .Values.siteCoordinator.imageTag }}
+        imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+        name: site-coordinator
+        env:
+        - name: "AWS_SECRETSMANAGER_ENABLED"
+          value: "{{ .Values.global.awsSecretsManagerEnabled }}"
+        - name: "SPRING_PROFILES_ACTIVE"
+          value: "{{ .Values.siteCoordinator.profileName }}"
+        - name: "SITE-COORDINATOR_SITE_BOOTSTRAP_ENABLED"
+          value: "{{ .Values.siteCoordinator.bootstrapEnabled }}"
+        - name: "SITE-COORDINATOR_MANAGEMENTPLANE_ENABLED"
+          value: "{{ .Values.siteCoordinator.managementPlaneEnabled }}"
+        - name: "SITE-COORDINATOR_STREAM_ORCHESTRATOR_PLATFORM"
+          value: "{{ .Values.siteCoordinator.orchestrationPlatform }}"
+        - name: "SERVER_SSL_KEY-STORE-PASSWORD"
+          value: "{{ .Values.secrets.sslKeyStorePassword }}"
+        - name: "SERVICE_USER_NAME"
+          value: "{{ .Values.secrets.userName }}"
+        - name: "SERVICE_USER_PASSWORD"
+          value: "{{ .Values.secrets.userPassword }}"
+        - name: "SERVICE_USER_PASSWORD_ENCODED"
+          value: "{{ .Values.secrets.userPasswordEncoded }} "
+        - name: "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT.SERVICE-USER_CLIENT-ID"
+          value: "{{ .Values.secrets.jwtServiceUserClientId }}"
+        - name: "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_SERVICE-USER_CLIENT-SECRET"
+          value: "{{ .Values.secrets.jwtServiceUserClientSecret }}"
+        - name: "STREAMS_CUSTOMER-ID"
+          value: "{{ .Values.secrets.streamsCustomerId }}"
+        - name: "VALID_STREAM_SERVICE-USER_CUSTOMER-ID"
+          value: "{{ .Values.secrets.streamsServiceUserCustomerId }}"
+        ports:
+        - containerPort: 8443
+          name: https
+        resources:
+          limits:
+            cpu: {{ .Values.siteCoordinator.resources.limits.cpu }}
+            memory: {{ .Values.siteCoordinator.resources.limits.memory }}
+          requests:
+            cpu: {{ .Values.siteCoordinator.resources.requests.cpu }}
+            memory: {{ .Values.siteCoordinator.resources.requests.memory }}
+        terminationMessagePath: {{ .Values.siteCoordinator.terminationMessagePath }}
+        terminationMessagePolicy: {{ .Values.siteCoordinator.terminationMessagePolicy }}
+      restartPolicy: {{ .Values.siteCoordinator.restartPolicy }}
+      terminationGracePeriodSeconds: {{ .Values.siteCoordinator.terminationGracePeriodSeconds }}

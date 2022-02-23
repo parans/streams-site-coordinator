@@ -1,0 +1,15 @@
+# Service provides a single port for the application to be accessed 
+# irrespective of changes in the underlying pod.
+apiVersion: v1
+kind: Service
+metadata:
+  name: site-coordinator
+  labels:
+    app: streaming
+spec:
+  ports:
+  - port: 8443
+    name: https
+  clusterIP: None
+  selector:
+    app: site-coordinator
