@@ -3,6 +3,9 @@
 global:
   imagePullPolicy: IfNotPresent
   awsSecretsManagerEnabled: "false"
+  # Zone where the site components will be deployed.
+  # this must be same as that of teradata database.
+  zone: null
 
 siteCoordinator:
   imagePath: gcr.io/vantage-streams-dev/streams-site-coordinator@sha256
@@ -51,4 +54,3 @@ l4LoadBalancer:
 # runs ubuntu pod in the same namespace as site coordinator
 ubuntu:
   enabled: true
-
