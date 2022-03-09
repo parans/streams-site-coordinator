@@ -5,6 +5,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
+import com.teradata.streams.sitecoordinator.models.Worker;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.text.MessageFormat;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -35,9 +37,8 @@ public class SiteManagerImpl implements SiteManager {
         this.streamByStreamIdMap = new ConcurrentHashMap<>();
     }
 
-
     @Override
-    public void registerStream(Stream stream) throws DuplicateStreamActionRequestException {
+    public void registerStream(Stream stream) {
         String streamId = stream.getId();
         logger.info("registerStream() Begin - streamId: {}", streamId);
 
@@ -58,7 +59,6 @@ public class SiteManagerImpl implements SiteManager {
         // Add stream to map
         streamByStreamIdMap.put(streamId, stream);
         logger.info("registerStream() end - streamId: {} added to the map", streamId);
-
     }
 
     @Override
@@ -137,5 +137,15 @@ public class SiteManagerImpl implements SiteManager {
                     stream.getStreamStatus().getCurrentState(), StreamStatus.STATE.RESET);
             throw new InvalidStreamStateException("Stream state is invalid, expected state RESET but was " + stream.getStreamStatus().getCurrentState());
         }
+    }
+
+    @Override
+    public List<Worker> getWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException {
+        return workerManager.getActiveWorkers(streamId);
+    }
+
+    @Override
+    public void overProvisionWorkers(String streamId, int additionalWorkers) throws InvalidConfigException {
+        workerManager.overProvisionWorkers(streamId, additionalWorkers);
     }
 }

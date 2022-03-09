@@ -9,10 +9,7 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidStateException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.*;
-import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
-import com.teradata.streams.sitecoordinator.services.SiteManager;
-import com.teradata.streams.sitecoordinator.services.StreamManager;
-import com.teradata.streams.sitecoordinator.services.WorkerManager;
+import com.teradata.streams.sitecoordinator.services.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,7 +25,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-
 
 @Service
 public class WorkerManagerImpl implements WorkerManager {
@@ -250,7 +246,7 @@ public class WorkerManagerImpl implements WorkerManager {
     }
 
     @Override
-    public void registerIngestWorkers(String streamId) throws InvalidStreamStateException ,InvalidConfigException {
+    public void registerIngestWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException {
         logger.debug("registerIngestWorkers() begin - streamId: {}", streamId);
         //Get stream - implicitly checks stream exists
         Stream stream = siteManager.getStream(streamId);
@@ -291,6 +287,7 @@ public class WorkerManagerImpl implements WorkerManager {
                 streamId, workerSystemId);
             throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
         }
+
         try {
             worker.bind(workerSystemId);
         } catch (IllegalStateException exp) {
@@ -305,11 +302,14 @@ public class WorkerManagerImpl implements WorkerManager {
     public IngestWorkerAction fetchConfig(String streamId, String workerSystemId) throws InvalidConfigException {
         logger.debug("fetchConfig() Begin - streamId: {},workerSystemId: {}", streamId, workerSystemId);
         Stream stream = siteManager.getStream(streamId);
+
+        // let stream-manager know that a new worker came online (and unblock anyone waiting for this event, if any)
+        streamManager.onNewWorker(streamId, workerSystemId);
+
         Worker worker = bindToWorker(streamId, workerSystemId);
         IngestWorkerConsumeAction ingestWorkerConsumeAction = IngestWorkerConsumeAction.from(stream, worker.getId());
         return ingestWorkerConsumeAction;
     }
-
 
     public void checkWorkerHealth() {
         // Loop through all the workers and if a worker has a last update older than 1 minute then mark it offline
@@ -324,7 +324,7 @@ public class WorkerManagerImpl implements WorkerManager {
                         String workerId = workerEntry.getKey();
                         logger.trace("Checking worker health for streamId: {}, workerId: {}", streamId, workerId);
                         // if worker did not ping Site coordinator with in workerActiveCheckIntervalMinutes
-                        if (workerEntry.getValue().getWorkerStatus().getState().equals(WorkerStatus.STATE.ONLINE)
+                        if (workerEntry.getValue().getWorkerStatus().getState() == WorkerStatus.STATE.ONLINE
                         && workerEntry.getValue().getWorkerStatus().markOfflineIfNotUpdatedSince(inactiveIfNotUpdatedSince)) {
                             String workerSystemId = workerEntry.getValue().getWorkerSystemId();
                             streamManager.destroyIngestWorkerInstance(streamId,workerSystemId);
@@ -340,7 +340,7 @@ public class WorkerManagerImpl implements WorkerManager {
      * 3. If all workers have picked up the action, then reset is successful
      */
     public void reconfigureWorkers(Stream stream) throws InvalidStreamStateException, InvalidConfigException {
-        if(!stream.getStreamStatus().getCurrentState().get().equals(StreamStatus.STATE.RESET)) {
+        if(stream.getStreamStatus().getCurrentState().get() != StreamStatus.STATE.RESET) {
             throw new InvalidStreamStateException("Stream state invalid, streamId:"
                     + stream.getId() + ", expected: RESET" + ", current:" + stream.getStreamStatus().getCurrentState().get());
         }
@@ -387,5 +387,33 @@ public class WorkerManagerImpl implements WorkerManager {
             throw new InvalidStreamStateException("Stream reset not successful for stream:" + stream.getId());
         }
         logger.debug("resetWorkers() completed - streamId: {}",stream.getId());
+    }
+
+    // this method will expand the number of available placeholders for workers to allow them to "sign-in"
+    @Override
+    public void overProvisionWorkers(String streamId, int additionalWorkers) throws InvalidConfigException {
+        logger.debug("overProvisionWorkers(): stream: {}, adding {} workers", streamId, additionalWorkers);
+        if (additionalWorkers <= 0) {
+            return;
+        }
+
+        Map<String, Worker> ingestWorkerByWorkerIdMap = workersByWorkerIdMapByStreamIdMap.get(streamId);
+        if (ingestWorkerByWorkerIdMap == null) {
+            logger.debug("overProvisionWorkers(): stream {} is not provisioned yet", streamId);
+            return;
+        }
+
+        int index = ingestWorkerByWorkerIdMap.size();
+        for (int i = 0; i < additionalWorkers; i++) {
+            // find unique/nonexisting name
+            while (ingestWorkerByWorkerIdMap.containsKey("worker"+index)) {
+                // skip the names that already exist
+                index++;
+            }
+
+            String workerId = "worker"+index;
+            ingestWorkerByWorkerIdMap.put(workerId, new WorkerResource(workerId));
+            logger.debug("overProvisionWorkers(): stream {}, added new worker {}", streamId, workerId);
+        }
     }
 }

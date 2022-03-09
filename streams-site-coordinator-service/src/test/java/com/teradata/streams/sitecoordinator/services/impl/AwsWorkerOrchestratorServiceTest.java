@@ -5,9 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 
-import java.util.Arrays;
-import java.util.LinkedList;
-import java.util.List;
+import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -1047,11 +1045,11 @@ public class AwsWorkerOrchestratorServiceTest {
     void testServiceNotFoundExceptionWhenUpdatingServiceStopsGracefully() throws WorkerOrchestratorException {
         Stream stream = Mockito.mock(Stream.class);
         when(stream.getId()).thenReturn("notFound");
+        when(idGenerator.generate()).thenReturn("abcd");
 
         UpdateServiceRequest updateServiceRequest = UpdateServiceRequest.builder().cluster("")
                 .desiredCount(0).service("notFound").build();
-        when(amazonEcs.updateService(updateServiceRequest))
-                .thenThrow(ServiceNotFoundException.class);
+        when(amazonEcs.updateService(any(UpdateServiceRequest.class))).thenThrow(ServiceNotFoundException.class);
 
         StreamStatus status = Mockito.mock(StreamStatus.class);
         AtomicReference<StreamStatus.STATE> state = Mockito.mock(AtomicReference.class);
@@ -1094,5 +1092,84 @@ public class AwsWorkerOrchestratorServiceTest {
         when(status.getCurrentState()).thenReturn(state);
 
         assertDoesNotThrow(() -> orchestrator.destroyWorkers(stream));
+    }
+
+    @Test
+    void test_UpdateWorkers() throws WorkerTimedWaitException, WorkerOrchestratorException, StreamIdempotencyException {
+        SdkHttpResponse sdkHttpMetadata = Mockito.mock(SdkHttpResponse.class);
+        StopTaskResponse stopTaskResult = (StopTaskResponse) StopTaskResponse.builder()
+                .sdkHttpResponse(sdkHttpMetadata)
+                .build();
+        when(sdkHttpMetadata.statusCode()).thenReturn(HttpStatus.SC_OK);
+        when(amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
+
+        Stream stream = Mockito.mock(Stream.class);
+
+        when(stream.getId()).thenReturn("stream12345");
+        when(idGenerator.generate()).thenReturn("abcd");
+
+        UpdateServiceResponse updateServiceResult = Mockito.mock(UpdateServiceResponse.class);
+
+        when(amazonEcs.updateService(any(UpdateServiceRequest.class))).thenReturn(updateServiceResult);
+        SdkHttpResponse response = new SdkHttpResponse() {
+            @Override
+            public Optional<String> statusText() {
+                return Optional.empty();
+            }
+
+            @Override
+            public int statusCode() {
+                return HttpStatus.SC_OK;
+            }
+
+            @Override
+            public Map<String, List<String>> headers() {
+                return null;
+            }
+
+            @Override
+            public Builder toBuilder() {
+                return null;
+            }
+        };
+        when(updateServiceResult.sdkHttpResponse()).thenReturn(response);
+
+        orchestrator.updateWorkers(stream,7);
+
+        // should throw on bad status return
+        response = new SdkHttpResponse() {
+            @Override
+            public Optional<String> statusText() {
+                return Optional.empty();
+            }
+
+            @Override
+            public int statusCode() {
+                return HttpStatus.SC_BAD_REQUEST;   // <====== this is waht changed
+            }
+
+            @Override
+            public Map<String, List<String>> headers() {
+                return null;
+            }
+
+            @Override
+            public Builder toBuilder() {
+                return null;
+            }
+        };
+        when(updateServiceResult.sdkHttpResponse()).thenReturn(response);
+
+        assertThrows(WorkerOrchestratorException.class,
+                () -> orchestrator.updateWorkers(stream,7));
+
+        // catch ServerException -> return WorkerOrchestratorException
+        doThrow(ServerException.class)
+                .when(amazonEcs)
+                .updateService(any(UpdateServiceRequest.class));
+
+        when(sdkHttpMetadata.statusCode()).thenReturn(HttpStatus.SC_OK);
+        assertThrows(WorkerOrchestratorException.class,
+                () -> orchestrator.updateWorkers(stream,7));
     }
 }

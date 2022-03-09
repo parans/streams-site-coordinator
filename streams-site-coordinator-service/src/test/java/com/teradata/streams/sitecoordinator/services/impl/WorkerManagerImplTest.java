@@ -417,4 +417,8 @@ class WorkerManagerImplTest {
 		assertDoesNotThrow(() -> workerManager.unregisterIngestWorkers(stream.getId()));
 	}
 
+	@Test
+	void test_overProvisionWorkers() throws IOException, InvalidConfigException {
+		assertDoesNotThrow(() -> workerManager.overProvisionWorkers("does not matter", 0));
+	}
 }

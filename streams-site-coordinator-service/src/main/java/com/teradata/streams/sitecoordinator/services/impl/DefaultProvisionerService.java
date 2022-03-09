@@ -34,7 +34,7 @@ public class DefaultProvisionerService implements ProvisionerService {
 		List<String> workers = new LinkedList<>();
 		int workerCount = throughputScheme.numberOfWorkers(partitionCount);
 		if(workerCount <= 0) {
-			logger.error("Worker count is less then or equal to 0 for configuration - streamId: {}, Total num partitions: {}",
+			logger.error("Worker count is less than or equal to 0 for configuration - streamId: {}, Total num partitions: {}",
 				streamId, partitionCount);
 			throw new InvalidConfigException(MessageFormat.format(
 				ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, "(START)"));

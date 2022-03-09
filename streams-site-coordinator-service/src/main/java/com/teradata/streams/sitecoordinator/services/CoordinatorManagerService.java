@@ -13,14 +13,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
  */
 public interface CoordinatorManagerService {
     
-    /**
-     * Reports the stream status to the management plane
-     * @param stream
-     * @throws URISyntaxException
-     * @throws IOException
-     * @throws InterruptedException
-     */
-    void reportStreamStatus(Stream stream) throws CoordinatorManagerException;
+     void reportStreamStatus(Stream stream) throws CoordinatorManagerException;
 
     /**
      * Sends stream offsets to the Management plane

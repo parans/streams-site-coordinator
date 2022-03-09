@@ -4,11 +4,10 @@ import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamConfigChangeRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
-import com.teradata.streams.sitecoordinator.models.Stream;
-import com.teradata.streams.sitecoordinator.models.StreamResource;
-import com.teradata.streams.sitecoordinator.models.StreamStatus;
+import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
@@ -36,11 +35,11 @@ import java.text.MessageFormat;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -123,7 +122,6 @@ class StreamManagerImplTest {
 		verify(mockScheduledExecutorService, times(0)).submitTask(any(Runnable.class));
 	}
 
-
 	@Test
 	void testStartStreamSequence() throws IOException, InvalidConfigException, WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
@@ -147,7 +145,6 @@ class StreamManagerImplTest {
 		verify(spyWorkerOrchestratorService, times(1)).spawnWorkers(any());
 		verify(spySiteManager, times(1)).registerIngestWorkers(any());
 	}
-
 
 	@Test
 	void testStartStreamSequence_databaseIngestSchedulerThrowsException_shouldInvalidateStreamsAndWorkers() throws IOException,
@@ -174,7 +171,6 @@ class StreamManagerImplTest {
 		// verify
 		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
 		verify(spySiteManager, times(1)).invalidateStreamAndWorkers(any());
-
 	}
 
 	@Test
@@ -204,7 +200,6 @@ class StreamManagerImplTest {
 		// verify
 		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
 		verify(spySiteManager, times(0)).invalidateStreamAndWorkers(any());
-
 	}
 
 	@Test
@@ -241,7 +236,6 @@ class StreamManagerImplTest {
 		assertThrows(ResourceNotFoundException.class,()->{
 			siteManager.getStream(startStreamRequestDTO.getStreamId());
 		});
-
 	}
 
 	@Test
@@ -491,5 +485,62 @@ class StreamManagerImplTest {
 
 		streamManager.configureStreams(config);
 		assertEquals(null, config.getStreams());
+	}
+
+	@Test
+	void testConfigureStreams() throws InvalidConfigException, IOException, WorkerOrchestratorException, WorkerTimedWaitException, CoordinatorManagerException {
+		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
+		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
+
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		String streamId = startStreamRequestDTO.getStreamId();
+
+		StreamingConfigDTO config = new StreamingConfigDTO();
+		config.setScalerID("unit.test.001");
+		config.setConfiguration("none");
+		config.setTracker("00000000");
+
+		HashMap<String, StreamConfigChangeRequestDTO> streams = new HashMap<>();
+		{
+			StreamConfigChangeRequestDTO one = new StreamConfigChangeRequestDTO();
+			one.setStreamId(streamId);
+			one.setOperation(StreamConfigChangeRequestDTO.ConfigChangeType.SCALE_IN);
+			one.setVersion("eee");
+			one.setTarget(12345);
+			one.setReason("unit testing");
+			streams.put(streamId, one);
+		}
+
+		config.setStreams(streams);
+
+		Stream stream = new StreamResource(startStreamRequestDTO);
+		siteManager.registerStream(stream);
+		streamManager.startStreamSequence(stream);
+		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
+
+		// change the number of partiotions
+		StreamAllocationPlan plan = new StreamAllocationPlan("demostream", 12, 1,
+				new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(1)));
+		stream.setStreamAllocationPlan(plan);
+
+		streamManager.configureStreams(config);
+		assertEquals(1, config.getStreams().size());
+
+		config.getStreams().get(streamId).setTarget(0);
+		assertDoesNotThrow(() -> streamManager.configureStreams(config));
+
+		siteManager.invalidateStreamAndWorkers(streamId);
+		assertDoesNotThrow(() -> streamManager.configureStreams(config));
+
+		streamManager.stopStreamSequence(stream);
+	}
+
+	@Test
+	void testOnNewWorker() throws InvalidConfigException, IOException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		String streamId = startStreamRequestDTO.getStreamId();
+
+		streamManager.onNewWorker(streamId, "fake-system-id");
+		assertFalse(false);
 	}
 }

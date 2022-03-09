@@ -10,7 +10,8 @@ import javax.validation.constraints.NotNull;
 public class ThroughputConfigDTO {
 
     public enum ThroughputScheme {
-        MANUAL, AUTO
+        MANUAL,
+        AUTO
     }
 
     public enum ProvisioningModel {

@@ -29,8 +29,10 @@ public class DefaultStreamAllocationStrategy implements StreamAllocationStrategy
         }
         List<String> partitions = new LinkedList<>();
         int idx = workerIds.indexOf(workerId);
-        for (int i = idx * limit; i < partitionList.size() && i < (idx * limit) + limit; i++) {
-            partitions.add(partitionList.get(i));
+        if (idx >= 0) { // this check is to allow return af an empty list for "unknown" workers
+            for (int i = idx * limit; i < partitionList.size() && i < (idx * limit) + limit; i++) {
+                partitions.add(partitionList.get(i));
+            }
         }
         return partitions;
     }

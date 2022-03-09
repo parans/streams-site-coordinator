@@ -4,8 +4,10 @@ import com.teradata.streams.sitecoordinator.exceptions.DuplicateStreamActionRequ
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.Worker;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Provides interface for APIs to interact with Streams
@@ -15,16 +17,13 @@ import java.util.Collection;
 public interface SiteManager {
 
     /**
-     *
      * Registers a stream with the site manager.
      *
      * @param stream  New Stream
-     * @throws DuplicateStreamActionRequestException when the stream is already registered.
      */
-    void registerStream(Stream stream) throws DuplicateStreamActionRequestException;
+    void registerStream(Stream stream);
 
     /**
-     *
      * Registers Ingest workers with Worker manager for the stream.
      *
      * @param stream  New Stream
@@ -33,8 +32,6 @@ public interface SiteManager {
      */
     void registerIngestWorkers(Stream stream) throws InvalidConfigException ;
 
-
-
     /**
      * Unregisters the stream from the Site Manager
      * Unregister Ingest workers from Worker manager;
@@ -42,7 +39,6 @@ public interface SiteManager {
      * @param streamId Unique Stream Id
      */
     void invalidateStreamAndWorkers(String streamId) ;
-
 
     /**
      *
@@ -69,4 +65,19 @@ public interface SiteManager {
      */
     void reconfigureStream(Stream stream) throws InvalidStreamStateException, InvalidConfigException;
 
+    /**
+     * Return list of workers associated with givenstream
+     * @param streamId
+     * @throws InvalidStreamStateException
+     * @throws InvalidConfigException
+     */
+    List<Worker> getWorkers(String streamId) throws InvalidStreamStateException, InvalidConfigException;
+
+    /**
+     * Method allocated necessary space to accommodate additional workers
+     * @param streamId
+     * @param additionalWorkers
+     * @throws InvalidConfigException
+     */
+    void overProvisionWorkers(String streamId, int additionalWorkers) throws InvalidConfigException;
 }

@@ -19,7 +19,7 @@ public interface StreamManager {
      * Provision stream resources and schedule stream actions.
      * @param startStreamRequestDTO Start Stream Config
      */
-    void startStream( StartStreamRequestDTO startStreamRequestDTO);
+    void startStream(StartStreamRequestDTO startStreamRequestDTO);
 
 
     /**
@@ -70,4 +70,11 @@ public interface StreamManager {
      * @param streamingConfigDTO Requested changes in Streams Configuration
      */
     void configureStreams(StreamingConfigDTO streamingConfigDTO);
+
+    /**
+     * Performs association between stream-if and worker.
+     * @param streamId Requested changes in Streams Configuration
+     * @param workerSystemId Requested changes in Streams Configuration
+     */
+    void onNewWorker(String streamId, String workerSystemId);
 }

@@ -4,6 +4,7 @@ import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.GetStreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.StreamConfigChangeRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
@@ -19,16 +20,22 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import javax.annotation.PostConstruct;
 import java.text.MessageFormat;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 @Service
 public class StreamManagerImpl implements StreamManager {
     private static final Logger logger = LoggerFactory.getLogger(StreamManagerImpl.class);
+    private static final int MAXIMUM_WORKERS_PER_STREAM = 30;
 
     @Value("${site-coordinator.stream.connectionFailureThresholdCount:3}")
     private long connectionFailureThresholdCount;
@@ -41,6 +48,9 @@ public class StreamManagerImpl implements StreamManager {
 
     @Value("${site-coordinator.stream.retryableIngestErrorThresholdCountThreshold:3}")
     private long retryableIngestFailureThresholdCountThreshold;
+
+    @Value("${site-coordinator.stream.maxAutoscaleThreadPoolSize:5}")
+    private int maxAutoscaleThreadPoolSize;
 
     @Autowired
     private StreamValidationService streamValidationService;
@@ -72,9 +82,17 @@ public class StreamManagerImpl implements StreamManager {
     @Autowired
     private StreamMonitor streamMonitor;
 
-
     @Autowired
     private RecordBatchTunerService recordBatchTunerService;
+
+    private Map<String, ScaleOperation> scaleOperationByStreamIdMap;    // map of ongoing scale operations and streams
+    private ExecutorService scaleOperationExecutor;
+
+    @PostConstruct
+    private void init() {
+        this.scaleOperationByStreamIdMap = new ConcurrentHashMap<>();
+        this.scaleOperationExecutor = Executors.newFixedThreadPool(maxAutoscaleThreadPoolSize);
+    }
 
     private void handleWorkerTimedWaitException(Stream stream) {
         try {
@@ -432,6 +450,124 @@ public class StreamManagerImpl implements StreamManager {
 
     @Override
     public void configureStreams(StreamingConfigDTO streamingConfigDTO) {
-        // next: wire up
+        logger.debug("configureStreams(): executing scaling request from {}", streamingConfigDTO.getScalerID());
+        Map<String, StreamConfigChangeRequestDTO> streams = streamingConfigDTO.getStreams();
+        if (streams != null && streams.size() > 0) {
+            for (StreamConfigChangeRequestDTO request : streams.values()) {
+                try {
+                    configureStream(request);
+                } catch (InvalidStreamStateException | InvalidConfigException e) {
+                    logger.error("configureStreams(): failed to configure stream {}: {}", request.getStreamId(), e);
+                }
+            }
+        } else {
+            logger.debug("configureStreams(): request from {} contains zero instructions", streamingConfigDTO.getScalerID());
+        }
+    }
+
+    @Override
+    public void onNewWorker(String streamId, String workerSystemId) {
+        // this is called whenever a new worker comes online... if we are in the middle of autoscaling -> return true
+        synchronized (scaleOperationByStreamIdMap) {
+            ScaleOperation operation = scaleOperationByStreamIdMap.get(streamId);
+            if (operation != null) {
+                logger.debug("onNewWorker(): there ia an active scale-out operation in progress; streamId: {}", streamId);
+                operation.onNewWorkerCheckingIn(workerSystemId);
+            }
+        }
+    }
+
+    // this is call to configure an individual stream based on provided request
+    private void configureStream(StreamConfigChangeRequestDTO streamConfigRequest) throws InvalidConfigException, InvalidStreamStateException {
+        String streamId = streamConfigRequest.getStreamId();
+        logger.debug("configureStream(): streamId: {}", streamId);
+
+        // validate the request
+        if (!siteManager.isStreamExists(streamId)) {
+            logger.error("configureStream(), stream {} does not exist", streamId);
+            return;
+        }
+        Stream stream = this.siteManager.getStream(streamId);
+        int originalWorkersCount = stream.getStreamAllocationPlan().numberOfWorkers();
+        int partitionsCount = stream.getStreamAllocationPlan().getParitionSize();
+        int targetWorkersCount = streamConfigRequest.getTarget();
+        int maximumPossibleWorkers = Math.min(partitionsCount, MAXIMUM_WORKERS_PER_STREAM);
+
+        if (targetWorkersCount > maximumPossibleWorkers) {
+            logger.debug("configureStream(): request for {}, has too many workers: {}, reducing to {}", streamId, targetWorkersCount, maximumPossibleWorkers);
+            targetWorkersCount = maximumPossibleWorkers;
+        }
+        if (targetWorkersCount < 1) {
+            logger.debug("configureStream(): request for {}, has too few workers: {}, setting to 1", streamId, targetWorkersCount);
+            targetWorkersCount = 1;
+        }
+
+        if (targetWorkersCount == originalWorkersCount) {
+            logger.error("configureStream(): request for {}, has noop change: workers: {}", streamId, targetWorkersCount);
+            return;
+        }
+
+        StreamStatus.STATE state = stream.getStreamStatus().getCurrentState().get();
+        if (state != StreamStatus.STATE.DATA_TRANSFER_ACTIVE && state != StreamStatus.STATE.ACTIVE) {
+            logger.error("configureStream(), stream {} is not in active state: {}", streamId, state);
+            return;
+        }
+
+        Map<String, String> workersMap = new HashMap<>();   // map of "Id to systemId" of workers
+        List<Worker> workers = siteManager.getWorkers(streamId);
+        for (Worker worker : workers) {
+            workersMap.put(worker.getId(), worker.getWorkerSystemId());
+        }
+
+        ScaleOperation operation;
+        synchronized (scaleOperationByStreamIdMap) {
+            if (scaleOperationByStreamIdMap.containsKey(streamId)) {
+                // this is a guard against secondary scaling request (while the first one still in progress)
+                logger.error("configureStream(), stream {} is already being scaled in/out", streamId);
+                return;
+            }
+
+            operation = new ScaleOperation.ScaleOperationBuilder()
+                    .stream(stream)
+                    .streamId(streamId)
+                    .originalWorkersCount(originalWorkersCount)
+                    .partitionsCount(partitionsCount)
+                    .partitions(getPartitionList(stream))
+                    .workersMap(workersMap)
+                    .targetWorkersCount(targetWorkersCount)
+                    .streamConfigChangeRequestDTO(streamConfigRequest)
+                    .workerOrchestratorService(workerOrchestratorService)
+                    .siteManager(siteManager)
+                    .build();
+
+            scaleOperationByStreamIdMap.put(streamId, operation);
+        }
+        runScaleOperationAsync(operation);
+    }
+
+    private List<String> getPartitionList(Stream stream) throws InvalidConfigException {
+        EventStreamingSystemService eventStreamingSystemService = eventStreamingSystemServiceFactory.get(stream.getSourceConfig().getSystemType());
+        return eventStreamingSystemService.getTopicPartitionList(stream.getSourceConfig());
+    }
+
+    private void runScaleOperationAsync(ScaleOperation state) {
+        Callable<Boolean> scaleOperation = () -> {
+            try {
+                logger.debug("runScaleOperationAsync(): scaling stream {}", state.getStreamId());
+                state.scaleSequence();
+                logger.debug("runScaleOperationAsync(): scaled stream {}", state.getStreamId());
+            } catch (InvalidStreamStateException | InvalidConfigException e) {
+                logger.error("runScaleOperationAsync(): failed to scale stream {}: {}", state.getStreamId(), e);
+            } finally {
+                logger.debug("runScaleOperationAsync(): removing stream {} from map of ongoing scale operations", state.getStreamId());
+                synchronized (scaleOperationByStreamIdMap) {
+                    // remove scale operatin from list of ongoing scale tasks
+                    scaleOperationByStreamIdMap.remove(state.getStreamId());
+                }
+            }
+            return true;
+        };
+        logger.trace("runScaleOperationAsync(): about to launch scaling stream operation {}", state.getStreamId());
+        scaleOperationExecutor.submit(scaleOperation);
     }
 }

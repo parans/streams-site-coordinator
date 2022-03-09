@@ -53,11 +53,11 @@ public class WorkerResource implements Worker {
 
     @Override
     public void bind(String workerSystemId) {
-        this.workerSystemId = workerSystemId;
         if (!this.workerStatus.compareAndSetState(WorkerStatus.STATE.NEW, WorkerStatus.STATE.BOUND)
         && !this.workerStatus.compareAndSetState(WorkerStatus.STATE.OFFLINE, WorkerStatus.STATE.BOUND)) {
             throw new IllegalStateException("Could transition worker state to BOUND, worker already bound");
         }
+        this.workerSystemId = workerSystemId;
     }
 
     @Override

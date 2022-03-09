@@ -730,4 +730,29 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
             throw new WorkerOrchestratorException(e.getMessage(), e);
         }
     }
+
+    @Override
+    public void updateWorkers(Stream stream, int targetCount) throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
+        logger.debug("updateWorkers(): streamId: {}, targetCount: {}", stream.getId(), targetCount);
+        String streamId = stream.getId();
+        UpdateServiceRequest req = UpdateServiceRequest.builder()
+                .cluster(awsWorkerOrchestratorConfiguration.getEcsCluster())
+                .desiredCount(targetCount)
+                .service(serviceName(streamId))
+                .build();
+
+        try {
+            UpdateServiceResponse updateResult = ecs.updateService(req);
+            int statusCode = updateResult.sdkHttpResponse().statusCode();
+            if (statusCode != HttpStatus.SC_OK) {
+                logger.error("Service could not be updated, streamId: {}, statusCode: {}, result: {}", streamId,
+                        statusCode, updateResult.sdkHttpResponse());
+                throw new WorkerOrchestratorException("Service could not be updated, code:" + statusCode);
+            }
+            logger.debug("Service updated, streamId: {}, {}", streamId, targetCount);
+        } catch (ServerException | ClientException | ServiceNotActiveException | ServiceNotFoundException e) {
+            logger.error("Service could not be updated, streamId: {}, error: {}", streamId, e);
+            throw new WorkerOrchestratorException("Service could not be updated");
+        }
+    }
 }

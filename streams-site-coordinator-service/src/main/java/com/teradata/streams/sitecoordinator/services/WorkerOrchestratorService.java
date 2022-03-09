@@ -17,6 +17,15 @@ public interface WorkerOrchestratorService {
     void spawnWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException;
 
     /**
+     * update workers count
+     * @param stream
+     * @param targetCount
+     * @throws WorkerOrchestratorException
+     * @throws WorkerTimedWaitException
+     */
+    void updateWorkers(Stream stream, int targetCount) throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException;
+
+    /**
      * destroy workers, handle implementation details for each platform
      * @param stream
      * @throws WorkerOrchestratorException

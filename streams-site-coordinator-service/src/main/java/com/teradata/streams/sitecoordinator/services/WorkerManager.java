@@ -113,5 +113,13 @@ public interface WorkerManager {
      * @throws InvalidStreamStateException
      * @throws InvalidConfigException
      */
-    public void reconfigureWorkers(Stream stream) throws InvalidStreamStateException, InvalidConfigException;
+    void reconfigureWorkers(Stream stream) throws InvalidStreamStateException, InvalidConfigException;
+
+    /**
+     * Method allocated necessary space to accommodate additional workers
+     * @param streamId
+     * @param additionalWorkers
+     * @throws InvalidConfigException
+     */
+    void overProvisionWorkers(String streamId, int additionalWorkers) throws InvalidConfigException;
 }
