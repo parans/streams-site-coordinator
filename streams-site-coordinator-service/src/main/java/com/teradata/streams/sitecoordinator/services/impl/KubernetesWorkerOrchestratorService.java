@@ -1,0 +1,225 @@
+package com.teradata.streams.sitecoordinator.services.impl;
+
+import com.teradata.streams.sitecoordinator.configurations.KubernetesWorkerOrchestratorConfiguration;
+import com.teradata.streams.sitecoordinator.exceptions.StreamIdempotencyException;
+import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorException;
+import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
+import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
+import io.fabric8.kubernetes.api.model.*;
+import io.fabric8.kubernetes.api.model.apps.Deployment;
+import io.fabric8.kubernetes.api.model.apps.DeploymentBuilder;
+import io.fabric8.kubernetes.client.DefaultKubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.KubernetesClientException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Manages the lifecycle of the Ingest Workers using the Kubernetes API.
+ */
+public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorService {
+    public KubernetesWorkerOrchestratorService(KubernetesClient client) {
+        this.client = client;
+    }
+
+    private static final Logger logger = LoggerFactory.getLogger(KubernetesWorkerOrchestratorService.class);
+
+    public static final String WORKER_PREFIX = "streams-worker";
+
+    @Autowired
+    private KubernetesWorkerOrchestratorConfiguration kubernetesWorkerOrchestratorConfiguration;
+
+    private KubernetesClient client;
+
+
+
+    /**
+     * Creates template for ingest worker k8s deployment definition.
+     * This template holds the various env variables required by the Ingest Worker
+     * @param streamId
+     * @return PodTemplateSpec
+     */
+    public PodTemplateSpec createWorkerPodTemplateSpec(String streamId) {
+        Map<String, String> label = new HashMap<>();
+        label.put("streamId", streamId);
+        return new PodTemplateSpecBuilder()
+                .withSpec(createWorkerPodSpec(streamId))
+                .withNewMetadata()
+                .withLabels(label)
+                .endMetadata()
+                .build();
+    }
+
+    private PodSpec createWorkerPodSpec(String streamId) {
+        EnvVarSource envVarSource = new EnvVarSourceBuilder()
+                .withNewFieldRef()
+                // K8S specific path to retrieve pod name (including unique deployment hash + pod hash)
+                // This is as the WorkerSystemId, this name is unique across pods.
+                .withFieldPath("metadata.name")
+                .endFieldRef()
+                .build();
+
+        return new PodSpecBuilder()
+                .addNewContainer()
+                .withName("ingest-worker")
+                .withImage(kubernetesWorkerOrchestratorConfiguration.getIngestWorkerImageName())
+                // todo make constant or add to property file / match to ECS
+                .withImagePullPolicy("Always")
+
+                .addNewEnv()
+                .withName(SITE_COORDINATOR_URL_ENV)
+                .withValue(kubernetesWorkerOrchestratorConfiguration.getSiteUrl())
+                .endEnv()
+
+                .addNewEnv()
+                .withName(SITE_COORDINATOR_REGION_ENV)
+                .withValue(kubernetesWorkerOrchestratorConfiguration.getRegion())
+                .endEnv()
+
+                .addNewEnv()
+                .withName(STREAM_ID_ENV)
+                .withValue(streamId)
+                .endEnv()
+
+                .addNewEnv()
+                .withName(DEPLOYMENT_PLATFORM)
+                .withValue("K8S")
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_SYNC_PERIOD_ENV)
+                .withValue(Long.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerSyncPeriod()))
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_BYTE_BUFFER_QUEUE_SIZE_ENV)
+                .withValue(Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerByteBufferQueueSize()))
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_FETCH_CONFIG_RETRIES_ENV)
+                .withValue(Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerFetchConfigRetries()))
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV)
+                .withValue(Long.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerFetchConfigSyncInterval()))
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_BUFFER_SIZING_FACTOR_ENV)
+                .withValue(Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerBufferSizingFactor()))
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_DATADOG_ENABLED)
+                .withValue(Boolean.toString(kubernetesWorkerOrchestratorConfiguration.isWorkerDatadogEnabled()))
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_DATADOG_HOST)
+                .withValue(kubernetesWorkerOrchestratorConfiguration.getWorkerDatadogHost())
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_DATADOG_POLLING_FREQUENCY_MS)
+                .withValue(Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerDatadogPollingFrequencyMs()))
+                .endEnv()
+
+                .addNewEnv()
+                .withName(WORKER_ID_ENV)
+                .withValueFrom(envVarSource)
+                .endEnv()
+
+                .addNewEnv()
+                .withName(STREAMS_CUSTOMER_ID)
+                .withValue(kubernetesWorkerOrchestratorConfiguration.getStreamsCustomerId())
+                .endEnv()
+
+                // todo mount point
+
+                // todo logger
+
+                // todo volumes
+
+                .endContainer()
+                .build();
+    }
+
+    /**
+     * Creates definition and deploys Kubernetes deployment of Ingest Workers.
+     * @param stream
+     * @throws WorkerOrchestratorException
+     * @throws WorkerTimedWaitException
+     * @throws StreamIdempotencyException
+     */
+    @Override
+    public void spawnWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
+//         At the end of orchestrate step update the status of the task in the control
+//         plane to CREATED
+
+        try {
+            Map<String, String> label = new HashMap<>();
+            label.put("streamId", stream.getId());
+
+            String deploymentName = "ingest-workers--" + stream.getId();
+
+            LabelSelector labelSelector = new LabelSelectorBuilder()
+                    .withMatchLabels(label)
+                    .build();
+
+            Deployment deployment = new DeploymentBuilder()
+                    .withNewMetadata()
+                    .withName(deploymentName)
+                    .endMetadata()
+                    .withNewSpec()
+                    .withSelector(labelSelector)
+                    .withReplicas(stream.getStreamAllocationPlan().numberOfWorkers())
+                    .withTemplate(createWorkerPodTemplateSpec(stream.getId()))
+                    .endSpec()
+                    .build();
+
+            deployment = client.apps().deployments().inNamespace(kubernetesWorkerOrchestratorConfiguration.getNamespace()).create(deployment);
+
+            logger.info("Created deployment with name {}", deployment.getMetadata().getName());
+
+        } catch (KubernetesClientException ex) {
+            logger.error("Kubernetes error when attempting to spawn Ingest Workers: {}", ex);
+        }
+    }
+
+    @Override
+    public void updateWorkers(Stream stream, int targetCount) throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
+
+    }
+
+    @Override
+    public void destroyWorkers(Stream stream) throws WorkerOrchestratorException {
+        // Will be implemented in jira STREAMING-2161
+        logger.warn("No workers provisioned in this setup, nop");
+    }
+
+    @Override
+    public void deleteAllWorkers() throws WorkerOrchestratorException {
+        // Will be implemented in jira STREAMING-2161
+        logger.warn("No workers provisioned in this setup, nop");
+    }
+
+    @Override
+    public void destroyWorkerInstance(String streamId, String workerSystemId) {
+        // Will be implemented in jira STREAMING-2161
+        logger.warn("No workers provisioned in this setup, nop");
+    }
+
+    @Override
+    public String getPrivateIpAddress() {
+        // Current placeholder, will be implemented or removed in future
+        logger.warn("No ip address is being returned in this setup, nop");
+        return null;
+    }
+}

@@ -7,7 +7,49 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 
 public interface WorkerOrchestratorService {
-    
+
+
+    public static final String SITE_COORDINATOR_URL_ENV = "SITE_COORDINATOR_URL";
+
+    public static final String STREAM_ID_ENV = "STREAM_ID";
+
+    public static final String WORKER_ID_ENV = "WORKER_ID";
+
+    public static final String WORKER_SYNC_PERIOD_ENV="SYNC_PERIOD";
+
+    public static final String WORKER_BYTE_BUFFER_QUEUE_SIZE_ENV="BYTE_BUFFER_QUEUE_SIZE";
+
+    public static final String WORKER_FETCH_CONFIG_RETRIES_ENV="FETCH_CONFIG_RETRIES";
+
+    public static final String WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV="FETCH_CONFIG_SYNC_INTERVAL";
+
+    public static final String WORKER_BUFFER_SIZING_FACTOR_ENV="BUFFER_SIZING_FACTOR";
+
+    public static final String WORKER_DATADOG_ENABLED = "DATADOG_ENABLED";
+
+    public static final String WORKER_DATADOG_HOST = "DATADOG_HOST";
+
+    public static final String WORKER_DATADOG_POLLING_FREQUENCY_MS = "DATADOG_POLLING_FREQUENCY_MS";
+
+    public static final String DEPLOYMENT_PLATFORM = "DEPLOYMENT_PLATFORM";
+
+    public static final String WORKER_DATADOG_STEP_MS = "DATADOG_STEP_MS";
+
+    public static final String WORKER_DATADOG_TAG_ENV = "DATADOG_TAG_ENV";
+
+    public static final String WORKER_DATADOG_TAG_PROVIDER = "DATADOG_TAG_PROVIDER";
+
+    public static final String WORKER_DATADOG_TAG_SITE_ID = "DATADOG_TAG_SITE_ID";
+
+    public static final String TYPE = "type";
+
+    public static final String WORKER_JAVA_OPTIONS = "JDK_JAVA_OPTIONS";
+
+    public static final String STREAMS_CUSTOMER_ID = "STREAMS_CUSTOMER-ID";
+
+    public static final String SITE_COORDINATOR_REGION_ENV="SITE_COORDINATOR_REGION";
+
+
     /**
      * spawn workers based on {@link StreamAllocationPlan}
      * @param stream

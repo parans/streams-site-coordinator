@@ -8,12 +8,16 @@ global:
   zone: null
 
 siteCoordinator:
-  imagePath: gcr.io/vantage-streams-dev/streams-site-coordinator@sha256
-  imageTag: b8e045130ff1e4d56e56b46d6726d895b4165a7f476546e5bf86f4508bc4fd5e
+  # Temporary image paths and tags
+  imagePath: "gcr.io/vantage-streams-dev/streams-site-coordinator"
+  imageTag: "latest"
+  workerImage: "gcr.io/vantage-streams-dev/streams-ingest-worker:latest"
+  namespace: "streams"
+  siteUrl: "https://site-coordinator:8443"
   profileName: "preprod"
   bootstrapEnabled: "false"
   managementPlaneEnabled: "false"
-  orchestrationPlatform: "VRA"
+  orchestrationPlatform: "K8S"
   replicas: 1
   # Resources allowed to be consumed by site coordinator.
   resources:

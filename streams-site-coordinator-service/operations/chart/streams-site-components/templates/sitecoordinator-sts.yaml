@@ -18,8 +18,8 @@ spec:
       labels:
         app: site-coordinator
     spec:
-      nodeSelector:
-        topology.kubernetes.io/zone: {{ .Values.global.zone }}
+#      nodeSelector:
+#        topology.kubernetes.io/zone: {{ .Values.global.zone }}
       containers:
       - image: {{ .Values.siteCoordinator.imagePath }}:{{ .Values.siteCoordinator.imageTag }}
         imagePullPolicy: {{ .Values.global.imagePullPolicy }}
@@ -35,6 +35,12 @@ spec:
           value: "{{ .Values.siteCoordinator.managementPlaneEnabled }}"
         - name: "SITE-COORDINATOR_STREAM_ORCHESTRATOR_PLATFORM"
           value: "{{ .Values.siteCoordinator.orchestrationPlatform }}"
+        - name: "SITE-COORDINATOR.SITE.URL"
+          value: "{{ .Values.siteCoordinator.siteUrl }}"
+        - name: "SITE-COORDINATOR.SITE.WORKER.IMAGE"
+          value: "{{ .Values.siteCoordinator.workerImage }}"
+        - name: "SITE-COORDINATOR.SITE.WORKER.NAMESPACE"
+          value: "{{ .Values.siteCoordinator.namespace }}"
         - name: "SERVER_SSL_KEY-STORE-PASSWORD"
           value: "{{ .Values.secrets.sslKeyStorePassword }}"
         - name: "SERVICE_USER_NAME"

@@ -5,10 +5,12 @@ import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
 import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.services.impl.KafkaLookupService;
 import com.teradata.streams.sitecoordinator.services.impl.AwsWorkerOrchestratorService;
+import com.teradata.streams.sitecoordinator.services.impl.KubernetesWorkerOrchestratorService;
 import com.teradata.streams.sitecoordinator.services.impl.NoopCoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.impl.CoordinatorManagerServiceImpl;
 import com.teradata.streams.sitecoordinator.services.impl.VraWorkerOrchestratorService;
 import com.teradata.streams.sitecoordinator.services.impl.mock.MockKafkaConsumer;
+import io.fabric8.kubernetes.client.DefaultKubernetesClient;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import software.amazon.awssdk.services.ecs.EcsClient;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
@@ -115,6 +117,19 @@ public class AppConfig {
     @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "AWS")
     public WorkerOrchestratorService awsWorkerOrchestrator() {
         return new AwsWorkerOrchestratorService(EcsClient.create(), new UUIDGenerator());
+    }
+
+    /**
+     * Conditionally initialize Orchestrator service. On a kubernetes setup
+     *  {site-coordinator.stream.orchestrator.platform=K8S}
+     *  This property will be initialized.
+     * @return
+     */
+    @Primary
+    @Bean(name = "kubernetesWorkerOrchestratorService")
+    @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "K8S")
+    public WorkerOrchestratorService kubernetesWorkerOrchestrator() {
+        return new KubernetesWorkerOrchestratorService(new DefaultKubernetesClient());
     }
     
     /**

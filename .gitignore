@@ -70,3 +70,5 @@ cover/
 
 # Generated Release Notes
 CHANGELOG.md
+
+streams-site-coordinator-service/operations/secrets.yaml

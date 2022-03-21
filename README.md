@@ -191,4 +191,19 @@ NOTE: update oauth2 resource server properties to point to the correct SSO envir
 spring.security.oauth2.resourceserver.jwt.issuer-uri = <SSO-URL>
 spring.security.oauth2.resourceserver.jwt.jwk-set-uri = <SSO-URL>/pf/JWKS
 
-  
+
+## Kubernetes deployment on GCP
+Please follow instructions listed in the following wiki page to setup your developer environment.
+https://teraworks.teradata.com/pages/viewpage.action?spaceKey=TDMCLOUD&title=Getting+Started+in+GKE
+
+Use the following command to set default admin roles for cluster. *REQUIRED* step until roles are automatically 
+generated upon provisioning. JIRA:
+```kubectl create clusterrolebinding add-on-cluster-admin --clusterrole=cluster-admin --serviceaccount=<your-namespace>:default```
+
+### Pushing to GCR:
+Build Docker image: ```mvn -P jenkins clean install -Dkeystore.password=changeit -DskipTests```
+
+Tag Docker image: ```docker tag sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:<generated-tag> gcr.io/vantage-streams-dev/<your-image-path>:<your-tag>```
+
+Push Docker image: ```docker push gcr.io/vantage-streams-dev/<your-image-path>:<your-tag>```
+
