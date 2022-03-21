@@ -9,7 +9,6 @@ import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
 import io.fabric8.kubernetes.api.model.*;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.api.model.apps.DeploymentBuilder;
-import io.fabric8.kubernetes.client.DefaultKubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.KubernetesClientException;
 import org.slf4j.Logger;
@@ -23,20 +22,22 @@ import java.util.Map;
  * Manages the lifecycle of the Ingest Workers using the Kubernetes API.
  */
 public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorService {
-    public KubernetesWorkerOrchestratorService(KubernetesClient client) {
-        this.client = client;
-    }
-
+    
     private static final Logger logger = LoggerFactory.getLogger(KubernetesWorkerOrchestratorService.class);
-
     public static final String WORKER_PREFIX = "streams-worker";
+    public static final String WORKER_DEPLOYMENT_NAME = "ingest-workers";
+    public static final String STREAM_ID_LABEL_NAME = "streamId";
 
     @Autowired
     private KubernetesWorkerOrchestratorConfiguration kubernetesWorkerOrchestratorConfiguration;
 
-    private KubernetesClient client;
+    private final KubernetesClient client;
+    private final String namespace;
 
-
+    public KubernetesWorkerOrchestratorService(KubernetesClient client) {
+        this.client = client;
+        this.namespace = client.getNamespace();
+    }
 
     /**
      * Creates template for ingest worker k8s deployment definition.
@@ -46,7 +47,7 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
      */
     public PodTemplateSpec createWorkerPodTemplateSpec(String streamId) {
         Map<String, String> label = new HashMap<>();
-        label.put("streamId", streamId);
+        label.put(STREAM_ID_LABEL_NAME, streamId);
         return new PodTemplateSpecBuilder()
                 .withSpec(createWorkerPodSpec(streamId))
                 .withNewMetadata()
@@ -165,9 +166,9 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
 
         try {
             Map<String, String> label = new HashMap<>();
-            label.put("streamId", stream.getId());
+            label.put(STREAM_ID_LABEL_NAME, stream.getId());
 
-            String deploymentName = "ingest-workers--" + stream.getId();
+            String deploymentName = WORKER_DEPLOYMENT_NAME + "--" + stream.getId();
 
             LabelSelector labelSelector = new LabelSelectorBuilder()
                     .withMatchLabels(label)
@@ -200,20 +201,33 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
 
     @Override
     public void destroyWorkers(Stream stream) throws WorkerOrchestratorException {
-        // Will be implemented in jira STREAMING-2161
-        logger.warn("No workers provisioned in this setup, nop");
+        logger.info("Deleting workers for stream = {}", stream.getId());
+        client.apps().deployments().inNamespace(namespace).list().getItems().stream()
+                .filter(deployment -> {
+                    String deploymentName = deployment.getSpec().getTemplate()
+                            .getMetadata().getLabels().get(STREAM_ID_LABEL_NAME);
+                    return deploymentName.equalsIgnoreCase(stream.getId());
+                })
+                .forEach(deployment -> client.apps().deployments().delete(deployment));
     }
 
     @Override
     public void deleteAllWorkers() throws WorkerOrchestratorException {
-        // Will be implemented in jira STREAMING-2161
-        logger.warn("No workers provisioned in this setup, nop");
+        logger.info("Deleting all workers...");
+        // Iterate over every deployment and delete it if they are worker deployments
+        client.apps().deployments().inNamespace(namespace).list().getItems().stream()
+                .filter(deployment -> {
+                    String deploymentName = deployment.getMetadata().getName().toLowerCase();
+                    return deploymentName.startsWith(WORKER_DEPLOYMENT_NAME);
+                })
+                .forEach(deployment -> client.apps().deployments().delete(deployment));
     }
 
     @Override
     public void destroyWorkerInstance(String streamId, String workerSystemId) {
-        // Will be implemented in jira STREAMING-2161
-        logger.warn("No workers provisioned in this setup, nop");
+        logger.info("Deleting worker={} for stream={}", workerSystemId, streamId);
+        // Find the pod with this name and delete it
+        client.pods().inNamespace(namespace).withName(workerSystemId).delete();
     }
 
     @Override
