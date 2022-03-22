@@ -51,6 +51,10 @@ class ScaleOperation {
         return streamId;
     }
 
+    int getWorkersCount() {
+        return targetWorkersCount;
+    }
+
     void waitForAllNewWorkersToCheckIn() {
         if (!isScalingOut()) {
             return;

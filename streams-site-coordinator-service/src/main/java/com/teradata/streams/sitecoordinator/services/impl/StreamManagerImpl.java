@@ -9,6 +9,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
+import com.teradata.streams.sitecoordinator.services.autoscaler.EventStore;
 import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
 
@@ -159,9 +160,7 @@ public class StreamManagerImpl implements StreamManager {
         startStreamTask = startStreamTimer.wrap(startStreamTask);
         
         siteCoordinatorScheduler.submitTask(startStreamTask);
-
     }
-
 
     void startStreamSequence(Stream stream) throws InvalidConfigException, WorkerOrchestratorException {
         String streamId = stream.getId();
@@ -189,6 +188,8 @@ public class StreamManagerImpl implements StreamManager {
             managementPlane.reportStreamStatus(stream);
             // 9. Let the StreamStatusMonitor know this stream is running
             streamMonitor.registerRunningStream(streamId);
+            // 10. Publish stream state change
+            EventStore.onStreamStart(streamId, activePartitions.size(), stream.getStreamAllocationPlan().numberOfWorkers());
             logger.info("startStreamSequence() completed - streamId: {}", streamId);
         } catch (IngestSchedulerException | CoordinatorManagerException | WorkerTimedWaitException e) {
             // When there is worker timed wait exception destroy worker
@@ -260,6 +261,10 @@ public class StreamManagerImpl implements StreamManager {
         //report status to control plane
         this.managementPlane.reportStreamStatus(stream);
         streamMonitor.removeStreamState(streamId);
+
+        // Publish stream state change
+        EventStore.onStreamStop(streamId);
+
         logger.info("stopStreamAction() completed - streamId: {}", streamId);
     }
 
@@ -561,8 +566,9 @@ public class StreamManagerImpl implements StreamManager {
             } finally {
                 logger.debug("runScaleOperationAsync(): removing stream {} from map of ongoing scale operations", state.getStreamId());
                 synchronized (scaleOperationByStreamIdMap) {
-                    // remove scale operatin from list of ongoing scale tasks
+                    // remove scale operation from list of ongoing scale tasks
                     scaleOperationByStreamIdMap.remove(state.getStreamId());
+                    EventStore.onStreamConfigChange(state.getStreamId(), state.getWorkersCount());
                 }
             }
             return true;

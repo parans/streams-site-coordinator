@@ -1,11 +1,14 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamConfigChangeRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
+import com.teradata.streams.sitecoordinator.models.DefaultStreamAllocationStrategy;
 import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
@@ -28,6 +31,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.util.ReflectionTestUtils;
+import software.amazon.awssdk.services.ecs.model.CreateServiceResponse;
+import software.amazon.awssdk.services.ecs.model.ListTasksResponse;
+import software.amazon.awssdk.services.ecs.model.RegisterTaskDefinitionResponse;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -141,6 +147,13 @@ class ScaleOperationTest {
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
 
+		StreamAllocationPlan plan = stream.getStreamAllocationPlan();
+		assertNotNull(plan);
+		int workers = plan.numberOfWorkers();
+		assertEquals(workers, 1);
+
+		when(spyProvisionerService.provision(any(), anyList())).thenReturn(plan);
+
 		streamManager.startStreamSequence(stream);
 		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
 
@@ -199,6 +212,9 @@ class ScaleOperationTest {
 		Stream stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
+
+		StreamAllocationPlan plan = stream.getStreamAllocationPlan();
+		when(spyProvisionerService.provision(any(), anyList())).thenReturn(plan);
 
 		streamManager.startStreamSequence(stream);
 		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));

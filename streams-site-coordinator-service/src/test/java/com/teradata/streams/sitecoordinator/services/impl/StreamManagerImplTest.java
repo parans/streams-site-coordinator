@@ -136,6 +136,10 @@ class StreamManagerImplTest {
 
 		Stream stream = new StreamResource(startStreamRequestDTO);
 		siteManager.registerStream(stream);
+
+		StreamAllocationPlan plan = MockModels.getInstance().getStreamWithPlan().getStreamAllocationPlan();
+		when(spyProvisionerService.provision(any(), anyList())).thenReturn(plan);
+
 		streamManager.startStreamSequence(stream);
 		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
 

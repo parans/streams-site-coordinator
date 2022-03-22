@@ -5,6 +5,7 @@ import java.util.*;
 
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.IngestQueryStatus;
+import com.teradata.streams.sitecoordinator.services.autoscaler.EventStore;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tag;
@@ -126,6 +127,15 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
 
         // Post ingest metrics
         postIngestMetrics(stream, ingestCount);
+
+        if (success) {
+            EventStore.onStreamPerfData(
+                    streamId,   // what stream
+                    startTime,  // when ingest started
+                    System.currentTimeMillis(), // when ingest finished
+                    stream.getStreamStatus().getBytesExported(),    // how many bytes were ingested
+                    (long) ingestCount);    // how many records were ingested (affected)
+        }
 
         return new IngestQueryStatus(ingestCount, streamRuntimeError, errorString);
     }
