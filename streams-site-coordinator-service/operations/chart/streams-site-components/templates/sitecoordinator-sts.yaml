@@ -39,7 +39,7 @@ spec:
           value: "{{ .Values.siteCoordinator.siteUrl }}"
         - name: "SITE-COORDINATOR.SITE.WORKER.IMAGE"
           value: "{{ .Values.siteCoordinator.workerImage }}"
-        - name: "SITE-COORDINATOR.SITE.WORKER.NAMESPACE"
+        - name: "SITE-COORDINATOR.SITE.KUBERNETES.NAMESPACE"
           value: "{{ .Values.siteCoordinator.namespace }}"
         - name: "SERVER_SSL_KEY-STORE-PASSWORD"
           value: "{{ .Values.secrets.sslKeyStorePassword }}"

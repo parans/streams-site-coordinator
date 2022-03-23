@@ -23,7 +23,7 @@ public class KubernetesWorkerOrchestratorConfiguration {
     @Value("${site-coordinator.site.url:}")
     private String siteUrl;
 
-    @Value("${site-coordinator.site.namespace}")
+    @Value("${site-coordinator.site.kubernetes.namespace:streams}")
     private String namespace;
 
     @Value("${site-coordinator.site.ecsTaskWaitMs:5000}")
