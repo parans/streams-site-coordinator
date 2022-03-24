@@ -101,7 +101,7 @@ public  class TeradataDataTypeUtils {
                 return "BYTEINT";
             
             case "BV":
-                return "BYTE VARYING";
+                return "VARBYTE";
             
             case "CF":
                 return "CHAR";

@@ -199,7 +199,7 @@ public class TeradataDataTypeUtilsTest {
 
         assertEquals("BYTE", TeradataDataTypeUtils.getDataTypeFromDataTypeCode("BF"));
         assertEquals("BYTEINT", TeradataDataTypeUtils.getDataTypeFromDataTypeCode("I1"));
-        assertEquals("BYTE VARYING", TeradataDataTypeUtils.getDataTypeFromDataTypeCode("BV"));
+        assertEquals("VARBYTE", TeradataDataTypeUtils.getDataTypeFromDataTypeCode("BV"));
 
         assertEquals("CHAR", TeradataDataTypeUtils.getDataTypeFromDataTypeCode("CF"));
         assertEquals("VARCHAR", TeradataDataTypeUtils.getDataTypeFromDataTypeCode("CV"));
