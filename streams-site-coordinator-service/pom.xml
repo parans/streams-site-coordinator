@@ -24,7 +24,8 @@
         <kafka.sdk.version>3.0.0</kafka.sdk.version>
         <micrometer.version>1.8.1</micrometer.version>
         <log4j2.version>2.17.1</log4j2.version>
-        <fabric8.version>4.10.3</fabric8.version>
+        <fabric8.version>5.12.1</fabric8.version>
+        <spring.cloud.version>2.3.0</spring.cloud.version>
     </properties>
 
     <dependencyManagement>
@@ -44,9 +45,9 @@
                 <scope>import</scope>
             </dependency>
             <dependency>
-                <groupId>org.springframework.cloud</groupId>
-                <artifactId>spring-cloud-dependencies</artifactId>
-                <version>2020.0.2</version>
+                <groupId>io.awspring.cloud</groupId>
+                <artifactId>spring-cloud-aws</artifactId>
+                <version>${spring.cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
