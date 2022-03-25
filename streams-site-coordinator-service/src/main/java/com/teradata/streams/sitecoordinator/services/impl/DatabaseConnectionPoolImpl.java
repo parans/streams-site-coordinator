@@ -3,6 +3,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.RemovalCause;
+import com.teradata.streams.common.DBConnectionProvider;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;
 import com.teradata.streams.sitecoordinator.exceptions.DBPoolConnectionLimitException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
@@ -14,12 +15,10 @@ import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import org.apache.commons.lang3.NotImplementedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+import org.springframework.core.env.Environment;
 
 import javax.annotation.PostConstruct;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
@@ -27,7 +26,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 
-@Service
 public class DatabaseConnectionPoolImpl implements DBConnectionPool {
     
     private  static  final Logger logger = LoggerFactory.getLogger(DatabaseConnectionPoolImpl.class);
@@ -62,20 +60,26 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
 
     private Cache<String, StreamConnection> connectionByStreamIdMap;
 
-    @Value("${site-coordinator.stream.db.connectionTimeToLiveMinutes:5}")
     private int connectionTimeToLiveMinutes;
-    @Value("${site-coordinator.stream.db.maxConnectionsToPoolCount:20}")
+
     private int maxConnectionsToPoolCount;
     
     private final MeterRegistry meterRegistry;
 
     private ReentrantLock connectionLock;
+
     private volatile int connectionCounter;
 
-    public DatabaseConnectionPoolImpl(MeterRegistry meterRegistry) {
+    private DBConnectionProvider connectionProvider;
+
+    public DatabaseConnectionPoolImpl(MeterRegistry meterRegistry, DBConnectionProvider connectionProvider, Environment env) {
         this.meterRegistry = meterRegistry;
         this.connectionCounter = 0;
+        this.connectionProvider = connectionProvider;
         this.connectionLock = new ReentrantLock(true);
+        this.connectionTimeToLiveMinutes = Integer.parseInt(env.getProperty("site-coordinator.stream.db.connectionTimeToLiveMinutes", "5"));
+        this.maxConnectionsToPoolCount = Integer.parseInt(env.getProperty("site-coordinator.stream.db.maxConnectionsToPoolCount", "20"));
+        init();
     }
 
     @PostConstruct
@@ -177,9 +181,9 @@ public class DatabaseConnectionPoolImpl implements DBConnectionPool {
         Connection connection;
         if (teradataConnectionConfDTO.getLogmech().equalsIgnoreCase("jwt")) {
             //TODO : set a connection timeout
-            connection = DriverManager.getConnection(url);
+            connection = connectionProvider.getConnection(url);
         } else {
-            connection = DriverManager.getConnection(url,
+            connection = connectionProvider.getConnection(url,
                     teradataConnectionConfDTO.getUsername(),
                     teradataConnectionConfDTO.getPassword());
         }

@@ -15,6 +15,7 @@
         <module>streams-site-coordinator-common</module>
         <module>streams-site-coordinator-client</module>
         <module>streams-site-coordinator-service</module>
+        <module>streams-site-coordinator-mock</module>
     </modules>
     <profiles>
         <profile>

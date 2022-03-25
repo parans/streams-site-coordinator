@@ -6,7 +6,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO.SystemType;
-import com.teradata.streams.sitecoordinator.util.JsonUtil;
+import com.teradata.streams.common.utils.JsonUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

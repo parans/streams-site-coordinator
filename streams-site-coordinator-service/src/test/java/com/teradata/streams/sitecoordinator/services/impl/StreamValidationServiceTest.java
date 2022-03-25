@@ -18,6 +18,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.core.env.Environment;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -360,6 +361,9 @@ class StreamValidationServiceTest {
 
 	@Mock
 	SystemMetadataService systemMetadataService;
+
+	@Mock
+	Environment env;
 
 	@Test
 	void testValidateAccessToForeignServer_foreignServerExists_success() throws InvalidConfigException {

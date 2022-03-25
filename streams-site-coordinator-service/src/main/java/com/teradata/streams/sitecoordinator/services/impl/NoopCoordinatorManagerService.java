@@ -10,7 +10,7 @@ import org.slf4j.LoggerFactory;
 import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
-import com.teradata.streams.sitecoordinator.util.JsonUtil;
+import com.teradata.streams.common.utils.JsonUtil;
 
 /**
  * This class implements No-op methods. This class is initialized in dev/local setup 

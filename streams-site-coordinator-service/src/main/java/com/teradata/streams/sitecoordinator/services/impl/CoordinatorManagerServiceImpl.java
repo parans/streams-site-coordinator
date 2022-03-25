@@ -13,7 +13,7 @@ import com.teradata.streams.sitecoordinator.exceptions.CoordinatorManagerExcepti
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.util.HttpUtil;
-import com.teradata.streams.sitecoordinator.util.JsonUtil;
+import com.teradata.streams.common.utils.JsonUtil;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

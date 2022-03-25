@@ -1,6 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import com.teradata.streams.sitecoordinator.constants.QueryConstants;
+import com.teradata.streams.common.constants.QueryConstants;
 import com.teradata.streams.sitecoordinator.constants.TDSqleDataSourceErrors;
 import com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.TeradataConnectionConfDTO;

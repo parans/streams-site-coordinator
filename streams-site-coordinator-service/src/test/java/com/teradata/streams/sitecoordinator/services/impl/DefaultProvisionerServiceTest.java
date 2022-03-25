@@ -86,6 +86,8 @@ public class DefaultProvisionerServiceTest {
         assertEquals(2, pids.size());
         pids = streamAllocationPlan.allocatePartitions("worker1");
         assertEquals(2, pids.size());
+        pids = streamAllocationPlan.allocatePartitions("worker2");
+        assertEquals(0, pids.size());
 
         final StreamAllocationPlan sap = new StreamAllocationPlan("demo",
                 0, 0, new DefaultStreamAllocationStrategy(MockModels.getInstance().getPartitions(0)));

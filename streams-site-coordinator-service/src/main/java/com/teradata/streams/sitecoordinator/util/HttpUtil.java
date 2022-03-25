@@ -3,8 +3,6 @@ package com.teradata.streams.sitecoordinator.util;
 import com.teradata.streams.api.client.JwtClient;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import org.apache.http.HttpStatus;
-import org.apache.http.client.ServiceUnavailableRetryStrategy;
-import org.apache.http.protocol.HttpContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -110,7 +108,7 @@ public class HttpUtil {
         if (message == null) {
             throw new IllegalArgumentException("Trying to send null message");
         }
-        Callable<HttpResponse<String>>callable = () -> sendMessage(message, uri, "POST");
+        Callable<HttpResponse<String>> callable = () -> sendMessage(message, uri, "POST");
         RetryExecutor<String> exec = new RetryExecutor<>(retries, callable, Collections.emptyList(),
                 Arrays.asList(HttpStatus.SC_INTERNAL_SERVER_ERROR,
                         HttpStatus.SC_BAD_GATEWAY,
@@ -153,46 +151,5 @@ public class HttpUtil {
             response = internal.send(retryRequest, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         }
         return response;
-    }
-    
-    
-    private ServiceUnavailableRetryStrategy serviceUnavailableRetryStrategy = new ServiceUnavailableRetryStrategy() {
-        @Override
-        public boolean retryRequest(org.apache.http.HttpResponse response, int executionCount, HttpContext context) {
-            //Only retry for 500, 502 and 503, refer to error codes here https://kinsta.com/blog/http-status-codes/
-            return Arrays.asList(500, 502, 503).stream().anyMatch(code -> {
-                return code == response.getStatusLine().getStatusCode();
-            }) && executionCount < DEFAULT_RETRY_COUNT;
-        }
-
-        @Override
-        public long getRetryInterval() {
-            return DEFAULT_BACKOFF;
-        }
-    };
-
-    private class RetryScheduler implements Callable<Boolean> {
-
-        private final String message;
-        private final String inputPath;
-        private final String httpMethod;
-        private final Set<Integer> validStatuses;
-
-        private RetryScheduler(String message, String inputPath, String httpMethod, Set<Integer> validStatuses) {
-            this.message = message;
-            this.inputPath = inputPath;
-            this.httpMethod = httpMethod;
-            this.validStatuses = validStatuses;
-        }
-
-        @Override
-        public Boolean call() throws Exception {
-            try {
-                sendMessage(message, inputPath, httpMethod);
-                return true;
-            } catch (IOException | URISyntaxException ex) {
-                return false;
-            }
-        }
     }
 }

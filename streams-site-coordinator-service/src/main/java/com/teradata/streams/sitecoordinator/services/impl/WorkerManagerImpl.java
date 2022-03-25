@@ -29,9 +29,10 @@ import java.util.stream.Collectors;
 @Service
 public class WorkerManagerImpl implements WorkerManager {
     private static final Logger logger = LoggerFactory.getLogger(WorkerManagerImpl.class);
+
     @Value("${site-coordinator.stream.worker.action.pollIntervalMs:1000}")
     private long defaultPollInterval;
-    // streamId -> Map<workerId,Worker>
+
     private Map<String, Map<String, Worker>> workersByWorkerIdMapByStreamIdMap;
 
     @Value("${site-coordinator.stream.worker.workerActiveCheckIntervalSeconds:30}")

@@ -1,11 +1,8 @@
-package com.teradata.streams.sitecoordinator.util;
+package com.teradata.streams.common.utils;
 
 import java.io.IOException;
-
-import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
@@ -20,8 +17,13 @@ public class JsonUtil {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
     public static <T> T deserialize(byte[] json, TypeReference<T> typeRef)
-	    throws IOException, JsonParseException, JsonMappingException {
+	    throws IOException {
 	return obm.readValue(json, typeRef);
+    }
+
+    public static <T> T deserialize(String json, TypeReference<T> typeRef)
+            throws IOException {
+        return obm.readValue(json, typeRef);
     }
 
     public static byte[] serializeAsBytes(Object obj) throws JsonProcessingException {

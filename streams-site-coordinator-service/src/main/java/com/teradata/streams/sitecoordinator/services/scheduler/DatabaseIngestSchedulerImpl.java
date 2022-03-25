@@ -15,9 +15,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+import org.springframework.core.env.Environment;
 
 import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateException;
@@ -33,19 +31,14 @@ import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask.Ingest
  * 
  * @author sp186129
  */
-
-@Service
 public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
 
     private static Logger logger = LoggerFactory.getLogger(DatabaseIngestSchedulerImpl.class);
 
-    @Value("${site-coordinator.stream.db.maxConnectionsToPoolCount:20}")
     private int maxThreadPoolSize;
-    
-    @Value("${site-coordinator.stream.db.schedulingIntervalMs:500}")
+
     private long schedulingIntervalMs;
-    
-    @Value("${site-coordinator.stream.db.initialDelayMs:1000}")
+
     private long initialDelayMs;
 
     //used by unit tests
@@ -53,8 +46,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
     public static final int DEFAULT_INITIAL_DELAY_MS = 1000;
     
     private Map<String, IngestTask> taskMap;
-    
-    @Autowired
+
     private DBConnectionPool connectionPool;
     
     private ExecutorService taskExecutor;
@@ -176,9 +168,13 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         init();
     }
 
-    @Autowired
-    public DatabaseIngestSchedulerImpl(MeterRegistry meterRegistry) {
+    public DatabaseIngestSchedulerImpl(DBConnectionPool connectionPool, MeterRegistry meterRegistry, Environment env) {
+        this.connectionPool = connectionPool;
         this.meterRegistry = meterRegistry;
+        this.maxThreadPoolSize = Integer.parseInt(env.getProperty("site-coordinator.stream.db.maxConnectionsToPoolCount", "20"));
+        this.schedulingIntervalMs = Long.parseLong(env.getProperty("site-coordinator.stream.db.schedulingIntervalMs", "500"));
+        this.initialDelayMs = Long.parseLong(env.getProperty("site-coordinator.stream.db.initialDelayMs", "1000"));
+        init();
     }
     
     /**

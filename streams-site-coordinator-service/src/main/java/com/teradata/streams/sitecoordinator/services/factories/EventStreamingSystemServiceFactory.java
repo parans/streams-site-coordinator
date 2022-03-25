@@ -1,7 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.factories;
 
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
-import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
 import com.teradata.streams.sitecoordinator.services.impl.KafkaLookupService;
 import com.teradata.streams.sitecoordinator.services.impl.KinesisLookupService;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;

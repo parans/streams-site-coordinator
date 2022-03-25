@@ -1,4 +1,4 @@
-package com.teradata.streams.sitecoordinator.constants;
+package com.teradata.streams.common.constants;
 
 public class QueryConstants {
     public static final String GET_TABLES_BTEQ_QUERY = "\n" +

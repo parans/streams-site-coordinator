@@ -13,42 +13,51 @@ import com.teradata.streams.sitecoordinator.models.ShreddingConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import com.teradata.streams.sitecoordinator.services.EventStreamingSystemService;
+import com.teradata.streams.sitecoordinator.services.StreamValidation;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
 import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import com.teradata.streams.sitecoordinator.services.utils.SQLTypeValidationUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
+import org.springframework.core.env.Environment;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.MessageFormat;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.stream.Collectors;
 
-@Service
-public class StreamValidationService {
+public class StreamValidationService implements StreamValidation {
     private static final Logger logger = LoggerFactory.getLogger(StreamValidationService.class);
 
-    @Autowired
     private DBConnectionPool databaseConnectionPool;
-    @Autowired
+
     private EventStreamingSystemServiceFactory eventStreamingSystemServiceFactory;
 
-    @Autowired
     private SystemMetadataService systemMetadataService;
 
-    @Value("${site-coordinator.stream.db.foreign-server-database:TD_SERVER_DB}")
     private String foreignServerDatabase;
 
-    @Value("${site-coordinator.stream.db.foreign-server:stream_server}")
     private String foreignServerTable;
+
+    public static final String HELP_TABLE_QUERY = "help table %s.%s";
+
+    public  static final String PRIMARY_INDEX_QUERY = "select ColumnName from DBC.IndicesV where uniqueflag='Y' and DatabaseName='%s' and TableName='%s'";
+
+    public StreamValidationService(DBConnectionPool databaseConnectionPool,
+                                   EventStreamingSystemServiceFactory eventStreamingSystemServiceFactory,
+                                   SystemMetadataService systemMetadataService,
+                                   Environment env) {
+        this.databaseConnectionPool = databaseConnectionPool;
+        this.eventStreamingSystemServiceFactory = eventStreamingSystemServiceFactory;
+        this.systemMetadataService = systemMetadataService;
+        this.foreignServerDatabase = env.getProperty("site-coordinator.stream.db.foreign-server-database", "TD_SERVER_DB");
+        this.foreignServerTable = env.getProperty("site-coordinator.stream.db.foreign-server", "stream_server");
+    }
 
 
     /**
@@ -64,8 +73,8 @@ public class StreamValidationService {
         Map<String, DBTableColumnMetadata> columnMetadataMap = new HashMap<>();
         // for more details on help method and how its being mapped to different types look at 
         // https://teraworks.teradata.com/pages/viewpage.action?spaceKey=TDMCLOUD&title=STREAMING-1136+Investigation
-        String helpTableQuery = String.format("help table %s.%s", databaseName, queryTableName);
-        String primaryIndexQuery = String.format("select ColumnName from DBC.IndicesV where uniqueflag='Y' and DatabaseName='%s' and TableName='%s'", stream.getTargetTableConf().getDatabaseName(), tableName);
+        String helpTableQuery = String.format(HELP_TABLE_QUERY, databaseName, queryTableName);
+        String primaryIndexQuery = String.format(PRIMARY_INDEX_QUERY, stream.getTargetTableConf().getDatabaseName(), tableName);
         logger.debug("Fetching result sets , helpTableQuery: {}, primaryIndexQuery: {}", helpTableQuery, primaryIndexQuery);
         try (Connection connection = databaseConnectionPool.getFreshJDBCConnection(stream.getId(),
                 stream.getDatabaseConnectionConf());
@@ -436,5 +445,5 @@ public class StreamValidationService {
             recordFieldTranslationRuleDTO.setMaxLengthInBytes(tableColumnInfo.getMaxLengthInBytes());
             recordFieldTranslationRuleDTO.setCharacterType(tableColumnInfo.getCharacterType());
         });
-    } 
+    }
 }

@@ -74,7 +74,6 @@ import static com.teradata.streams.sitecoordinator.util.AWSUtil.getPropertiesFro
 public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
     private static final Logger logger = LoggerFactory.getLogger(AwsWorkerOrchestratorService.class);
 
-
     @Autowired
     private AwsWorkerOrchestratorConfiguration awsWorkerOrchestratorConfiguration;
 
