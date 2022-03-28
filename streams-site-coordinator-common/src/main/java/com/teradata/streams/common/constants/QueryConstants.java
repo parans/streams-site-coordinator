@@ -2,7 +2,7 @@ package com.teradata.streams.common.constants;
 
 public class QueryConstants {
     public static final String GET_TABLES_BTEQ_QUERY = "\n" +
-            " SELECT tv.TableName FROM \"DBC\".Tables tv, \n" +
+            " SELECT tv.TableName FROM \"DBC\".TablesV tv, \n" +
             " (\n" +
             // This fetches all tables where the user has CreateTable access on All tables in the database
             "    SELECT DatabaseName, TableName FROM ( \n" +
