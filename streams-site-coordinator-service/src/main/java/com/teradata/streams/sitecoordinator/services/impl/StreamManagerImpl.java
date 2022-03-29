@@ -54,7 +54,7 @@ public class StreamManagerImpl implements StreamManager {
     private int maxAutoscaleThreadPoolSize;
 
     @Autowired
-    private StreamValidationService streamValidationService;
+    private StreamValidation streamValidationService;
 
     @Autowired
     private SiteCoordinatorSchedulerService siteCoordinatorScheduler;

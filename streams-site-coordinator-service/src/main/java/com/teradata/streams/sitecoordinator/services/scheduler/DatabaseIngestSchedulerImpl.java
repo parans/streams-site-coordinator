@@ -128,8 +128,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
             });
         }
     }
-    
-    @PostConstruct
+
     void init() {
         this.stop = false;
         this.taskMap = new ConcurrentHashMap<>();

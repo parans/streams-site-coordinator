@@ -1,7 +1,6 @@
 package com.teradata.streams.sitecoordinator;
 
 import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
-import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.DatabaseIngestScheduler;
 import com.teradata.streams.sitecoordinator.services.StartUpHandlerService;
