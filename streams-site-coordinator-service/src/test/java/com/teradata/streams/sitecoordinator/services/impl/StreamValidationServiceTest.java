@@ -666,6 +666,42 @@ class StreamValidationServiceTest {
 	}
 
 	@Test
+	void testValidateTranslationRulesAgainstTableColumnInfo_rawBinaryFormatWithInvalidDataType_shouldThrowInvalidConfigException() throws Exception {
+		Stream stream = MockModels.getInstance().getRawBinaryStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("binary_body", "VARBYTE", unicodeCharacterType, false,
+				1024, 0, 1024, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("binary_timestamp", "TIMESTAMP", unicodeCharacterType,
+				false, 1024, 0, 1024, 1024);
+		dbColumns.add(column1);
+		dbColumns.add(column2);
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
+	}
+
+	@Test
+	void testValidateTranslationRulesAgainstTableColumnInfo_rawTextFormatWithInvalidDataType_shouldThrowInvalidConfigException() throws Exception {
+		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
+		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();
+		DBTableColumnMetadata column1 = new DBTableColumnMetadata("text_body", "VARCHAR", unicodeCharacterType, false,
+				1024, 0, 1024, 1024);
+		DBTableColumnMetadata column2 = new DBTableColumnMetadata("text_timestamp", "TIMESTAMP", unicodeCharacterType,
+				false, 1024, 0, 1024, 1024);
+		dbColumns.add(column1);
+		dbColumns.add(column2);
+
+		StreamValidationService validationService = spy(streamValidationService);
+		doReturn(dbColumns).when(validationService)
+				.getTableColumnMetadata(any(), eq("EVENTS_TABLE"));
+
+		assertThrows(InvalidConfigException.class, () -> validationService.validateColumnConfig(stream));
+	}
+
+	@Test
 	void testValidateColumnConfigValidatesRawTextSuccessfully() throws Exception {
 		Stream stream = MockModels.getInstance().getRawTextStreamWithPlan();
 		List<DBTableColumnMetadata> dbColumns = new ArrayList<>();

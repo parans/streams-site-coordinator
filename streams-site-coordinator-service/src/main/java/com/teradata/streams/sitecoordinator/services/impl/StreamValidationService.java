@@ -319,6 +319,15 @@ public class StreamValidationService implements StreamValidation {
                             "VARBYTE, not " + tableColumnInfo.getSqlType());
                     return;
                 }
+
+                if (!validateMatchingColumnType(recordFieldTranslationRuleDTO.getDataType(),
+                        tableColumnInfo.getSqlType())) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "DB Table column data type does not match targetColumn data type, %s != %s ",
+                            tableColumnInfo.getSqlType(), recordFieldTranslationRuleDTO.getDataType()));
+                    return;
+                }
             } else {
                 // Check timestamp column if necessary
                 String timestampName = parsingConfigDTO.getRawTextTimestampColumnName();
@@ -337,6 +346,15 @@ public class StreamValidationService implements StreamValidation {
                     recordFieldTranslationRuleDTO.setRuleValid(false);
                     recordFieldTranslationRuleDTO.setValidationError("Raw Text Body column needs to be type CLOB or " +
                             "VARCHAR, not " + tableColumnInfo.getSqlType());
+                    return;
+                }
+
+                if (!validateMatchingColumnType(recordFieldTranslationRuleDTO.getDataType(),
+                        tableColumnInfo.getSqlType())) {
+                    recordFieldTranslationRuleDTO.setRuleValid(false);
+                    recordFieldTranslationRuleDTO.setValidationError(String.format(
+                            "DB Table column data type does not match targetColumn data type, %s != %s ",
+                            tableColumnInfo.getSqlType(), recordFieldTranslationRuleDTO.getDataType()));
                     return;
                 }
             }

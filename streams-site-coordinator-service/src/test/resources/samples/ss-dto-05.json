@@ -47,7 +47,7 @@
     {
       "required": true,
       "targetColumn": "text_body",
-      "dataType": "BLOB",
+      "dataType": "CLOB",
       "maxLength": 1024,
       "propertyPath": ""
     },
