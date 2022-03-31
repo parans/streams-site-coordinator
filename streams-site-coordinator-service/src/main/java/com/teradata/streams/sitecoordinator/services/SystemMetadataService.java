@@ -16,11 +16,11 @@ public interface SystemMetadataService {
     /**
      * Gets all the tables from the target Teradata SQLE system database.
      *   @param accessRight user privileges on the target database object
-     *   @param tableKind determines the table kind
+     *   @param tableKinds is the list of the table kind
      */
     List<String> getSqleTables(TeradataConnectionConfDTO connectionConf, String databaseName,
                                TeradataSQLEConstants.AccessRight accessRight,
-                               TeradataSQLEConstants.TableKind tableKind);
+                               List<TeradataSQLEConstants.TableKind> tableKinds);
 
     /**
      * Gets all the topics from streaming event system.

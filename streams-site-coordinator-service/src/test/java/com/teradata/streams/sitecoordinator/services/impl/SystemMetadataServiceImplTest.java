@@ -76,6 +76,10 @@ class SystemMetadataServiceImplTest {
 
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
@@ -93,8 +97,48 @@ class SystemMetadataServiceImplTest {
 
         // Execute
         List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI);
+                "test_database", TeradataSQLEConstants.AccessRight.INSERT, tableKindList);
+
+        // Verify
+        Assertions.assertEquals("table1", tables.get(0));
+        Assertions.assertEquals("table2", tables.get(1));
+
+        // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets
+        verify(mockPreparedStatement, times(2)).close();
+        verify(mockResultSet, times(2)).close();
+
+        verify(mockConnection, times(1)).close();
+    }
+
+    @Test
+    public void testGetTables_oneTableKind_shouldReturnListOfTables() throws Exception {
+        // Setup
+        Connection mockConnection = mock(Connection.class);
+        PreparedStatement mockPreparedStatement = spy(PreparedStatement.class);
+        ResultSet mockResultSet = mock(ResultSet.class);
+
+        TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
+
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(TeradataSQLEConstants.TableKind.FOREIGN_SERVER_OBJECT);
+
+        when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
+        when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
+        when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
+
+        when(mockResultSet.next())
+                .thenReturn(true) // database exists in databaseExists()
+                .thenReturn(true) // table row in executeGetTablesQuery()
+                .thenReturn(true) // table row in executeGetTablesQuery()
+                .thenReturn(false); // no more rows in executeGetTablesQuery()
+
+        when(mockResultSet.getString(1))
+                .thenReturn("EMPLOYEE") // database name
+                .thenReturn("table1") // table name
+                .thenReturn("table2"); // table name
+
+        // Execute
+        List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
+                "test_database", TeradataSQLEConstants.AccessRight.INSERT, tableKindList);
 
         // Verify
         Assertions.assertEquals("table1", tables.get(0));
@@ -117,6 +161,10 @@ class SystemMetadataServiceImplTest {
 
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
@@ -127,8 +175,7 @@ class SystemMetadataServiceImplTest {
         // Execute and verify
         Exception ex = assertThrows(ResourceNotFoundException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT, tableKindList));
 
         Assertions.assertEquals("Database - test_database does not exist or the database user " +
                 "may not have INSERT access to it.", ex.getMessage());
@@ -170,6 +217,10 @@ class SystemMetadataServiceImplTest {
 
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
@@ -183,7 +234,7 @@ class SystemMetadataServiceImplTest {
         // Execute
         List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
                 "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI);
+                tableKindList);
 
         Assertions.assertTrue(tables.isEmpty());
         // close GET_TABLES_BTEQ_QUERY and CHECK_DATABASE_EXISTS_QUERY statements, result sets and
@@ -199,6 +250,10 @@ class SystemMetadataServiceImplTest {
         // Setup
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("1025");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(new SQLException("[Teradata Database] [TeraJDBC 17.00.00.03] [Error 8017] " +
                         "[SQLState 28000] The UserId, Password or Account is invalid."));
@@ -206,8 +261,7 @@ class SystemMetadataServiceImplTest {
         // Execute and verify
         Exception ex = assertThrows(BadCredentialsException.class,
                 () ->   systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                        "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+                        "test_database", TeradataSQLEConstants.AccessRight.INSERT, tableKindList));
 
         Assertions.assertEquals("The Teradata SQLE Database UserId, Password or Account is invalid.",
                 ex.getMessage());
@@ -219,6 +273,10 @@ class SystemMetadataServiceImplTest {
         // Setup
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(new SQLException(
                         "[Teradata JDBC Driver] [TeraJDBC 17.00.00.03] [Error 1000] [SQLState 08S01] " +
@@ -228,7 +286,7 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(InvalidRequestException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+                        tableKindList));
 
         Assertions.assertEquals("Could not connect to Teradata SQLE database. Invalid server/port.", ex.getMessage());
 
@@ -239,6 +297,10 @@ class SystemMetadataServiceImplTest {
         // Setup
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any()))
                 .thenThrow(
                         new SQLException("[Teradata JDBC Driver] [TeraJDBC 17.00.00.03] [Error 1277] [SQLState 08S01]" +
@@ -248,7 +310,7 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(InvalidRequestException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+                        tableKindList));
 
         Assertions.assertEquals("Could not connect to Teradata SQLE database. Invalid server/port.", ex.getMessage());
 
@@ -262,6 +324,10 @@ class SystemMetadataServiceImplTest {
 
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery()).thenThrow(new SQLException("[Teradata JDBC Driver] [TeraJDBC 17.00" +
@@ -271,7 +337,7 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(ServiceException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+                        tableKindList));
 
         Assertions.assertEquals("An error occurred while executing query to check if database - test_database exists. Error is [Teradata JDBC Driver] [TeraJDBC 17.00.00.03] [Error 9134] [SQLState 08S01] Cannot bind parameter",
                 ex.getMessage());
@@ -290,6 +356,10 @@ class SystemMetadataServiceImplTest {
 
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery())
@@ -307,7 +377,7 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(ServiceException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+                        tableKindList));
 
         Assertions.assertEquals("An error occurred while fetching list of tables in database test_database. Error: [Teradata JDBC Driver] [TeraJDBC 17.00.00.03] [Error 9134] [SQLState 08S01] Cannot bind parameter",
                 ex.getMessage());
@@ -329,6 +399,10 @@ class SystemMetadataServiceImplTest {
 
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
@@ -346,7 +420,7 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(ServiceException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+                        tableKindList));
 
         Assertions.assertEquals("An error occurred while fetching list of tables in database test_database. Error: Invalid column index.",
                 ex.getMessage());
@@ -368,6 +442,10 @@ class SystemMetadataServiceImplTest {
 
         TeradataConnectionConfDTO teradataConnectionConfDTO = getMockTeradataConnectionConfDTO("102");
 
+        List<TeradataSQLEConstants.TableKind> tableKindList = List.of(
+                TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI,
+                TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         when(tdSqleDataSource.getFreshConnection(any())).thenReturn(mockConnection);
         when(mockConnection.prepareStatement(any())).thenReturn(mockPreparedStatement);
         when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
@@ -382,7 +460,7 @@ class SystemMetadataServiceImplTest {
         Exception ex = assertThrows(ServiceException.class,
                 () -> systemMetadataService.getSqleTables(teradataConnectionConfDTO,
                         "test_database", TeradataSQLEConstants.AccessRight.INSERT,
-                        TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI));
+                        tableKindList));
 
         Assertions.assertEquals("An error occurred while executing query to check if database - test_database exists. Error is Invalid column index.",
                 ex.getMessage());

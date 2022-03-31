@@ -27,6 +27,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class SystemMetadataServiceImpl implements SystemMetadataService {
@@ -43,7 +44,7 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
     @Override
     public List<String> getSqleTables(TeradataConnectionConfDTO connectionConf, String databaseName,
                                       TeradataSQLEConstants.AccessRight accessRight,
-                                      TeradataSQLEConstants.TableKind tableKind) {
+                                      List<TeradataSQLEConstants.TableKind> tableKinds) {
         logger.debug("getSqleTables() - begin");
         List<String> tables = new ArrayList<>();
         String username = connectionConf.getUsername();
@@ -57,7 +58,7 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
                 throw new ResourceNotFoundException(errorMessage);
             }
 
-            executeGetTablesQuery(connection, connectionConf, accessRight, tableKind, databaseName, tables);
+            executeGetTablesQuery(connection, connectionConf, accessRight, tableKinds, databaseName, tables);
 
         } catch (SQLException ex) {
             logger.warn("getSqleTables() - reason: {}", ex.getMessage());
@@ -71,10 +72,19 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
 
     private void executeGetTablesQuery(Connection connection, TeradataConnectionConfDTO connectionConf,
                                        TeradataSQLEConstants.AccessRight accessRight,
-                                       TeradataSQLEConstants.TableKind tableKind,
+                                       List<TeradataSQLEConstants.TableKind> tableKinds,
                                        String databaseName, List<String> tables) throws SQLException {
 
-        try (PreparedStatement statement = connection.prepareStatement(QueryConstants.GET_TABLES_BTEQ_QUERY)) {
+        String getTablesQuery = QueryConstants.GET_TABLES_BTEQ_QUERY;
+        String concatenatedTableKinds = getConcatenatedTableKinds(tableKinds);
+
+        // replacing the IN clause because Teradata SQL Engine does not support bind variables in that part of the query
+        getTablesQuery = getTablesQuery.replace("tv.TableKind IN (?)",
+                "tv.TableKind IN " + concatenatedTableKinds);
+
+        logger.debug("Updated query for get tables with table kinds: {}", getTablesQuery);
+
+        try (PreparedStatement statement = connection.prepareStatement(getTablesQuery)) {
             String userName = connectionConf.getUsername();
 
             statement.setString(1, userName);
@@ -89,8 +99,6 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
             statement.setString(8, userName);
             statement.setString(9, accessRight.code());
             statement.setString(10, databaseName);
-
-            statement.setString(11, tableKind.code());
 
             logger.trace("executeGetTablesQuery() - executing query");
             try (ResultSet resultSet = statement.executeQuery()) {
@@ -110,8 +118,13 @@ public class SystemMetadataServiceImpl implements SystemMetadataService {
             logger.debug("executeGetTablesQuery() - ", ex);
 
             throw new ServiceException(errorMessage);
-
         }
+    }
+
+    private String getConcatenatedTableKinds(List<TeradataSQLEConstants.TableKind> tableKindList) {
+        return tableKindList.stream()
+                .map(tableKind -> String.format("'%s'", tableKind.code()))
+                .collect(Collectors.joining(",", "(", ")" ));
     }
 
     private void handleConnectionErrors(String teraJDBCErrorMessage, Throwable ex) {

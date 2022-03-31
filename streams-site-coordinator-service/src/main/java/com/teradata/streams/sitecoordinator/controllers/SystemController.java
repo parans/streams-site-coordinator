@@ -35,6 +35,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants.TableKind.TABLE_WITH_NO_PARTITION_OR_PI;
+import static com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants.TableKind.TABLE_WITH_PARTITION_OR_PI_OR_BOTH;
+
 @RestController
 @RequestMapping(
         name = "SystemOps",
@@ -112,9 +115,11 @@ public class SystemController {
         teradataConnectionConfDTO.setLogmech("TD2");
         teradataConnectionConfDTO.setExtraConnectionProperties(new HashMap<>());
 
+        List<TeradataSQLEConstants.TableKind> tableKinds =
+                List.of(TABLE_WITH_NO_PARTITION_OR_PI, TABLE_WITH_PARTITION_OR_PI_OR_BOTH);
+
         List<String> tables = systemMetadataService.getSqleTables(teradataConnectionConfDTO,
-                databaseName, TeradataSQLEConstants.AccessRight.INSERT,
-                TeradataSQLEConstants.TableKind.TABLE_WITH_OR_WITHOUT_PARTITION_AND_PI);
+                databaseName, TeradataSQLEConstants.AccessRight.INSERT, tableKinds);
         logger.info("getTables() sent list of tables in the response");
 
         return new ResponseEntity<>(tables, HttpStatus.OK);

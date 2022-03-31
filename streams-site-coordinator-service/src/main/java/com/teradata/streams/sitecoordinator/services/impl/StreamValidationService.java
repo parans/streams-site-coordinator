@@ -26,10 +26,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.MessageFormat;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 import java.util.stream.Collectors;
+
+import static com.teradata.streams.sitecoordinator.constants.TeradataSQLEConstants.TableKind.FOREIGN_SERVER_OBJECT;
 
 public class StreamValidationService implements StreamValidation {
     private static final Logger logger = LoggerFactory.getLogger(StreamValidationService.class);
@@ -218,9 +220,11 @@ public class StreamValidationService implements StreamValidation {
     }
 
     public void validateAccessToForeignServerTable(Stream stream) throws InvalidConfigException {
+
+        List<TeradataSQLEConstants.TableKind> tableKinds = List.of(FOREIGN_SERVER_OBJECT);
+
         List<String> foreignServerTables = systemMetadataService.getSqleTables(stream.getDatabaseConnectionConf(),
-                foreignServerDatabase, TeradataSQLEConstants.AccessRight.RETRIEVE_OR_SELECT,
-                TeradataSQLEConstants.TableKind.FOREIGN_SERVER_OBJECT);
+                foreignServerDatabase, TeradataSQLEConstants.AccessRight.RETRIEVE_OR_SELECT, tableKinds);
         logger.trace("User has SELECT privileges on the following foreign tables: {}", foreignServerTables);
 
         if (!foreignServerTables.contains(foreignServerTable)) {

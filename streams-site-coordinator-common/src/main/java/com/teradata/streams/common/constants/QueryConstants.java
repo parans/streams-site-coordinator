@@ -27,7 +27,7 @@ public class QueryConstants {
             "          AND DatabaseName = ? \n" +
             "    ) TableNames \n" +
             " ) l \n" +
-            " WHERE tv.TableName = l.TableName AND tv.DatabaseName = l.DatabaseName AND tv.TableKind = ? " +
+            " WHERE tv.TableName = l.TableName AND tv.DatabaseName = l.DatabaseName AND tv.TableKind IN (?)" +
             " ORDER BY tv.TableName(CS);";
 
     public static final String GET_DATABASES_QUERY = "SELECT Distinct DatabaseName FROM ( \n" +
