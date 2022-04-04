@@ -55,6 +55,10 @@ secrets:
 l4LoadBalancer:
   enabled: false
 
+# Enables NEG for site gateway
+siteGateway:
+  enabled: true
+
 # runs ubuntu pod in the same namespace as site coordinator
 ubuntu:
   enabled: true
