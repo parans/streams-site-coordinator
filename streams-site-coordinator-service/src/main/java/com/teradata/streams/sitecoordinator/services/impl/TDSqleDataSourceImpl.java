@@ -16,13 +16,15 @@ import java.time.Duration;
 import java.time.Instant;
 
 
-@Component
 public class TDSqleDataSourceImpl implements TDSqleDataSource {
     private static final Logger logger = LoggerFactory.getLogger(TDSqleDataSourceImpl.class);
     private static final String JDBC_URL_TEMPLATE = "jdbc:teradata://%s/DBS_PORT=%s";
 
-    @Autowired
     private DBConnectionProvider connectionProvider;
+
+    public TDSqleDataSourceImpl(DBConnectionProvider connectionProvider) {
+        this.connectionProvider = connectionProvider;
+    }
 
     @Override
     public Connection getFreshConnection(TeradataConnectionConfDTO teradataConnectionConfDTO)

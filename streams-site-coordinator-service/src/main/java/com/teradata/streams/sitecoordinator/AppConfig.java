@@ -99,8 +99,7 @@ public class AppConfig {
      *  This property will be initialized.
      * @return
      */
-    @Primary
-    @Bean(name = "vraWorkerOrchestratorService")
+    @Bean(name = "localWorkerOrchestratorService")
     @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "local")
     public WorkerOrchestratorService mockWorkerOrchestrator() {
         return new MockWorkerOrchestratorService();

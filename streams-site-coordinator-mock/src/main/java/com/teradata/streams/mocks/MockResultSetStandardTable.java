@@ -19,23 +19,22 @@ public class MockResultSetStandardTable implements Function<String, PreparedStat
         PreparedStatement helpPreparedStatement = Mockito.mock(PreparedStatement.class);
         ResultSet helpResultSet = Mockito.mock(ResultSet.class);
         try {
-            Mockito.when(helpResultSet.getString("")).thenReturn("event", "event1", "event2",
-                    "event3", "event4", "event5", "event6", "status", "pickup_datetime", "pass_cnt",
-                    "id", "msg_body", "store", "fare_amount", "dropoff_datetime", "vendor_id");
-            Mockito.when(helpResultSet.getString("Nullable")).thenReturn("Y", "Y", "Y", "Y",
-                    "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y", "Y");
-            Mockito.when(helpResultSet.getString("Type")).thenReturn("CV", "CV", "CV", "CV",
-                    "CV", "CV", "CV", "CV", "TS", "I8", "I", "CV", "CF", "D", "TS", "I");
+            Mockito.when(helpResultSet.getString("Column Name")).thenReturn("vendor_id","event", "event1", "event2");
 
-            Mockito.when(helpResultSet.getInt("Decimal Total Digits")).thenReturn(null, null, null,
-                    null, null, null, null, null, null, null, null, null,
-                    null, null, null, 18, null, null);
+            Mockito.when(helpResultSet.getString("Nullable")).thenReturn("Y", "Y", "Y", "Y");
 
-            Mockito.when(helpResultSet.getInt("Decimal Fractional Digits")).thenReturn(null, null, null,
-                    null, null, null, null, null, 6, null, null, null, null, 10, 6, null);
+            Mockito.when(helpResultSet.getString("Type")).thenReturn("I","CV", "CV", "CV");
 
-            Mockito.when(helpResultSet.getInt("Max Length")).thenReturn(30000, 30000, 30000,
-                    30000, 30000, 30000, 30000, 30000, 26, 8, 4, 30000, 6, 8, 26, 4);
+            Mockito.when(helpResultSet.getInt("Char Type")).thenReturn(0, 1, 1, 1);
+
+            Mockito.when(helpResultSet.getInt("Decimal Total Digits")).thenReturn(0, 0, 0, 0);
+
+            Mockito.when(helpResultSet.getInt("Decimal Fractional Digits")).thenReturn(0, 0, 0, 0);
+
+            Mockito.when(helpResultSet.getInt("Max Length")).thenReturn(4,30000, 30000, 30000);
+
+            Mockito.when(helpResultSet.next()).thenReturn(true, true, true, true, false);
+
             Mockito.when(helpPreparedStatement.executeQuery()).thenReturn(helpResultSet);
         } catch (SQLException e) {
         }

@@ -2,6 +2,7 @@ package com.teradata.streams.mocks;
 
 import com.teradata.streams.common.DBConnectionProvider;
 import com.teradata.streams.common.constants.QueryConstants;
+import com.teradata.streams.mocks.utils.SimpleHttpUtil;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 
@@ -12,10 +13,11 @@ import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
-
-import static org.mockito.Mockito.*;
+import java.util.logging.Logger;
 
 public class MockitoConnectionProvider implements DBConnectionProvider {
+
+    private static final Logger logger = Logger.getLogger(MockitoConnectionProvider.class.getName());
 
     Map<String, Function<String, PreparedStatement>> lambdaMap;
 
@@ -47,9 +49,11 @@ public class MockitoConnectionProvider implements DBConnectionProvider {
         Mockito.when(dbResultSet.next()).thenReturn(true).thenReturn(false);
         Mockito.when(dbResultSet.getString(1)).thenReturn("database");
 
+        logger.info("Initializing mocks for help table");
         Mockito.when(connection.prepareStatement(ArgumentMatchers.startsWith("help"))).thenAnswer(arg -> {
             String[] tokens = arg.getArguments()[0].toString().split(" ");
-            String tableName = tokens[tokens.length-1].split(".")[1];
+            String tableName = tokens[tokens.length-1].split("\\.")[1];
+            tableName = tableName.replaceAll("^\"|\"$", "");
             return lambdaMap.get(tableName).apply(tableName);
         });
 
@@ -58,6 +62,7 @@ public class MockitoConnectionProvider implements DBConnectionProvider {
         Mockito.when(connection.prepareStatement(ArgumentMatchers.contains("DBC.IndicesV"))).thenReturn(indicesPs);
         Mockito.when(indicesPs.executeQuery()).thenReturn(indicesResultSet);
         Mockito.when(indicesResultSet.next()).thenReturn(false);
+        logger.info("Done initializing mocks");
     }
 
     @Override

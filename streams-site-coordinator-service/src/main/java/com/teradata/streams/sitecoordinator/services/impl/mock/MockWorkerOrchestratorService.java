@@ -1,9 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl.mock;
 
 import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.api.command.CreateServiceCmd;
-import com.github.dockerjava.api.command.CreateServiceResponse;
-import com.github.dockerjava.api.command.ListTasksCmd;
+import com.github.dockerjava.api.command.*;
 import com.github.dockerjava.api.exception.ConflictException;
 import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.model.*;
@@ -24,12 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
-import javax.validation.constraints.NotNull;
-import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
-import java.util.Collections;
-import java.util.LinkedList;
+import java.util.*;
 
 public class MockWorkerOrchestratorService implements WorkerOrchestratorService {
 
@@ -80,8 +73,26 @@ public class MockWorkerOrchestratorService implements WorkerOrchestratorService 
 
     public static final String SITE_COORDINATOR_REGION_ENV="SITE_COORDINATOR_REGION";
 
-    @Value("${site-coordinator.site.worker.image.tag:latest}")
+    public static final String SERVICE_USERNAME="SERVICE_USERNAME";
+
+    public static final String SERVICE_PASSWORD="SERVICE_PASSWORD";
+
+    public static final String DATA_EXPORT_WORKER="DATA_EXPORT_WORKER";
+
+    @Value("${site-coordinator.site.worker.url:https://host.docker.internal:8443}")
+    private String siteUrl;
+
+    @Value("${site-coordinator.site.worker.image.name:streams-ingest-worker}")
+    private String ingestWorkerImageName;
+
+    @Value("${site-coordinator.site.worker.image.tag:local0}")
     private String ingestWorkerImageTag;
+
+    @Value("${service.user.name:dummyusername}")
+    private String serviceUsername;
+
+    @Value("${service.user.password:dummypassword}")
+    private String servicePassword;
 
     // Maps a stream id to the ECS service name
     private Map<String, String> serviceNameByStreamId;
@@ -101,67 +112,51 @@ public class MockWorkerOrchestratorService implements WorkerOrchestratorService 
 
     private ContainerSpec createIngestWorkerContainerSpec(Stream stream) {
         var kValuePairs = new LinkedList<String>();
-        kValuePairs.add(SITE_COORDINATOR_URL_ENV);
-        kValuePairs.add(awsWorkerOrchestratorConfiguration.getSiteUrl());
+        kValuePairs.add(SITE_COORDINATOR_URL_ENV.concat("=").concat(siteUrl));
 
-        kValuePairs.add(SITE_COORDINATOR_REGION_ENV);
-        kValuePairs.add(awsWorkerOrchestratorConfiguration.getRegion());
+        kValuePairs.add(SITE_COORDINATOR_REGION_ENV.concat("=").concat("us-west-2"));
 
-        kValuePairs.add(STREAM_ID_ENV);
-        kValuePairs.add(stream.getId());
+        kValuePairs.add(STREAM_ID_ENV.concat("=").concat(stream.getId()));
 
         kValuePairs.add(WORKER_SYNC_PERIOD_ENV);
         kValuePairs.add(Long.toString(awsWorkerOrchestratorConfiguration.getWorkerSyncPeriod()));
 
-        kValuePairs.add(WORKER_BYTE_BUFFER_QUEUE_SIZE_ENV);
-        kValuePairs.add(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerByteBufferQueueSize()));
+        kValuePairs.add(WORKER_BYTE_BUFFER_QUEUE_SIZE_ENV.concat("=")
+                .concat(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerByteBufferQueueSize())));
 
-        kValuePairs.add(WORKER_FETCH_CONFIG_RETRIES_ENV);
-        kValuePairs.add(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerFetchConfigRetries()));
+        kValuePairs.add(WORKER_FETCH_CONFIG_RETRIES_ENV.concat("=")
+                .concat(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerFetchConfigRetries())));
 
-        kValuePairs.add(WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV);
-        kValuePairs.add(Long.toString(awsWorkerOrchestratorConfiguration.getWorkerFetchConfigSyncInterval()));
+        kValuePairs.add(WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV.concat("=")
+                .concat(Long.toString(awsWorkerOrchestratorConfiguration.getWorkerFetchConfigSyncInterval())));
 
-        kValuePairs.add(WORKER_BUFFER_SIZING_FACTOR_ENV);
-        kValuePairs.add(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerBufferSizingFactor()));
+        kValuePairs.add(WORKER_BUFFER_SIZING_FACTOR_ENV.concat("=")
+                .concat(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerBufferSizingFactor())));
 
-        kValuePairs.add(WORKER_DATADOG_ENABLED);
-        kValuePairs.add(Boolean.toString(awsWorkerOrchestratorConfiguration.isWorkerDatadogEnabled()));
+        kValuePairs.add(WORKER_DATADOG_ENABLED.concat("=").concat(Boolean.toString(false)));
 
-        kValuePairs.add(WORKER_DATADOG_HOST);
-        kValuePairs.add(awsWorkerOrchestratorConfiguration.getWorkerDatadogHost());
+        /*kValuePairs.add(WORKER_JAVA_OPTIONS);
+        kValuePairs.add(awsWorkerOrchestratorConfiguration.getIngestWorkerJavaFlags());*/
 
-        kValuePairs.add(WORKER_DATADOG_POLLING_FREQUENCY_MS);
-        kValuePairs.add(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerDatadogPollingFrequencyMs()));
+        kValuePairs.add(STREAMS_CUSTOMER_ID.concat("=")
+                .concat(awsWorkerOrchestratorConfiguration.getStreamsCustomerId()));
 
-        kValuePairs.add(WORKER_DATADOG_STEP_MS);
-        kValuePairs.add(Integer.toString(awsWorkerOrchestratorConfiguration.getWorkerDatadogStepMs()));
+        kValuePairs.add(SERVICE_USERNAME.concat("=").concat(serviceUsername));
 
-        kValuePairs.add(WORKER_DATADOG_TAG_PROVIDER);
-        kValuePairs.add(awsWorkerOrchestratorConfiguration.getProvider());
+        kValuePairs.add(SERVICE_PASSWORD.concat("=").concat(servicePassword));
 
-        kValuePairs.add(WORKER_DATADOG_TAG_ENV);
-        kValuePairs.add(awsWorkerOrchestratorConfiguration.getEnvironment());
-
-        kValuePairs.add(WORKER_DATADOG_TAG_SITE_ID);
-        kValuePairs.add(awsWorkerOrchestratorConfiguration.getSiteId());
-
-        kValuePairs.add(WORKER_JAVA_OPTIONS);
-        kValuePairs.add(awsWorkerOrchestratorConfiguration.getIngestWorkerJavaFlags());
-
-        kValuePairs.add(STREAMS_CUSTOMER_ID);
-        kValuePairs.add(awsWorkerOrchestratorConfiguration.getStreamsCustomerId());
+        kValuePairs.add(DATA_EXPORT_WORKER.concat("=").concat("mock"));
 
         return new ContainerSpec()
-                .withImage(awsWorkerOrchestratorConfiguration.getIngestWorkerImageName().concat(":")
+                .withImage(ingestWorkerImageName.concat(":")
                         .concat(ingestWorkerImageTag))
                 .withEnv(kValuePairs);
     }
 
     private TaskSpec createIngestWorkerTaskSpec(ContainerSpec containerSpec) {
         ResourceSpecs resourceSpecs = new ResourceSpecs()
-                .withMemoryBytes(Long.parseLong(awsWorkerOrchestratorConfiguration.getMemory()) * 1024 *1024)
-                .withNanoCPUs(Long.parseLong(awsWorkerOrchestratorConfiguration.getCpus()));
+                .withMemoryBytes(300 * 1024 *1024)
+                .withNanoCPUs(500000000L);
         ResourceRequirements resourceRequirements = new ResourceRequirements().withLimits(resourceSpecs);
         return new TaskSpec()
                 .withContainerSpec(containerSpec)
@@ -265,7 +260,8 @@ public class MockWorkerOrchestratorService implements WorkerOrchestratorService 
         ServiceModeConfig smc = new ServiceModeConfig().withReplicated(srmo);
         ServiceSpec spec = service.getSpec().withMode(smc);
         try {
-            dockerClient.updateServiceCmd(service.getId(), spec).exec();
+            dockerClient.updateServiceCmd(service.getId(), spec)
+                    .withVersion(service.getVersion().getIndex()).exec();
             waitForDesiredState(stream.getId(), TaskState.RUNNING, 0);
             dockerClient.removeServiceCmd(service.getId()).exec();
             serviceNameByStreamId.remove(stream.getId());

@@ -16,8 +16,11 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import java.sql.*;
 import java.util.Calendar;
 import java.util.Map;
+import java.util.logging.Logger;
 
 public class MockPreparedStatement implements PreparedStatement {
+
+    private static Logger logger = Logger.getLogger(MockPreparedStatement.class.getName());
 
     private SimpleHttpUtil httpUtil;
     private Map<String, Object> input;
@@ -26,6 +29,7 @@ public class MockPreparedStatement implements PreparedStatement {
     public MockPreparedStatement(SimpleHttpUtil httpUtil, String mockServerUrl, Map<String, Object> input) {
         this.httpUtil = httpUtil;
         this.input = input;
+        this.mockServerUrl = mockServerUrl;
     }
 
     @Override
@@ -35,15 +39,18 @@ public class MockPreparedStatement implements PreparedStatement {
 
     @Override
     public int executeUpdate() throws SQLException {
+        logger.info("Executing update");
         Map<String, Object> result = null;
         try {
             String message = JsonUtil.serializeAsString(input);
-            HttpResponse<String> response = httpUtil.sendMessage(message, mockServerUrl, "POST");
+            logger.info("Executing query:" + message);
+            HttpResponse<String> response = httpUtil.sendMessage(message, mockServerUrl.concat("api/v1/sqle/query"), "POST");
             result = JsonUtil.deserialize(response.body(), new TypeReference<Map<String, Object>>() {});
         } catch (IOException | URISyntaxException | InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new SQLException(e);
         }
+        logger.info("Execution done");
         return result != null ? (Integer)result.get("rowCount") : 0;
     }
 

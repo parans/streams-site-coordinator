@@ -65,7 +65,7 @@ public class DBConnectionProviderConfig {
     }
 
 
-    @Bean(name = "mockitoConnectionProvider")
+    @Bean(name = "mockitoConnectionPool")
     @ConditionalOnProperty(prefix = "site-coordinator.connection", name = "provider", havingValue = "mock")
     public DBConnectionPool mockitoDBConnectionPool(MeterRegistry meterRegistry, Environment env) {
         return new DatabaseConnectionPoolImpl(meterRegistry, mockitoConnectionProvider(), env);
