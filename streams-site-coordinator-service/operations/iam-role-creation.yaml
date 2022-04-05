@@ -305,6 +305,11 @@ Resources:
                   - "secretsmanager:ListSecrets"
                   - "secretsmanager:UpdateSecret"
                   - "sts:GetCallerIdentity"
+                  - "elasticloadbalancing:CreateTargetGroup"
+                  - "elasticloadbalancing:DescribeTargetGroups"
+                  - "elasticloadbalancing:DeleteTargetGroup"
+                  - "elasticloadbalancing:ModifyTargetGroupAttributes"
+                  - "elasticloadbalancing:DescribeTargetGroupAttributes"
                 Resource: "*"
 
   BasicSLR:
