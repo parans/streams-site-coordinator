@@ -10,7 +10,7 @@ import javax.validation.constraints.NotBlank;
 public class StreamConfigChangeRequestDTO {
 
     public enum ConfigChangeType {
-        SCALE_IN, SCALE_OUT
+        SCALE_IN, SCALE_OUT, AUTOSCALE_ENABLED, AUTOSCALE_DISABLED
     }
 
     @NotBlank(message = "streamId should not be blank")
@@ -41,7 +41,6 @@ public class StreamConfigChangeRequestDTO {
             description = "(human readable) Explanation of the reason for the change",
             example = "overload for over xx minutes")
     private String reason;
-
 
     public String getStreamId() {
         return streamId;

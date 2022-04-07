@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(MockitoExtension.class)
 public class EventPayloadTest {
@@ -17,13 +18,20 @@ public class EventPayloadTest {
         one.setPartitions(100);     // # of partitions the stream has
 
         // timing info
-        one.setTimeStart(System.currentTimeMillis());
-        one.setTimeEnd(System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        one.setTimeStart(now);
+        one.setTimeEnd(now + 10);
 
         // performance data
         one.setBytes(12345);
         one.setRecords(12);
 
         assertEquals(one.getStreamId(), streamId);
+
+        assertEquals(12345, one.getBytes());
+        one.getTimeEnd();
+        one.setStreamId("");
+
+        assertTrue(one.tooOld(now+100));
     }
 }

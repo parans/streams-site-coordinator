@@ -23,13 +23,25 @@ public class StreamingConfigDTOTest {
 
             HashMap<String, StreamConfigChangeRequestDTO> streams = new HashMap<>();
 
+            String streamId = "stream-0001";
+
+            StreamConfigChangeRequestDTO enable = new StreamConfigChangeRequestDTO();
+            enable.setStreamId(streamId);
+            enable.setOperation(StreamConfigChangeRequestDTO.ConfigChangeType.AUTOSCALE_ENABLED);
+            streams.put(streamId, enable);
+
+            StreamConfigChangeRequestDTO disable = new StreamConfigChangeRequestDTO();
+            disable.setStreamId(streamId);
+            disable.setOperation(StreamConfigChangeRequestDTO.ConfigChangeType.AUTOSCALE_DISABLED);
+            streams.put(streamId, disable);
+
             StreamConfigChangeRequestDTO one = new StreamConfigChangeRequestDTO();
-            one.setStreamId("stream-0001");
+            one.setStreamId(streamId);
             one.setOperation(StreamConfigChangeRequestDTO.ConfigChangeType.SCALE_IN);
             one.setVersion("eee");
             one.setTarget(12345);
             one.setReason("fff");
-            streams.put("stream-0001", one);
+            streams.put(streamId, one);
 
             StreamConfigChangeRequestDTO two = new StreamConfigChangeRequestDTO();
             two.setStreamId("stream-0022");

@@ -1,5 +1,6 @@
 package com.teradata.streams.sitecoordinator.controllers;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.teradata.streams.api.common.external.annotations.IsStreamServiceUser;
 import com.teradata.streams.api.common.internal.metrics.MetricEventDto;
 import com.teradata.streams.common.dto.ErrorDTO;
@@ -13,6 +14,7 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
+import com.teradata.streams.sitecoordinator.services.autoscaler.EventStore;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -158,5 +160,19 @@ public class StreamController {
         logger.info("configureStreams() streamingConfigDTO: {}" , streamingConfigDTO);
         streamManager.configureStreams(streamingConfigDTO);
         return new ResponseEntity<>(HttpStatus.OK);
+    }
+
+    @Operation(summary = "Get Performance Data")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200"),
+            @ApiResponse(description = "invalid request parameters", responseCode = "400", content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(description = "Unauthorized", responseCode = "401", content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
+            @ApiResponse(responseCode = "404", content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
+    })
+    @GetMapping(value = "/perfdata", consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> getPerfData() throws JsonProcessingException {
+        logger.info("getPerfData()");   // TODO: remove this entire endpoint (see STREAMING-2805 for details)
+        String data = EventStore.get().dump();
+        return new ResponseEntity(data, HttpStatus.OK);
     }
 }

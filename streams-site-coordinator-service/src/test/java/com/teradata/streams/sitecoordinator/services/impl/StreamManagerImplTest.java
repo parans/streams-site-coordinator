@@ -492,6 +492,47 @@ class StreamManagerImplTest {
 	}
 
 	@Test
+	void testConfigureStreams_notblank() throws InvalidConfigException, IOException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
+		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
+
+		StreamingConfigDTO config = new StreamingConfigDTO();
+		config.setScalerID("unit.test.001");
+		config.setConfiguration("none");
+		config.setTracker("00000000");
+
+		String streamID = startStreamRequestDTO.getStreamId();
+		StreamConfigChangeRequestDTO request = new StreamConfigChangeRequestDTO();
+		request.setStreamId(streamID);
+		request.setOperation(StreamConfigChangeRequestDTO.ConfigChangeType.AUTOSCALE_DISABLED);
+		config.addStream(streamID, request);
+
+		{
+			// need to register streams
+			Stream stream = new StreamResource(startStreamRequestDTO);
+			siteManager.registerStream(stream);
+		}
+
+		streamID = streamID+"-second";
+		startStreamRequestDTO.setStreamId(streamID);
+
+		request = new StreamConfigChangeRequestDTO();
+		request.setStreamId(streamID);
+		request.setOperation(StreamConfigChangeRequestDTO.ConfigChangeType.AUTOSCALE_ENABLED);
+		config.addStream(streamID, request);
+
+		{
+			// need to register streams
+			Stream stream = new StreamResource(startStreamRequestDTO);
+			siteManager.registerStream(stream);
+		}
+
+		streamManager.configureStreams(config);
+		assertEquals(2, config.getStreams().size());
+	}
+
+	@Test
 	void testConfigureStreams() throws InvalidConfigException, IOException, WorkerOrchestratorException, WorkerTimedWaitException, CoordinatorManagerException {
 		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
 		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);

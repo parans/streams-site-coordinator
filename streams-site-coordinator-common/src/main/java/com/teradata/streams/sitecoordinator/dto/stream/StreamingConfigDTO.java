@@ -3,6 +3,7 @@ package com.teradata.streams.sitecoordinator.dto.stream;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import javax.validation.constraints.NotBlank;
+import java.util.HashMap;
 import java.util.Map;
 
 @Schema(
@@ -30,8 +31,6 @@ public class StreamingConfigDTO {
     @Schema(name = "streams",
             description = "Collection of requests for streams' configuration changes")
     private Map<String, StreamConfigChangeRequestDTO> streams;
-
-
 
     public String getScalerID() {
         return scalerID;
@@ -63,6 +62,13 @@ public class StreamingConfigDTO {
 
     public void setStreams(Map<String, StreamConfigChangeRequestDTO> streams) {
         this.streams = streams;
+    }
+
+    public void addStream(String streamId, StreamConfigChangeRequestDTO request) {
+        if (this.streams == null) {
+            this.streams = new HashMap<>();
+        }
+        this.streams.put(streamId, request);
     }
 
     @Override

@@ -1,15 +1,10 @@
 package com.teradata.streams.sitecoordinator.services.autoscaler;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 /**
  * Data structure to hold payload info for the various events
  * (one struct to hold all the data relevant for given EVENT)
  */
 public class EventPayload {
-    private static Logger logger = LoggerFactory.getLogger(EventPayload.class);
-
     public enum EVENT {
         STREAM_STARTED,
         STREAM_STOPPED,
@@ -35,7 +30,7 @@ public class EventPayload {
     private long    records;        // records affected (if applicable)
 
     /**
-     * COnstructor that takes common parameters
+     * Constructor that takes common parameters
      * @param event
      * @param streamId
      */
@@ -46,6 +41,25 @@ public class EventPayload {
 
     public String getStreamId() {
         return this.streamId;
+    }
+
+    public EVENT getEvent() {
+        return this.event;
+    }
+    public long getBytes() {
+        return this.bytes;
+    }
+    public int getPartitions() {
+        return this.partitions;
+    }
+    public int getWorkers() {
+        return this.workers;
+    }
+    public long getTimeStart() {
+        return this.timeStart;
+    }
+    public long getTimeEnd() {
+        return this.timeEnd;
     }
 
     public void setStreamId(String streamId) {
@@ -80,4 +94,7 @@ public class EventPayload {
         this.records = records;
     }
 
+    public boolean tooOld(long cutOffTime) {
+        return ((timeStart != 0 && timeStart < cutOffTime) || (timeEnd != 0 && timeEnd < cutOffTime));
+    }
 }

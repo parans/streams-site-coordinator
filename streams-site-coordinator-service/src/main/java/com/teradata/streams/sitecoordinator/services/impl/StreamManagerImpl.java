@@ -9,6 +9,7 @@ import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.*;
 import com.teradata.streams.sitecoordinator.models.*;
 import com.teradata.streams.sitecoordinator.services.*;
+import com.teradata.streams.sitecoordinator.services.autoscaler.Autoscaler;
 import com.teradata.streams.sitecoordinator.services.autoscaler.EventStore;
 import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import com.teradata.streams.sitecoordinator.services.scheduler.DefaultIngestTask;
@@ -492,6 +493,22 @@ public class StreamManagerImpl implements StreamManager {
             logger.error("configureStream(), stream {} does not exist", streamId);
             return;
         }
+
+        switch (streamConfigRequest.getOperation()) {
+            case AUTOSCALE_ENABLED:
+                Autoscaler.get().enable(streamId);
+                break;
+            case AUTOSCALE_DISABLED:
+                Autoscaler.get().disable(streamId);
+                break;
+            default:
+                rescaleStream(streamConfigRequest);
+                break;
+        }
+    }
+
+    private void rescaleStream(StreamConfigChangeRequestDTO streamConfigRequest) throws InvalidConfigException, InvalidStreamStateException {
+        String streamId = streamConfigRequest.getStreamId();
         Stream stream = this.siteManager.getStream(streamId);
         int originalWorkersCount = stream.getStreamAllocationPlan().numberOfWorkers();
         int partitionsCount = stream.getStreamAllocationPlan().getParitionSize();

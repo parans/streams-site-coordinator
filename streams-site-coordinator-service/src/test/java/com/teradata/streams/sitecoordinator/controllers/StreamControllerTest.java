@@ -49,6 +49,7 @@ class StreamControllerTest {
     public static final String STOP_STREAM_API_ENDPOINT = "/api/v1/streams/{streamId}/stop";
     public static final String START_STREAM_API_ENDPOINT = "/api/v1/streams/start";
     public static final String CONFIGURE_API_ENDPOINT = "/api/v1/streams/configure";
+    public static final String PERFDATA_API_ENDPOINT = "/api/v1/streams/perfdata";
 
     @MockBean
     private MetricService metricService;
@@ -385,6 +386,21 @@ class StreamControllerTest {
         // Execute and Verify
         mockMvc.perform(requestBuilder)
                 .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    //
+    @Test
+    void testGetPerfData() throws Exception {
+        // Setup
+        MockHttpServletRequestBuilder requestBuilder =
+                MockMvcRequestBuilders.get(PERFDATA_API_ENDPOINT)
+                        .contentType(MediaType.APPLICATION_JSON);
+
+        // Execute and Verify
+        mockMvc.perform(requestBuilder)
+                .andExpect(status().isOk())
+        //      .andExpect(content().string("[]"))
                 .andReturn();
     }
 }
