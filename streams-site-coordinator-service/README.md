@@ -42,7 +42,7 @@ docker swarm init
 
 Before starting a stream make sure to bring up mock SQLE server. Follow the README in streams-sqle-mock-server repository
 
-#Steps to verify workers
+# Steps to verify workers
 
 After starting a stream, check if worker is up
 
