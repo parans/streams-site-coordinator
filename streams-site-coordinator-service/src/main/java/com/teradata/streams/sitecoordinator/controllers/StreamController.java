@@ -11,7 +11,6 @@ import com.teradata.streams.sitecoordinator.dto.stream.StreamStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.ErrorDefinitionDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
-import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.services.autoscaler.EventStore;
@@ -50,9 +49,6 @@ public class StreamController {
     
     @Autowired
     private MetricService metricService;
-
-    @Autowired
-    private ErrorAggregatorService errorAggregatorService;
 
     @IsStreamServiceUser
     @Operation(summary = "Get Stream Status", security = @SecurityRequirement(name =
@@ -112,22 +108,6 @@ public class StreamController {
         logger.info("stopStream() streamId: {}", streamId);
         streamManager.stopStream(streamId);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
-    }
-
-    @PostMapping(value = "/{streamId}/errors", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "report streaming errors")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200"),
-            @ApiResponse(responseCode = "404",
-                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
-            @ApiResponse(responseCode = "401", description = "Unauthorized",
-                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
-    })
-    private ResponseEntity<Void> reportStreamErrors(
-            @PathVariable String streamId,
-            @Valid @RequestBody List<ErrorDefinitionDTO> errorDefinitionList) {
-        errorAggregatorService.reportError(streamId, errorDefinitionList);
-        return new ResponseEntity<>(HttpStatus.OK);
     }
 
     @PostMapping(value = "/metrics", consumes = MediaType.APPLICATION_JSON_VALUE)

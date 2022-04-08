@@ -9,7 +9,6 @@ import com.teradata.streams.sitecoordinator.exceptions.DuplicateStreamActionRequ
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.exceptions.UnsupportedOperationException;
-import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
@@ -47,9 +46,6 @@ class ExceptionAdvicesTest {
 
     @MockBean
     private MetricService metricService;
-
-    @MockBean
-    private ErrorAggregatorService errorAggregatorService;
 
     @MockBean
     private StreamManager streamManager;

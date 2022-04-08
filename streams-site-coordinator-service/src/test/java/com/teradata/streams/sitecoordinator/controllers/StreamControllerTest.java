@@ -9,7 +9,6 @@ import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamConfigChangeRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StreamingConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
-import com.teradata.streams.sitecoordinator.services.ErrorAggregatorService;
 import com.teradata.streams.sitecoordinator.services.MetricService;
 import com.teradata.streams.sitecoordinator.services.StreamManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
@@ -53,9 +52,6 @@ class StreamControllerTest {
 
     @MockBean
     private MetricService metricService;
-
-    @MockBean
-    private ErrorAggregatorService errorAggregatorService;
 
     @MockBean
     private StreamManager streamManager;
