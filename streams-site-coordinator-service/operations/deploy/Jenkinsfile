@@ -54,7 +54,9 @@ pipeline {
     stages {
         stage("Checkout") {
             steps {
-                cloneGitRepo("https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git")
+                script {
+                    checkout scm SiteCoordinator
+                }
             }
         }
         stage("Initialization") {
@@ -279,6 +281,8 @@ pipeline {
                 expression { params.STAGE ==~ /(dev|stable)/ }
             }
             steps {
+                updateWorkerTagInCustomerSecrets()
+
                 sh """
                     export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision-${params.SITE_ID} | \
                         jq -r '.Stacks[] | .Outputs[] | .OutputValue')
@@ -306,6 +310,8 @@ pipeline {
                 AWS_SECRET_ACCESS_KEY = credentials("streams-svc-usr-aws-secret-key-${params.STAGE}-site")
             }
             steps {
+                updateWorkerTagInCustomerSecrets()
+
                 sh """
                     export TASK_DEFINITION=\$(aws cloudformation describe-stacks --stack-name Streams-SC-Task-New-Revision-${params.SITE_ID} | \
                         jq -r '.Stacks[] | .Outputs[] | .OutputValue')
@@ -395,20 +401,17 @@ def pushImageToECR() {
     }
 }
 
-def cloneGitRepo(String gitUrl) {
-    checkout([
-            $class: 'GitSCM',
-            branches: [
-                    [name: '*/develop']
-            ],
-            doGenerateSubmoduleConfigurations: false,
-            extensions: [],
-            submoduleCfg: [],
-            userRemoteConfigs: [
-                    [
-                            credentialsId: 'streams-service-user',
-                            url: gitUrl
-                    ]
-            ]
-    ])
+def updateWorkerTagInCustomerSecrets() {
+    script {
+        sh """
+            export CUSTOMER_SECRETS=\$(aws secretsmanager get-secret-value --secret-id \
+                                                        /vantage-streams/site-coordinator/application | jq -r '.SecretString')
+
+            export UPDATED_CUSTOMER_SECRETS=\$(echo \$CUSTOMER_SECRETS | \
+                jq -rc '."ingest-worker.tag" = "${iw_release_tag}"')
+
+            aws secretsmanager update-secret  --secret-id \
+                /vantage-streams/site-coordinator/application --secret-string \$UPDATED_CUSTOMER_SECRETS
+        """
+    }
 }
