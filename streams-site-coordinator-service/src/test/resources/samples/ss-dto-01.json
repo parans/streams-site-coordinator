@@ -6,7 +6,7 @@
     "systemName": "test-cluster",
     "bootstrapServers": "sdl53252.labs.teradata.com:9092",
     "saslMechanism": "PLAIN",
-    "securityProtocol": "SASL_PLAINTEXT",
+    "securityProtocol": "SASL_SSL",
     "username": "alice",
     "password": "alice_secret",
     "extraConnectionProperties": {

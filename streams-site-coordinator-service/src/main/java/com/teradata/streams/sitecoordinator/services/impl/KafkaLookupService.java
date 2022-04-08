@@ -2,6 +2,7 @@ package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO.KafkaSecurityProtocol;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.PartitionOffsetsDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -46,31 +47,9 @@ public class KafkaLookupService implements EventStreamingSystemService {
 		kafkaConnectionProperties.putAll(kafkaConnectionConfigDTO.getExtraConnectionProperties());
 		kafkaConnectionProperties.put(CommonClientConfigs.BOOTSTRAP_SERVERS_CONFIG,
 				kafkaConnectionConfigDTO.getBootstrapServers());
-		if (kafkaConnectionConfigDTO.getSaslMechanism() != null) {
-			if (!"PLAIN".equals(kafkaConnectionConfigDTO.getSaslMechanism())) {
-				logger.error("KafkaConnectionConfig->saslMechanism value invalid. Only SASL mechanism " +
-					"value PLAIN is supported");
-				throw new InvalidConfigException(MessageFormat.format(
-					ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
-			}
-			kafkaConnectionProperties.put(SaslConfigs.SASL_MECHANISM, kafkaConnectionConfigDTO.getSaslMechanism());
-			String securityProtocol = kafkaConnectionConfigDTO.getSecurityProtocol() == null ?
-					"SASL_PLAINTEXT" : String.valueOf(kafkaConnectionConfigDTO.getSecurityProtocol());
-			kafkaConnectionProperties.put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG,
-					securityProtocol);
-			if (null == kafkaConnectionConfigDTO.getUsername() ||
-					null == kafkaConnectionConfigDTO.getPassword()) {
-				logger.error("KafkaConnectionConfig username and/or password are not provided");
-				throw new InvalidConfigException(MessageFormat.format(
-					ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
-
-			}
-			String jaasCfg = String.format(JAAS_SASL_TEMPLATE,
-					kafkaConnectionConfigDTO.getUsername(),
-					AUTH_SECRET_KEY,
-					kafkaConnectionConfigDTO.getPassword());
-			kafkaConnectionProperties.put(SaslConfigs.SASL_JAAS_CONFIG, jaasCfg);
-		}
+		
+		addPropertiesForSecurityProtocol(kafkaConnectionProperties, kafkaConnectionConfigDTO);
+		
 		// Deserializers needed to initialize Kafka Consumer
 		kafkaConnectionProperties
 				.setProperty("key.deserializer", "org.apache.kafka.common.serialization.ByteArrayDeserializer");
@@ -305,4 +284,68 @@ public class KafkaLookupService implements EventStreamingSystemService {
             throw new InvalidKafkaConfigException(errorMessage);
         }
     }
+
+	/**
+	 * Adds the necessary Kafka properties based for the security protocol in the Kafka config dto
+	 * @param kafkaProperties Properties that will be updated
+	 * @param configDto Kafka config
+	 * @throws InvalidConfigException thrown when the config has values that are missing or unsupported
+	 */
+	private void addPropertiesForSecurityProtocol(Properties kafkaProperties, KafkaConnectionConfigDTO configDto) throws InvalidConfigException {
+		if (configDto.getSecurityProtocol() == null) {
+			logger.error("KafkaConnectionConfig->securityProtocol value is null.");
+			throw new InvalidConfigException(MessageFormat.format(
+					ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
+		}
+
+		switch (configDto.getSecurityProtocol()) {
+			case PLAINTEXT:
+				kafkaProperties.put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, 
+						KafkaSecurityProtocol.PLAINTEXT.toString());
+				break;
+			case SASL_SSL:
+				addPropertiesForSaslSecurity(kafkaProperties, configDto);
+				break;
+			case SSL:
+				// fall-through to default is intentional
+			case SASL_PLAINTEXT:
+				// fall-through to default is intentional
+			default:
+				logger.error("SecurityProtocol {} is not supported", configDto.getSecurityProtocol());
+				throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, 
+						START_ERROR_MESSAGE_SCOPE));
+		}
+	}
+
+	/**
+	 * Adds the necessary Kafka properties for using a SASL security protocol and mechanism PLAIN. 
+	 * @param kafkaConnectionProperties Properties that will be updated
+	 * @param configDto KafkaConnectionConfigDTO 
+	 * @throws InvalidConfigException thrown when the config DTO doesn't contain the necessary fields for a SASL protocol
+	 */
+	private void addPropertiesForSaslSecurity(Properties kafkaConnectionProperties, KafkaConnectionConfigDTO configDto) throws InvalidConfigException {
+		if (configDto.getSaslMechanism() == null || !"PLAIN".equals(configDto.getSaslMechanism())) {
+			logger.error("KafkaConnectionConfig->saslMechanism value invalid. Only SASL mechanism " +
+					"value PLAIN is supported");
+			throw new InvalidConfigException(MessageFormat.format(
+					ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
+		}
+		
+		kafkaConnectionProperties.put(SaslConfigs.SASL_MECHANISM, configDto.getSaslMechanism());
+		kafkaConnectionProperties.put(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG, 
+				configDto.getSecurityProtocol().toString());
+		
+		if (null == configDto.getUsername() || null == configDto.getPassword()) {
+			logger.error("KafkaConnectionConfig username and/or password are not provided");
+			throw new InvalidConfigException(MessageFormat.format(
+					ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, START_ERROR_MESSAGE_SCOPE));
+		}
+		
+		String jaasCfg = String.format(JAAS_SASL_TEMPLATE,
+				configDto.getUsername(),
+				AUTH_SECRET_KEY,
+				configDto.getPassword());
+		kafkaConnectionProperties.put(SaslConfigs.SASL_JAAS_CONFIG, jaasCfg);
+	}
+
 }

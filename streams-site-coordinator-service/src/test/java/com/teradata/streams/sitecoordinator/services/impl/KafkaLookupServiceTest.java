@@ -1,6 +1,7 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
+import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO.KafkaSecurityProtocol;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConsumerConfigDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.StartStreamRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -16,9 +17,9 @@ import org.apache.kafka.clients.consumer.OffsetAndTimestamp;
 import org.apache.kafka.common.KafkaException;
 import org.apache.kafka.common.PartitionInfo;
 import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.config.SaslConfigs;
 import org.apache.kafka.common.errors.AuthenticationException;
 import org.apache.kafka.common.errors.AuthorizationException;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -46,7 +47,6 @@ import static org.mockito.Mockito.anyMap;
 import static org.mockito.Mockito.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -80,6 +80,7 @@ class KafkaLookupServiceTest {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		KafkaConnectionConfigDTO kafkaConnectionConfigDTO = startStreamRequestDTO.getKafkaConnectionConfig();
 		kafkaConnectionConfigDTO.setSaslMechanism(null);
+		kafkaConnectionConfigDTO.setSecurityProtocol(KafkaConnectionConfigDTO.KafkaSecurityProtocol.PLAINTEXT);
 
 		Properties connectionProperties = kafkaLookupService.getConnectionProperties(kafkaConnectionConfigDTO);
 
@@ -104,9 +105,8 @@ class KafkaLookupServiceTest {
 		KafkaConnectionConfigDTO kafkaConnectionConfigDTO = startStreamRequestDTO.getKafkaConnectionConfig();
 		kafkaConnectionConfigDTO.setSecurityProtocol(null);
 
-		Properties connectionProperties = kafkaLookupService.getConnectionProperties(kafkaConnectionConfigDTO);
-		assertEquals(connectionProperties.get(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG),"SASL_PLAINTEXT");
-
+		assertThrows(InvalidConfigException.class,
+				() -> kafkaLookupService.getConnectionProperties(kafkaConnectionConfigDTO));
 	}
 
 	@Test
@@ -118,6 +118,33 @@ class KafkaLookupServiceTest {
 		assertThrows(InvalidConfigException.class,()->{
 			kafkaLookupService.getConnectionProperties(kafkaConnectionConfigDTO);
 		});
+	}
+
+	@Test
+	void testConnectionProperties_plaintext_security() throws IOException, InvalidConfigException {
+		KafkaConnectionConfigDTO configDto = new KafkaConnectionConfigDTO();
+		configDto.setSecurityProtocol(KafkaConnectionConfigDTO.KafkaSecurityProtocol.PLAINTEXT);
+		configDto.setBootstrapServers("localhost:9223");
+		configDto.setExtraConnectionProperties(Collections.emptyMap());
+
+		Properties properties = kafkaLookupService.getConnectionProperties(configDto);
+
+		assertNull(properties.get(SaslConfigs.SASL_JAAS_CONFIG));
+		assertEquals("PLAINTEXT", properties.get(CommonClientConfigs.SECURITY_PROTOCOL_CONFIG));
+	}
+	
+	@Test
+	void testConnectionProperties_unsupported_security_protocols_throw_error() throws IOException {
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		KafkaConnectionConfigDTO kafkaConnectionConfigDTO = startStreamRequestDTO.getKafkaConnectionConfig();
+		
+		kafkaConnectionConfigDTO.setSecurityProtocol(KafkaSecurityProtocol.SASL_PLAINTEXT);
+		assertThrows(InvalidConfigException.class, 
+				()-> kafkaLookupService.getConnectionProperties(kafkaConnectionConfigDTO));
+	
+		kafkaConnectionConfigDTO.setSecurityProtocol(KafkaSecurityProtocol.SSL);
+		assertThrows(InvalidConfigException.class, 
+				() -> kafkaLookupService.getConnectionProperties(kafkaConnectionConfigDTO));
 	}
 
 	@Test
