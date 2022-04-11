@@ -37,7 +37,7 @@ public class MockitoConnectionProvider implements DBConnectionProvider {
     private void initialize(Connection connection) throws SQLException {
         PreparedStatement psGetTablesQuery = Mockito.mock(PreparedStatement.class);
         ResultSet tablesResultSet = Mockito.mock(ResultSet.class);
-        Mockito.when(connection.prepareStatement(QueryConstants.GET_TABLES_BTEQ_QUERY)).thenReturn(psGetTablesQuery);
+        Mockito.when(connection.prepareStatement(ArgumentMatchers.contains("\"DBC\".TablesV"))).thenReturn(psGetTablesQuery);
         Mockito.when(psGetTablesQuery.executeQuery()).thenReturn(tablesResultSet);
         Mockito.when(tablesResultSet.next()).thenReturn(true).thenReturn(false);
         Mockito.when(tablesResultSet.getString(1)).thenReturn("stream_server");
