@@ -3,7 +3,7 @@
     <parent>
         <groupId>com.teradata.streams</groupId>
         <artifactId>streams-site-coordinator-parent</artifactId>
-        <version>1.57.1-SNAPSHOT</version>
+        <version>1.57.2</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
