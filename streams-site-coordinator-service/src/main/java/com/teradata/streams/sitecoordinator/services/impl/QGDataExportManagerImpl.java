@@ -3,7 +3,6 @@ package com.teradata.streams.sitecoordinator.services.impl;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
-import com.teradata.streams.sitecoordinator.constants.ErrorMessageTemplates;
 import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferResponseDTO;
@@ -15,7 +14,7 @@ import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.models.Worker;
 import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
-import com.teradata.streams.sitecoordinator.services.SiteManager;
+import com.teradata.streams.sitecoordinator.services.StreamMonitor;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
@@ -50,7 +49,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     
     private final WorkerManager workerManager;
     
-    private final SiteManager siteManager;
+    private final StreamMonitor streamMonitor;
 
     private final RecordBatchTunerService recordBatchTunerService;
 
@@ -59,11 +58,11 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     
     private final MeterRegistry meterRegistry;
     
-    public QGDataExportManagerImpl(MeterRegistry meterRegistry, WorkerManager workerManager, SiteManager siteManager,
+    public QGDataExportManagerImpl(MeterRegistry meterRegistry, WorkerManager workerManager, StreamMonitor streamMonitor,
                                    RecordBatchTunerService recordBatchTunerService) {
         this.meterRegistry = meterRegistry;
         this.workerManager = workerManager;
-        this.siteManager = siteManager;
+        this.streamMonitor = streamMonitor;
         this.recordBatchTunerService = recordBatchTunerService;
         init();
     }
@@ -103,26 +102,22 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                 .bindTo(meterRegistry);
     }
 
-    private void checkIfStreamStateValid(String streamId) throws InvalidConfigException, InvalidStreamStateException {
-        if (siteManager.getStream(streamId) == null) {
-            logger.error("Invalid Stream Id, streamId: {}", streamId);
-            throw new InvalidConfigException(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE);
-        }
-        if (siteManager.getStream(streamId).getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED) {
+    private void checkIfStreamStateValid(String streamId) throws InvalidStreamStateException {
+        Stream stream = streamMonitor.getStream(streamId);
+        if (stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED) {
             logger.error("Invalid Stream state, streamId: {},state: {}, reason: {}",
                     streamId,
-                    siteManager.getStream(streamId).getStreamStatus().getCurrentState().get(),
-                    siteManager.getStream(streamId).getStreamStatus().getReason());
+                    stream.getStreamStatus().getCurrentState().get(),
+                    stream.getStreamStatus().getReason());
             throw new InvalidStreamStateException("Invalid stream Id");
         }
     }
 
     private void updateStream(IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO, String workerId, 
-                              QGTransferSession transferSession) 
-            throws InvalidConfigException {
+                              QGTransferSession transferSession) {
         String streamId = ingestTransferTaskStatusDTO.getStreamId();
         logger.debug("updateStream() begin - streamId: {}",streamId);
-        Stream stream = siteManager.getStream(streamId);
+        Stream stream = streamMonitor.getStream(streamId);
         StreamStatus streamStatus = stream.getStreamStatus();
         ingestTransferTaskStatusDTO
                 .getTransferredOffsets()
@@ -188,19 +183,21 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         return qgTransferResponseDTO;
     }
 
-    QGTransferResponseDTO registerNewTransferRequest(QGTransferRequestDTO transferRequestDTO) throws InvalidStreamStateException, InvalidConfigException {
+    QGTransferResponseDTO registerNewTransferRequest(QGTransferRequestDTO transferRequestDTO) 
+            throws InvalidStreamStateException, InvalidConfigException {
         String queryId = transferRequestDTO.getQueryId();
         logger.debug("Begin registerNewTransferRequest() - queryId {}", queryId);
         String streamId = transferRequestDTO.getStreamId();
+        Stream stream = streamMonitor.getStream(streamId);
         int maxBatches = recordBatchTunerService.getSuggestedBatchesPerWorker(streamId);
-        logger.debug("Suggested batches per worker:" + maxBatches);
+        logger.debug("Suggested batches per worker: {}", maxBatches);
         // Fetch Active worker list for stream from WorkerManager
-        List<Worker> workerList = workerManager.getActiveWorkers(streamId);
+        List<Worker> workerList = workerManager.getActiveWorkers(stream);
         // Send a transfer request to workers
 
         boolean workSubmittedToAllWorkers = workerList.stream().allMatch(worker -> {
             try {
-                workerManager.submitAction(IngestWorkerAction.from(transferRequestDTO, worker.getId(), maxBatches));
+                workerManager.submitAction(stream, IngestWorkerAction.from(transferRequestDTO, worker.getId(), maxBatches));
                 return true;
             } catch (CapacityException | InvalidStreamStateException | InvalidWorkerStateException | InvalidConfigException e) {
                 logger.warn("Failed to submit new ingest task to worker, workerId: {}, streamId: {}", worker.getId(), streamId);
@@ -261,7 +258,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
         qgTransferSessionByQueryIdCache.invalidate(queryId);
     }
 
-    QGTransferResponseDTO fetchTransferResults(QGTransferRequestDTO transferRequestDTO) throws InvalidConfigException {
+    QGTransferResponseDTO fetchTransferResults(QGTransferRequestDTO transferRequestDTO) {
         String queryId = transferRequestDTO.getQueryId();
         logger.debug("fetchTransferResults() begin - queryId {}", queryId);
         // Get inMemory state
@@ -337,7 +334,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
                     .stream()
                     .mapToInt(transferStatus -> transferStatus.getExportedRecordBatches())
                     .sum();
-            siteManager
+            streamMonitor
                     .getStream(transferRequestDTO.getStreamId())
                     .getStreamStatus()
                     .setLastIngestRecordBatches(totalExportedBatches);
@@ -373,8 +370,8 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     }
 
     @Override
-    public List<ColumnMetadataDTO> getColumnMetadata(String streamId, boolean errorStream) throws InvalidConfigException {
-        Stream stream = siteManager.getStream(streamId);
+    public List<ColumnMetadataDTO> getColumnMetadata(String streamId, boolean errorStream) {
+        Stream stream = streamMonitor.getStream(streamId);
         if (stream == null) {
             logger.warn("FATAL getColumnMetadata() Stream not found, streamId: {}", streamId);
             return null;

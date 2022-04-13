@@ -1,8 +1,9 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
-import software.amazon.awssdk.http.SdkHttpResponse;
-import software.amazon.awssdk.services.ecs.model.StopTaskRequest;
-import software.amazon.awssdk.services.ecs.model.StopTaskResponse;
+import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
@@ -17,7 +18,6 @@ import com.teradata.streams.sitecoordinator.models.Worker;
 import com.teradata.streams.sitecoordinator.models.WorkerStatus;
 import com.teradata.streams.sitecoordinator.services.SiteManager;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
-import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,10 +36,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ActiveProfiles("test")
 @ExtendWith(MockitoExtension.class)
@@ -55,8 +52,20 @@ class WorkerManagerImplTest {
 
 	@Autowired
 	SiteManager siteManager;
+	
+	@Autowired
+	WorkerOrchestratorService mockOrchestrator;
 
 	String SITE_ID = UUID.randomUUID().toString();
+	
+	@TestConfiguration
+	public static class Configuration {
+		@Bean
+		@Primary
+		public WorkerOrchestratorService mockWorkerOrchestratorService() {
+			return Mockito.mock(WorkerOrchestratorService.class);
+		}
+	}
 
 	@BeforeEach
 	void setUp() {
@@ -69,7 +78,7 @@ class WorkerManagerImplTest {
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
 
-		IngestWorkerAction action = workerManager.fetchConfig(stream.getId(),"worker0");
+		IngestWorkerAction action = workerManager.fetchConfig(stream,"worker0");
 
 		assertTrue(action instanceof IngestWorkerConsumeAction);
 		logger.info("Worker0 config :{}", action);
@@ -81,11 +90,11 @@ class WorkerManagerImplTest {
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
 
-		IngestWorkerAction action = workerManager.fetchConfig(stream.getId(),"awsworkerid");
+		IngestWorkerAction action = workerManager.fetchConfig(stream,"awsworkerid");
 
 		assertTrue(action instanceof IngestWorkerConsumeAction);
 		logger.info("Worker0 config :{}", action);
-		assertThrows(InvalidConfigException.class, () -> workerManager.fetchConfig(stream.getId(),"awsworkerid"));
+		assertThrows(InvalidConfigException.class, () -> workerManager.fetchConfig(stream,"awsworkerid"));
 	}
 
 	@Test
@@ -144,7 +153,7 @@ class WorkerManagerImplTest {
 		dto.setIngestReadyCount(40);
 		dto.setErrorCount(0);
 
-		workerManager.reportConsumeStatus("worker0", dto);
+		workerManager.reportConsumeStatus(stream, "worker0", dto);
 
 		assertEquals(40, stream.getStreamStatus().readyForIngestRecordsCount());
 		assertEquals(0, stream.getStreamStatus().readyForIngestErrorRecordsCount());
@@ -163,8 +172,8 @@ class WorkerManagerImplTest {
 		dto.setIngestReadyCount(40);
 		dto.setErrorCount(40);
 
-		workerManager.reportConsumeStatus("worker0", dto);
-		workerManager.reportConsumeStatus("worker1", dto);
+		workerManager.reportConsumeStatus(stream, "worker0", dto);
+		workerManager.reportConsumeStatus(stream, "worker1", dto);
 
 		assertEquals(80, stream.getStreamStatus().readyForIngestRecordsCount());
 		assertEquals(80, stream.getStreamStatus().readyForIngestErrorRecordsCount());
@@ -183,8 +192,8 @@ class WorkerManagerImplTest {
 		dto.setIngestReadyCount(40);
 		dto.setErrorCount(40);
 
-		workerManager.reportConsumeStatus("worker0", dto);
-		workerManager.reportConsumeStatus("worker0", dto);
+		workerManager.reportConsumeStatus(stream, "worker0", dto);
+		workerManager.reportConsumeStatus(stream, "worker0", dto);
 
 		assertEquals(40, stream.getStreamStatus().readyForIngestRecordsCount());
 		assertEquals(40, stream.getStreamStatus().readyForIngestErrorRecordsCount());
@@ -202,7 +211,7 @@ class WorkerManagerImplTest {
 		dto.setIngestReadyCount(40);
 		dto.setErrorCount(40);
 
-		workerManager.reportConsumeStatus("worker0", dto);
+		workerManager.reportConsumeStatus(stream, "worker0", dto);
 
 		assertEquals(40, stream.getStreamStatus().readyForIngestRecordsCount());
 		assertEquals(40, stream.getStreamStatus().readyForIngestErrorRecordsCount());
@@ -221,7 +230,7 @@ class WorkerManagerImplTest {
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(40);
 
-		workerManager.reportConsumeStatus("worker0", dto);
+		workerManager.reportConsumeStatus(stream, "worker0", dto);
 
 		assertEquals(0, stream.getStreamStatus().readyForIngestRecordsCount());
 		assertEquals(40, stream.getStreamStatus().readyForIngestErrorRecordsCount());
@@ -240,7 +249,7 @@ class WorkerManagerImplTest {
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(0);
 
-		workerManager.reportConsumeStatus("worker0", dto);
+		workerManager.reportConsumeStatus(stream, "worker0", dto);
 
 		assertEquals(0, stream.getStreamStatus().readyForIngestRecordsCount());
 		assertEquals(0, stream.getStreamStatus().readyForIngestErrorRecordsCount());
@@ -259,7 +268,7 @@ class WorkerManagerImplTest {
 		dto.setIngestReadyCount(0);
 		dto.setErrorCount(0);
 
-		workerManager.reportConsumeStatus("worker0", dto);
+		workerManager.reportConsumeStatus(stream, "worker0", dto);
 
 		assertEquals(0, stream.getStreamStatus().readyForIngestRecordsCount());
 		assertEquals(0, stream.getStreamStatus().readyForIngestErrorRecordsCount());
@@ -283,7 +292,7 @@ class WorkerManagerImplTest {
 		dto.setIngestWorkerId(workerId);
 		dto.setConsumeTaskStatus(consumeTaskStatus);
 
-		assertDoesNotThrow(() -> workerManager.reportStatus(dto));
+		assertDoesNotThrow(() -> workerManager.reportStatus(stream, dto));
 
 		siteManager.invalidateStreamAndWorkers(streamId);
 	}
@@ -291,14 +300,6 @@ class WorkerManagerImplTest {
 	@Test
 	void testCheckWorkerHealth_destroy_inactive_worker_success() throws IOException, InvalidConfigException {
 		// Implement mock for stopTask
-
-		SdkHttpResponse sdkHttpMetadata = Mockito.mock(SdkHttpResponse.class);
-		StopTaskResponse stopTaskResult = (StopTaskResponse) StopTaskResponse.builder()
-                .sdkHttpResponse(sdkHttpMetadata).build();
-		when(sdkHttpMetadata.statusCode()).thenReturn(HttpStatus.SC_OK);
-		when(AwsWorkerOrchestratorServiceTest.amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
-
-
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
@@ -313,19 +314,13 @@ class WorkerManagerImplTest {
 		// The testcase will make the worker offline
 		w.getWorkerStatus().setUpdatedTime(System.currentTimeMillis()- Duration.ofMinutes(5).toMillis());
 		workerManager.checkWorkerHealth();
-		verify(AwsWorkerOrchestratorServiceTest.amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
+		verify(mockOrchestrator)
+				.destroyWorkerInstance(stream.getId(), w.getWorkerSystemId());
 	}
 
 	@Test
 	void testCheckWorkerHealth_destroy_inactive_worker_failure() throws IOException, InvalidConfigException {
 		// Implement mock for stopTask
-
-		SdkHttpResponse sdkHttpMetadata = Mockito.mock(SdkHttpResponse.class);
-		StopTaskResponse stopTaskResult = (StopTaskResponse) StopTaskResponse.builder()
-                .sdkHttpResponse(sdkHttpMetadata).build();
-		when(sdkHttpMetadata.statusCode()).thenReturn(HttpStatus.SC_BAD_REQUEST);
-		when(AwsWorkerOrchestratorServiceTest.amazonEcs.stopTask(any(StopTaskRequest.class))).thenReturn(stopTaskResult);
-
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
@@ -338,7 +333,8 @@ class WorkerManagerImplTest {
 		// The testcase will make the worker offline
 		w.getWorkerStatus().setUpdatedTime(System.currentTimeMillis() - Duration.ofMinutes(5).toMillis());
 		workerManager.checkWorkerHealth();
-		verify(AwsWorkerOrchestratorServiceTest.amazonEcs,atLeast(1)).stopTask(any(StopTaskRequest.class));
+		verify(mockOrchestrator)
+				.destroyWorkerInstance(stream.getId(), w.getWorkerSystemId());
 	}
 
 	@Test
@@ -350,7 +346,7 @@ class WorkerManagerImplTest {
 		String streamId = "demostream";
 		String workerId = "workerId";
 		IngestWorkerAction action = new IngestWorkerStopAction(streamId, workerId);
-		assertThrows(InvalidStreamStateException.class, () -> workerManager.submitAction(action));
+		assertThrows(InvalidStreamStateException.class, () -> workerManager.submitAction(stream, action));
 
 		siteManager.invalidateStreamAndWorkers(streamId);
 	}
@@ -363,7 +359,7 @@ class WorkerManagerImplTest {
 
 		String streamId = "demostream";
 		String workerId = "workerId";
-		assertThrows(InvalidStreamStateException.class, () -> workerManager.fetchActions(streamId, workerId));
+		assertThrows(InvalidStreamStateException.class, () -> workerManager.fetchActions(stream, workerId));
 
 		siteManager.invalidateStreamAndWorkers(streamId);
 	}
@@ -376,7 +372,7 @@ class WorkerManagerImplTest {
 
 		String streamId = "demostream";
 
-		List<Worker> workers = workerManager.getActiveWorkers(streamId);
+		List<Worker> workers = workerManager.getActiveWorkers(stream);
 		assertTrue(workers.isEmpty());
 
 		siteManager.invalidateStreamAndWorkers(streamId);
@@ -393,7 +389,7 @@ class WorkerManagerImplTest {
 		String workerId = "workerId";
 		IngestWorkerAction action = new IngestWorkerStopAction(streamId, workerId);
 
-		assertThrows(InvalidStreamStateException.class, () -> workerManager.submitAction(action));
+		assertThrows(InvalidStreamStateException.class, () -> workerManager.submitAction(stream, action));
 
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
 		siteManager.invalidateStreamAndWorkers(streamId);
@@ -406,7 +402,7 @@ class WorkerManagerImplTest {
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
 
-		assertDoesNotThrow(() ->workerManager.unregisterIngestWorkers(stream.getId()));
+		assertDoesNotThrow(() ->workerManager.unregisterIngestWorkers(stream));
 	}
 
 	@Test
@@ -414,11 +410,12 @@ class WorkerManagerImplTest {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 
-		assertDoesNotThrow(() -> workerManager.unregisterIngestWorkers(stream.getId()));
+		assertDoesNotThrow(() -> workerManager.unregisterIngestWorkers(stream));
 	}
 
 	@Test
-	void test_overProvisionWorkers() throws IOException, InvalidConfigException {
-		assertDoesNotThrow(() -> workerManager.overProvisionWorkers("does not matter", 0));
+	void test_overProvisionWorkers() throws IOException {
+		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
+		assertDoesNotThrow(() -> workerManager.overProvisionWorkers(stream, 0));
 	}
 }

@@ -27,7 +27,6 @@ import java.text.MessageFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -187,9 +186,7 @@ public class StreamManagerImpl implements StreamManager {
             stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
             // 8. report status of the stream to the control plane
             managementPlane.reportStreamStatus(stream);
-            // 9. Let the StreamStatusMonitor know this stream is running
-            streamMonitor.registerRunningStream(streamId);
-            // 10. Publish stream state change
+            // 9. Publish stream state change
             EventStore.onStreamStart(streamId, activePartitions.size(), stream.getStreamAllocationPlan().numberOfWorkers());
             logger.info("startStreamSequence() completed - streamId: {}", streamId);
         } catch (IngestSchedulerException | CoordinatorManagerException | WorkerTimedWaitException e) {
@@ -199,7 +196,6 @@ public class StreamManagerImpl implements StreamManager {
             handleWorkerTimedWaitException(stream);
 
             siteManager.invalidateStreamAndWorkers(streamId);
-            streamMonitor.removeStreamState(streamId);
             setAndReportError(stream, e.getMessage());
 
         } catch (StreamIdempotencyException e) {
@@ -252,7 +248,11 @@ public class StreamManagerImpl implements StreamManager {
         String streamId = stream.getId();
         logger.info("stopStreamAction() begin the stop stream sequence - streamId: {}", streamId);
         // 2. Invalidate Stream with Site Manager - this invalidates workers too
-        this.siteManager.invalidateStreamAndWorkers(streamId);
+        try {
+            this.siteManager.invalidateStreamAndWorkers(streamId);
+        } catch (ResourceNotFoundException e) {
+            logger.error("Couldn't invalidate stream in SiteManager: {}", e.getMessage());
+        }
         // 3. Deallocate Provisioned Containers for the Stream
         this.workerOrchestratorService.destroyWorkers(stream);
         // 4. Set Stream state to STOPPED
@@ -261,7 +261,6 @@ public class StreamManagerImpl implements StreamManager {
         }
         //report status to control plane
         this.managementPlane.reportStreamStatus(stream);
-        streamMonitor.removeStreamState(streamId);
 
         // Publish stream state change
         EventStore.onStreamStop(streamId);
@@ -270,32 +269,9 @@ public class StreamManagerImpl implements StreamManager {
     }
 
     @Override
-    public void updateConsumeStatus(String streamId, String workerId, int readyForIngestCount, int errorsReadyForIngestCount,
-            StreamRuntimeError streamRuntimeError, String errorMessage) throws InvalidConfigException {
-        logger.info("Capture worker consume status - readyForIngestCount: {}, streamRuntimeError: {}", readyForIngestCount, streamRuntimeError);
-        Stream stream = siteManager.getStream(streamId);
-        if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
-            Set<String> erredWorkers = stream.getConsumeErredWorkers();
-
-            erredWorkers.remove(workerId);
-
-            if (erredWorkers.size() == 0) {
-                StreamStatus streamStatus = stream.getStreamStatus();
-                streamStatus.updateReadyForIngestRecordsCount(readyForIngestCount);
-                streamStatus.updateReadyForIngestErrorRecordsCount(errorsReadyForIngestCount);
-                streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
-                clearStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
-            }
-        } else {
-            stream.addConsumeErredWorker(workerId);
-            handleStreamError(stream, streamRuntimeError, errorMessage);
-        }
-    }
-
-    @Override
-    public void updateIngestStatus(String streamId, int ingestedCount, int ingestedErrorsCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException {
+    public void updateIngestStatus(String streamId, int ingestedCount, int ingestedErrorsCount, StreamRuntimeError streamRuntimeError) {
         logger.debug("updateIngestStatus() Begin - streamId: {}, ingestCount: {}, streamRuntimeError: {}", streamId, ingestedCount, streamRuntimeError);
-        Stream stream = siteManager.getStream(streamId);
+        Stream stream = streamMonitor.getStream(streamId);
         StreamStatus streamStatus = stream.getStreamStatus();
         // Set the stream state to ACTIVE if it was DATA_TRANSFER_ACTIVE .Noting for other states
         streamStatus.getCurrentState().compareAndSet(StreamStatus.STATE.DATA_TRANSFER_ACTIVE, StreamStatus.STATE.ACTIVE);
@@ -306,12 +282,6 @@ public class StreamManagerImpl implements StreamManager {
             clearStreamError(stream,StreamRuntimeError.INGEST_ERROR);
             clearStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
         }
-    }
-
-    @Override
-    public void destroyIngestWorkerInstance(String streamId, String workerSystemId) {
-        logger.debug("destroyIngestWorkerInstance()  Begin - streamId: {} ,workerSystemId :{}", streamId, workerSystemId);
-        workerOrchestratorService.destroyWorkerInstance(streamId,workerSystemId);
     }
 
     private void clearStreamError(Stream stream,StreamRuntimeError runtimeError){
@@ -332,6 +302,7 @@ public class StreamManagerImpl implements StreamManager {
                 logger.error("Error in reset:{}, {}", stream.getId(), e);
                 stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
                 stream.getStreamStatus().setReason(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_RUNTIME_ERROR_MESSAGE, stream.getId(), " (INGEST)"));
+                streamMonitor.updateStreamState(stream.getId(), StreamRuntimeError.UNCHECKED_ERROR);
                 stopStream(stream.getId());
             }
             return resetSuccessful;
@@ -440,7 +411,7 @@ public class StreamManagerImpl implements StreamManager {
 
     @Override
     public List<GetStreamStatusDTO> getStreams() {
-        return siteManager.getStreams().stream().map(this::streamToStreamStatusDTO).collect(Collectors.toList());
+        return streamMonitor.getStreams().stream().map(this::streamToStreamStatusDTO).collect(Collectors.toList());
     }
 
     private GetStreamStatusDTO streamToStreamStatusDTO(Stream stream) {

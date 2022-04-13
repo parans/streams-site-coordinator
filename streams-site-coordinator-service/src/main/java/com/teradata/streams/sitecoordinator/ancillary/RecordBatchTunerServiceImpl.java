@@ -1,13 +1,17 @@
 package com.teradata.streams.sitecoordinator.ancillary;
 
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
-import com.teradata.streams.sitecoordinator.services.SiteManager;
+import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
+import com.teradata.streams.sitecoordinator.services.StreamMonitor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -20,7 +24,7 @@ public class RecordBatchTunerServiceImpl  implements RecordBatchTunerService {
     private Map<String, Integer> suggestedBatchesToStreamId;
 
     @Autowired
-    private SiteManager siteManager;
+    private StreamMonitor streamMonitor;
 
     @Value("${site-coordinator.stream.tuner.schedulingInterval:60}")
     private long schedulingInterval;
@@ -79,7 +83,7 @@ public class RecordBatchTunerServiceImpl  implements RecordBatchTunerService {
      * @return
      */
     public List<StreamLatencyRecordBatchesAverage> enumerateOverUtilizedStreams(Map<String, StreamLatencyRecordBatchesAverage> streamLatencyRecordBatchesToStreamId,
-                                                                         Predicate<Long> condition) {
+                                                                                Predicate<Long> condition) {
         List<StreamLatencyRecordBatchesAverage> overUtilizedStreams = new ArrayList<>();
         streamLatencyRecordBatchesToStreamId.entrySet().stream().forEach(entry -> {
             if(condition.test(entry.getValue().latency)) {
@@ -116,7 +120,7 @@ public class RecordBatchTunerServiceImpl  implements RecordBatchTunerService {
         long currentProcessingTime = System.currentTimeMillis();
         List<String> deletedStreams = new ArrayList<>();
         ingestStatsToStreamId.entrySet().stream().forEach(entry -> {
-            if(!siteManager.isStreamExists(entry.getKey())) {
+            if(!streamMonitor.isStreamExists(entry.getKey())) {
                 logger.debug("Stream does not exist:{}", entry.getKey());
                 suggestedBatchesToStreamId.remove(entry.getKey());
                 deletedStreams.add(entry.getKey());
@@ -174,10 +178,10 @@ public class RecordBatchTunerServiceImpl  implements RecordBatchTunerService {
             logger.debug("streamId:{}, knockOff:{}, latency:{}, finalLatency:{}, priorBatches:{}", item.streamId,
                     knockOff, item.latency, finalLatency, priorBatches);
             try {
-                int numberOfWorkers = siteManager.getStream(item.streamId).getStreamAllocationPlan().numberOfWorkers();
+                int numberOfWorkers = streamMonitor.getStream(item.streamId).getStreamAllocationPlan().numberOfWorkers();
                 resultBatchSize = resultBatchSize / numberOfWorkers;
                 logger.debug("(streamId, priorBatches, batchesPerWorker):({}, {}, {})", item.streamId, priorBatches, resultBatchSize);
-            } catch (InvalidConfigException e) {
+            } catch (ResourceNotFoundException e) {
                 logger.error("Could not get stream" + e);
                 return;
             }
@@ -209,9 +213,9 @@ public class RecordBatchTunerServiceImpl  implements RecordBatchTunerService {
                     knockOff, item.latency, finalLatency, priorBatches);
             int resultBatchSize = (int)(priorBatches * finalLatency / item.latency);
             try {
-                int numberOfWorkers = siteManager.getStream(item.streamId).getStreamAllocationPlan().numberOfWorkers();
+                int numberOfWorkers = streamMonitor.getStream(item.streamId).getStreamAllocationPlan().numberOfWorkers();
                 resultBatchSize = resultBatchSize / numberOfWorkers;
-            } catch (InvalidConfigException e) {
+            } catch (ResourceNotFoundException e) {
                 logger.error("Could not get stream" + e);
                 return;
             }

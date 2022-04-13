@@ -27,18 +27,7 @@ public interface StreamManager {
      * @param streamId Unique stream Id
      */
     void stopStream(String streamId) throws InvalidConfigException;
-
-    /**
-     * Called on new Consume response from Ingest Worker
-     * to update the Ingest-able records count in the Stream
-     * @param streamId stream id
-     * @param readyForIngestCount count of records ready for ingest
-     * @param streamRuntimeError error if any during consume
-     * @param errorMessage error message if any during consume
-     * @throws InvalidConfigException when stream is absent
-     */
-    void updateConsumeStatus(String streamId, String workerId, int readyForIngestCount, int errorsReadyForIngestCount, StreamRuntimeError streamRuntimeError, String errorMessage) throws InvalidConfigException;
-
+    
     /**
      * Called by DataIngestQueryManager after Ingest Transfer to update the stream status
      * @param streamId of the stream in question
@@ -47,13 +36,6 @@ public interface StreamManager {
      * @throws InvalidConfigException when stream is absent
      */
     void updateIngestStatus(String streamId, int ingestedCount, int ingestedErrorsCount, StreamRuntimeError streamRuntimeError) throws InvalidConfigException;
-
-    /**
-     * Requests Worker Orchestration Service to bring down the ingest worker instance
-     * @param streamId The owner streamId
-     * @param workerSystemId The worker System Id
-     */
-    void destroyIngestWorkerInstance(String streamId, String workerSystemId);
 
     /**
      * Handle stream runtime error

@@ -299,55 +299,6 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testStreamRuntimeError_consume() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException, StreamIdempotencyException {
-		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
-		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
-        
-		Stream stream = new StreamResource(startStreamRequestDTO);
-		siteManager.registerStream(stream);
-		streamManager.startStreamSequence(stream);
-		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
-		// Stream should still be active
-		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
-		assertNotNull(stream);
-		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test application-test.properties
-		Thread.sleep(6_000);
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
-		// Now the stream should close
-		assertThrows(ResourceNotFoundException.class,()->{
-			siteManager.getStream(startStreamRequestDTO.getStreamId());
-		});
-	}
-
-	@Test
-	void testStreamConsumeErrorCompetingWorkers_consume() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException, StreamIdempotencyException {
-		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
-		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
-
-		Stream stream = new StreamResource(startStreamRequestDTO);
-		siteManager.registerStream(stream);
-		streamManager.startStreamSequence(stream);
-		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
-
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "1", -1, -1, StreamRuntimeError.NO_ERROR, null);
-
-		// Stream should still be active
-		stream = siteManager.getStream(startStreamRequestDTO.getStreamId());
-		assertNotNull(stream);
-		// Wait 6 seconds - site-coordinator.stream.failedStateWaitThresholdSeconds=5 in test application-test.properties
-		Thread.sleep(6_000);
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.CONSUME_ERROR, "Consume error");
-		// Now the stream should close
-		assertThrows(ResourceNotFoundException.class,()->{
-			siteManager.getStream(startStreamRequestDTO.getStreamId());
-		});
-	}
-
-	@Test
 	void testStreamRuntimeError_ingest() throws InvalidConfigException, CoordinatorManagerException, WorkerOrchestratorException, IngestSchedulerException, IOException, InterruptedException, WorkerTimedWaitException, StreamIdempotencyException {
 		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
 		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
@@ -399,13 +350,6 @@ class StreamManagerImplTest {
 	}
 
 	@Test
-	void testDestroyIngestWorkerInstance() {
-		assertDoesNotThrow(()->{
-			streamManager.destroyIngestWorkerInstance("dummyStream","dummySystemId");
-		});
-	}
-
-	@Test
 	void testGetStreams() throws WorkerTimedWaitException, CoordinatorManagerException, InvalidConfigException,
 			WorkerOrchestratorException, IngestSchedulerException, IOException, StreamIdempotencyException {
 
@@ -425,59 +369,6 @@ class StreamManagerImplTest {
 		assertEquals(1, streamStatusDTOS.size());
 		assertEquals(startStreamRequestDTO.getStreamId(), streamStatusDTOS.get(0).getStreamId());
 		assertEquals("STARTED", streamStatusDTOS.get(0).getStatus());
-	}
-
-	@Test
-	void testGetStreams_statusError() throws WorkerTimedWaitException, CoordinatorManagerException,
-			InvalidConfigException,
-			WorkerOrchestratorException, IngestSchedulerException, IOException, StreamIdempotencyException {
-
-		// Setup
-		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		EventStreamingSystemService eventStreamingSystemService = mock(KafkaLookupService.class);
-		when(eventStreamingSystemServiceFactory.get(StartStreamRequestDTO.SystemType.KAFKA)).thenReturn(eventStreamingSystemService);
-
-		Stream stream = new StreamResource(startStreamRequestDTO);
-		siteManager.registerStream(stream);
-		streamManager.startStreamSequence(stream);
-		assertNotNull(siteManager.getStream(startStreamRequestDTO.getStreamId()));
-		streamManager.updateConsumeStatus(startStreamRequestDTO.getStreamId(), "0", -1, -1, StreamRuntimeError.INGEST_ERROR, "Ingest error");
-        
-		assertNotNull(stream);
-
-		// Execute
-		List<GetStreamStatusDTO> streamStatusDTOS =  streamManager.getStreams();
-
-		// Verify
-		assertEquals(0, streamStatusDTOS.size());
-	}
-
-	@Test
-	void testGetStreams_statusError2() throws IOException {
-
-		// Setup
-		SiteManager mockedSiteManager = Mockito.mock(SiteManagerImpl.class);
-		ReflectionTestUtils.setField(streamManager, "siteManager", mockedSiteManager);
-
-		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
-		Stream stream = new StreamResource(startStreamRequestDTO);
-		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ERROR);
-		stream.getStreamStatus().setReason("Dummy error");
-		Collection<Stream> dummyStreamMap = new ArrayList<>();
-		dummyStreamMap.add(stream);
-
-		when(mockedSiteManager.getStreams()).thenReturn(dummyStreamMap);
-
-		assertNotNull(stream);
-
-		// Execute
-		List<GetStreamStatusDTO> streamStatusDTOS =  streamManager.getStreams();
-
-		// Verify
-		assertEquals(1, streamStatusDTOS.size());
-		assertEquals(startStreamRequestDTO.getStreamId(), streamStatusDTOS.get(0).getStreamId());
-		assertEquals(StreamStatus.STATE.ERROR.toString(), streamStatusDTOS.get(0).getStatus());
-		assertEquals("Dummy error", streamStatusDTOS.get(0).getMessage());
 	}
 
 	@Test

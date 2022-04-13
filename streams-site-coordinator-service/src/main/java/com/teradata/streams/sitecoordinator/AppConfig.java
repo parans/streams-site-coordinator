@@ -111,7 +111,6 @@ public class AppConfig {
      *  This property will be initialized.
      * @return
      */
-    @Primary
     @Bean(name = "vraWorkerOrchestratorService")
     @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "VRA")
     public WorkerOrchestratorService vraWorkerOrchestrator() {
@@ -124,7 +123,6 @@ public class AppConfig {
      *  This property will be initialized.
      * @return
      */
-    @Primary
     @Bean(name = "awsWorkerOrchestratorService")
     @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "AWS")
     public WorkerOrchestratorService awsWorkerOrchestrator() {
@@ -137,7 +135,6 @@ public class AppConfig {
      *  This property will be initialized.
      * @return
      */
-    @Primary
     @Bean(name = "kubernetesWorkerOrchestratorService")
     @ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "K8S")
     public WorkerOrchestratorService kubernetesWorkerOrchestrator() {
@@ -202,11 +199,6 @@ public class AppConfig {
     public ScheduledExecutorService scheduledExecutorService(){
         return Executors.newSingleThreadScheduledExecutor();
     }
-
-    @Bean
-    public StartUpHandlerService startUpHandlerService() {
-        return new StartUpHandlerService();
-    }
     
     @Bean
     public HttpClient httpClient() {
@@ -221,14 +213,9 @@ public class AppConfig {
     @Autowired
     private DatabaseIngestScheduler databaseIngestScheduler;
 
-    @Autowired
-    private StartUpHandlerService startUpHandlerService;
-
     @EventListener
-    public void onApplicationReadyEvent(ApplicationReadyEvent event) throws InvalidConnectionStateException {
+    public void onApplicationReadyEvent(ApplicationReadyEvent event) {
         logger.info("startup()");
-
-        startUpHandlerService.bootstrap();
 
         databaseIngestScheduler.startUp();
 

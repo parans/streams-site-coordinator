@@ -8,8 +8,12 @@ import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidWorkerStateException;
+import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.IngestWorkerAction;
+import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
+import com.teradata.streams.sitecoordinator.services.StreamManager;
+import com.teradata.streams.sitecoordinator.services.StreamMonitor;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -43,6 +47,12 @@ public class WorkerActionController {
 
     @Autowired
     QGDataExportManager qgDataExportManager;
+    
+    @Autowired
+    StreamMonitor streamMonitor;
+    
+    @Autowired
+    StreamManager streamManager;
 
     Logger logger = LoggerFactory.getLogger(WorkerActionController.class);
 
@@ -60,7 +70,10 @@ public class WorkerActionController {
             @PathVariable String workerId)
             throws InvalidConfigException {
         logger.debug("getConfig() streamId: {}, workerId: {}", streamId, workerId);
-        return new ResponseEntity<>(workerManager.fetchConfig(streamId,workerId), HttpStatus.OK);
+        Stream stream = streamMonitor.getStream(streamId);
+        // Let StreamManager know about a new worker
+        streamManager.onNewWorker(streamId, workerId);
+        return new ResponseEntity<>(workerManager.fetchConfig(stream, workerId), HttpStatus.OK);
     }
     @PostMapping(value = "/actions", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "report status and get next set of actions")
@@ -77,8 +90,9 @@ public class WorkerActionController {
             @Valid @RequestBody TaskRequestDTO taskRequestDTO)
             throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException, IngestExecutionException {
         logger.debug("getWork() streamId: {}, workerId: {}, taskRequestDTO: {}", streamId, workerId, taskRequestDTO);
-    	workerManager.reportStatus(taskRequestDTO);
-    	IngestWorkerAction actionList = workerManager.fetchActions(streamId, workerId);
+    	Stream stream = streamMonitor.getStream(streamId);
+        workerManager.reportStatus(stream, taskRequestDTO);
+    	IngestWorkerAction actionList = workerManager.fetchActions(stream, workerId);
         return new ResponseEntity<>(actionList, HttpStatus.OK);
     }
 
@@ -97,7 +111,12 @@ public class WorkerActionController {
             @Valid @RequestBody ConsumeTaskStatusDTO consumeTaskStatusDTO)
             throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException {
         logger.debug("reportConsumeStatus() - taskId: {}, workerId: {}, consumeTaskStatusDTO: {}", taskId, workerId, consumeTaskStatusDTO);
-        workerManager.reportConsumeStatus(workerId,consumeTaskStatusDTO);
+        Stream stream = streamMonitor.getStream(consumeTaskStatusDTO.getStreamId());
+        StreamRuntimeError error = workerManager.reportConsumeStatus(stream, workerId,consumeTaskStatusDTO);
+        // Let the Stream Manager handle any errors with this Stream
+        if (error != null && error != StreamRuntimeError.NO_ERROR) {
+            streamManager.handleStreamError(stream, error, consumeTaskStatusDTO.getConsumeError());
+        }
         return new ResponseEntity<>(HttpStatus.OK);
     }
 

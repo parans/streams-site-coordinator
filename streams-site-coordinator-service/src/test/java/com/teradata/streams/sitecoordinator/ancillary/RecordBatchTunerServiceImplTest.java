@@ -1,11 +1,11 @@
 package com.teradata.streams.sitecoordinator.ancillary;
 
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
-import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
-import com.teradata.streams.sitecoordinator.services.SiteManager;
+import com.teradata.streams.sitecoordinator.services.StreamMonitor;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,20 +18,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 @ActiveProfiles("test")
 @SpringBootTest(classes = ApplicationLauncher.class, properties = {"site-coordinator.stream.tuner.initialDelay=10",
 "site-coordinator.stream.db.maxConnectionsToPoolCount=1", "site-coordinator.site.worker.byte.buffer.queue.size=100"})
-public class RecordBatchTunerServiceImplTest {
+class RecordBatchTunerServiceImplTest {
 
     @Autowired
     private RecordBatchTunerServiceImpl recordBatchTunerService;
 
     @Autowired
-    private SiteManager siteManager;
+    private StreamMonitor streamMonitor;
 
     @BeforeEach
     public void setup() {
@@ -40,19 +38,19 @@ public class RecordBatchTunerServiceImplTest {
 
     @AfterEach
     void tearDown() {
-        siteManager.getStreams().stream().forEach(stream -> siteManager.invalidateStreamAndWorkers(stream.getId()));
+        streamMonitor.getStreams().forEach(stream -> streamMonitor.removeStream(stream.getId()));
         recordBatchTunerService.shutDown();
     }
 
     @Test
-    public void testIngestTaskParams() throws InterruptedException, InvalidConfigException, IOException {
+    void testIngestTaskParams() throws InterruptedException, IOException {
         recordBatchTunerService.init();
         StreamResource sr = MockModels.getInstance().getStreamWithPlan();
         sr.setId("stream0");
-        siteManager.registerStream(sr);
+        streamMonitor.registerStream(sr);
         sr = MockModels.getInstance().getStreamWithPlan();
         sr.setId("stream1");
-        siteManager.registerStream(sr);
+        streamMonitor.registerStream(sr);
         for (int i=0; i<5; i++) {
             recordBatchTunerService.reportIngestStats("stream0", 8000, 80);
             recordBatchTunerService.reportIngestStats("stream0",  7000, 72);
@@ -69,7 +67,7 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testIngestScaleUpParams() throws InterruptedException, InvalidConfigException, IOException {
+    void testIngestScaleUpParams() throws InterruptedException, IOException {
         Map<String, Integer> suggestedBatches = recordBatchTunerService.suggestedRecordBatchesMap();
         suggestedBatches.put("stream0", 80);
 
@@ -77,10 +75,10 @@ public class RecordBatchTunerServiceImplTest {
 
         StreamResource sr = MockModels.getInstance().getStreamWithPlan();
         sr.setId("stream0");
-        siteManager.registerStream(sr);
+        streamMonitor.registerStream(sr);
         sr = MockModels.getInstance().getStreamWithPlan();
         sr.setId("stream1");
-        siteManager.registerStream(sr);
+        streamMonitor.registerStream(sr);
 
         for (int i=0; i<3; i++) {
             recordBatchTunerService.reportIngestStats("stream0", 2000, 80);
@@ -91,15 +89,15 @@ public class RecordBatchTunerServiceImplTest {
             recordBatchTunerService.reportIngestStats("stream1", 3000, 120);
         }
         Thread.sleep(70000L);
-        assertEquals(80, recordBatchTunerService.getSuggestedBatchesPerWorker("stream0"));
+        Assertions.assertEquals(80, recordBatchTunerService.getSuggestedBatchesPerWorker("stream0"));
     }
 
     @Test
-    public void testTuningOneBadStream() throws InterruptedException, IOException {
+    void testTuningOneBadStream() throws InterruptedException, IOException {
         for(int i=0; i<5; i++) {
             StreamResource sr = MockModels.getInstance().getStreamWithPlan();
             sr.setId("stream" + i);
-            siteManager.registerStream(sr);
+            streamMonitor.registerStream(sr);
         }
 
         for (int i=0; i<5; i++) {
@@ -119,7 +117,7 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testEnumerateOverUtilizedStreams() {
+    void testEnumerateOverUtilizedStreams() {
         Map<String, RecordBatchTunerServiceImpl.StreamLatencyRecordBatchesAverage> input = new HashMap<>();
         input.put("stream0", new RecordBatchTunerServiceImpl.StreamLatencyRecordBatchesAverage("stream0", 4575, 110));
         input.put("stream1", new RecordBatchTunerServiceImpl.StreamLatencyRecordBatchesAverage("stream0", 4985, 120));
@@ -133,7 +131,7 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testEnumerateUnderUtilizedStreams() {
+    void testEnumerateUnderUtilizedStreams() {
         Map<String, RecordBatchTunerServiceImpl.StreamLatencyRecordBatchesAverage> input = new HashMap<>();
         input.put("stream0", new RecordBatchTunerServiceImpl.StreamLatencyRecordBatchesAverage("stream0", 4575, 120));
         input.put("stream1", new RecordBatchTunerServiceImpl.StreamLatencyRecordBatchesAverage("stream0", 4985, 120));
@@ -157,7 +155,7 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testSuggestedBatches() throws InvalidConfigException {
+    void testSuggestedBatches() {
         Map<String, Integer> suggestedBatches = recordBatchTunerService.suggestedRecordBatchesMap();
         suggestedBatches.put("stream0", 120);
         suggestedBatches.put("stream1", 120);
@@ -165,11 +163,11 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testDecreaseRecordBatches() throws IOException {
+    void testDecreaseRecordBatches() throws IOException {
         for(int i=0; i<3; i++) {
             StreamResource sr = MockModels.getInstance().getStreamWithPlan();
             sr.setId("stream" + i);
-            siteManager.registerStream(sr);
+            streamMonitor.registerStream(sr);
         }
 
         Map<String, RecordBatchTunerServiceImpl.StreamLatencyRecordBatchesAverage> input = new HashMap<>();
@@ -186,11 +184,11 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testIncreaseRecordBatches() throws IOException {
+    void testIncreaseRecordBatches() throws IOException {
         for(int i=0; i<3; i++) {
             StreamResource sr = MockModels.getInstance().getStreamWithPlan();
             sr.setId("stream" + i);
-            siteManager.registerStream(sr);
+            streamMonitor.registerStream(sr);
         }
 
         Map<String, Integer> suggestedBatches = recordBatchTunerService.suggestedRecordBatchesMap();
@@ -225,11 +223,11 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testProcessIngestStats() throws IOException, InterruptedException {
+    void testProcessIngestStats() throws IOException, InterruptedException {
         for(int i=0; i<2; i++) {
             StreamResource sr = MockModels.getInstance().getStreamWithPlan();
             sr.setId("stream" + i);
-            siteManager.registerStream(sr);
+            streamMonitor.registerStream(sr);
         }
 
         for (int i=0; i<3; i++) {
@@ -247,17 +245,17 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testProcessIngestStatsNegative() {
+    void testProcessIngestStatsNegative() {
         Map<String, RecordBatchTunerServiceImpl.StreamLatencyRecordBatchesAverage> res = recordBatchTunerService.processIngestStats();
         assertEquals(0, res.size());
     }
 
     @Test
-    public void testProcessIngestStatsPruning() throws InterruptedException, IOException {
+    void testProcessIngestStatsPruning() throws InterruptedException, IOException {
         for(int i=0; i<3; i++) {
             StreamResource sr = MockModels.getInstance().getStreamWithPlan();
             sr.setId("stream" + i);
-            siteManager.registerStream(sr);
+            streamMonitor.registerStream(sr);
         }
 
         for (int i=0; i<3; i++) {
@@ -275,7 +273,7 @@ public class RecordBatchTunerServiceImplTest {
     }
 
     @Test
-    public void testInvalidStreamsCase() throws InterruptedException {
+    void testInvalidStreamsCase() throws InterruptedException {
         for (int i=0; i<3; i++) {
             recordBatchTunerService.reportIngestStats("stream0", 2000, 80);
             recordBatchTunerService.reportIngestStats("stream0",  3000, 85);
@@ -286,4 +284,5 @@ public class RecordBatchTunerServiceImplTest {
         recordBatchTunerService.tuner();
         assertEquals(100, recordBatchTunerService.getSuggestedBatchesPerWorker("stream0"));
     }
+
 }

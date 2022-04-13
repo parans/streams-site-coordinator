@@ -19,13 +19,14 @@
     </description>
 
     <properties>
-        <spring.boot.version>2.4.7</spring.boot.version>
+        <spring.boot.version>2.6.6</spring.boot.version>
         <aws.sdk.version>2.17.102</aws.sdk.version>
         <kafka.sdk.version>3.0.0</kafka.sdk.version>
-        <micrometer.version>1.8.1</micrometer.version>
+        <micrometer.version>1.8.4</micrometer.version>
         <log4j2.version>2.17.1</log4j2.version>
         <fabric8.version>5.12.1</fabric8.version>
-        <spring.cloud.version>2.3.0</spring.cloud.version>
+        <spring.cloud.aws.version>2.4.1</spring.cloud.aws.version>
+        <jackson.databind.version>2.13.2.2</jackson.databind.version>
     </properties>
 
     <dependencyManagement>
@@ -47,9 +48,9 @@
             <dependency>
                 <groupId>io.awspring.cloud</groupId>
                 <artifactId>spring-cloud-aws</artifactId>
-                <version>${spring.cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+                <version>${spring.cloud.aws.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -126,7 +127,7 @@
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <version>2.11.0</version>
+            <version>${jackson.databind.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -200,7 +201,6 @@
         <dependency>
             <groupId>io.micrometer</groupId>
             <artifactId>micrometer-registry-statsd</artifactId>
-            <version>${micrometer.version}</version>
         </dependency>
 
         <!-- Security -->

@@ -1,7 +1,6 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
 import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
-import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerServiceImpl;
 import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.RecordFieldTranslationRuleDTO;
@@ -9,13 +8,14 @@ import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskStatusD
 import com.teradata.streams.sitecoordinator.exceptions.IngestExecutionException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidStreamStateException;
+import com.teradata.streams.sitecoordinator.exceptions.ResourceNotFoundException;
 import com.teradata.streams.sitecoordinator.models.ShreddingConfig;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamResource;
 import com.teradata.streams.sitecoordinator.models.StreamStatus;
 import com.teradata.streams.sitecoordinator.models.Worker;
 import com.teradata.streams.sitecoordinator.services.QGDataExportManager;
-import com.teradata.streams.sitecoordinator.services.SiteManager;
+import com.teradata.streams.sitecoordinator.services.StreamMonitor;
 import com.teradata.streams.sitecoordinator.services.WorkerManager;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
 class QGExportManagerImplTests {
-    private final SiteManager siteManager = mock(SiteManagerImpl.class);
+    private final StreamMonitor streamMonitor = mock(StreamMonitor.class);
     private final RecordBatchTunerService recordBatchTunerService = mock(RecordBatchTunerService.class);
     private final WorkerManager workerManager = mock(WorkerManager.class);
     private final Stream stream = mock(StreamResource.class);
@@ -41,16 +41,16 @@ class QGExportManagerImplTests {
     
     private final MeterRegistry meterRegistry = new SimpleMeterRegistry();
     
-    private final QGDataExportManager qgDataExportManager = new QGDataExportManagerImpl(meterRegistry, workerManager, 
-            siteManager, recordBatchTunerService);
+    private final QGDataExportManager qgDataExportManager = new QGDataExportManagerImpl(meterRegistry, workerManager,
+            streamMonitor, recordBatchTunerService);
     
     @BeforeEach
     void before() {
         try {
             doReturn(stream)
-                    .when(siteManager)
+                    .when(streamMonitor)
                     .getStream(streamId);
-        } catch (InvalidConfigException e) {
+        } catch (ResourceNotFoundException e) {
             e.printStackTrace();
         }
         
@@ -131,7 +131,7 @@ class QGExportManagerImplTests {
         Worker mockWorker = mock(Worker.class);
         when(mockWorker.getId())
                 .thenReturn("workerId");
-        when(workerManager.getActiveWorkers(streamId))
+        when(workerManager.getActiveWorkers(stream))
                 .thenReturn(List.of(mockWorker));
         
         qgDataExportManager.executeTransferAndGetStatus(transferRequestDTO);

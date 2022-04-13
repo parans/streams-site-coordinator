@@ -4,25 +4,30 @@ import com.teradata.streams.sitecoordinator.exceptions.InvalidConnectionStateExc
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
 
+@Service
 public class StartUpHandlerService {
 
     private static Logger log = LoggerFactory.getLogger(StartUpHandlerService.class);
 
-    @Autowired
-    private WorkerOrchestratorService workerOrchestratorService;
-
-    @Autowired
-    private CoordinatorManagerService coordinatorManagerService;
-
-
+    private final WorkerOrchestratorService workerOrchestratorService;
+    private final CoordinatorManagerService coordinatorManagerService;
+    
     @Value("${site-coordinator.site.bootstrap.enabled:true}")
     private boolean bootStrapEnabled;
+    
+    public StartUpHandlerService(WorkerOrchestratorService workerOrchestratorService, 
+                                 CoordinatorManagerService coordinatorManagerService) {
+        this.workerOrchestratorService = workerOrchestratorService;
+        this.coordinatorManagerService = coordinatorManagerService;
+    }
 
+    @EventListener(ApplicationReadyEvent.class)
     public void bootstrap() throws InvalidConnectionStateException {
-
         if(!bootStrapEnabled) {
             log.info("Skipping bootstrap process as its not enabled");
             return;
@@ -40,5 +45,5 @@ public class StartUpHandlerService {
             log.error("Unable to bootstrap due to ", e);
             throw new InvalidConnectionStateException("Unable to bootstrap", e);
         }
-    } 
+    }
 }

@@ -63,7 +63,7 @@ class SiteManagerImplTest {
 	}
 
 	@Test
-	void testRegisterExistingStream_shouldThrowDuplicateStreamActionRequestException() throws IOException {
+	void testRegisterExistingStream_shouldThrowDuplicateStreamActionRequestException() throws IOException, InvalidConfigException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 
@@ -112,7 +112,7 @@ class SiteManagerImplTest {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
-		assertNotNull( workerManager.fetchConfig(stream.getId(),"worker0"));
+		assertNotNull( workerManager.fetchConfig(stream,"worker0"));
 		siteManager.invalidateStreamAndWorkers(stream.getId());
 
 		assertThrows(ResourceNotFoundException.class,() -> siteManager.getStream(stream.getId()));
@@ -186,8 +186,8 @@ class SiteManagerImplTest {
 		databaseIngestScheduler.submit(task);
 		siteManager.registerStream(stream);
 		siteManager.registerIngestWorkers(stream);
-		workerManager.fetchConfig(stream.getId(),"worker0");
-		workerManager.fetchActions(stream.getId(), "worker0");
+		workerManager.fetchConfig(stream,"worker0");
+		workerManager.fetchActions(stream, "worker0");
 		assertThrows(InvalidStreamStateException.class, () -> siteManager.reconfigureStream(stream));
 	}
 }

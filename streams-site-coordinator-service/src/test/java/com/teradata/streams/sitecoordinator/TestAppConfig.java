@@ -3,14 +3,18 @@ package com.teradata.streams.sitecoordinator;
 import com.teradata.streams.sitecoordinator.exceptions.IngestSchedulerException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.models.Stream;
+import com.teradata.streams.sitecoordinator.services.CoordinatorManagerService;
 import com.teradata.streams.sitecoordinator.services.DBConnectionPool;
 import com.teradata.streams.sitecoordinator.services.ProvisionerService;
 import com.teradata.streams.sitecoordinator.services.SystemMetadataService;
+import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
 import com.teradata.streams.sitecoordinator.services.factories.EventStreamingSystemServiceFactory;
 import com.teradata.streams.sitecoordinator.services.impl.StreamValidationService;
 import com.teradata.streams.sitecoordinator.services.scheduler.DatabaseIngestSchedulerImpl;
 import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask;
 import com.teradata.streams.sitecoordinator.utils.MockModels;
+import org.mockito.Mockito;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -72,4 +76,11 @@ public class TestAppConfig {
 		doNothing().when(streamValidationService).validateErrorTableColumnConfig(any(Stream.class));
 		return  streamValidationService;
 	}
+	
+	@Bean
+	@ConditionalOnProperty(prefix = "site-coordinator.stream.orchestrator", name = "platform", havingValue = "mock")
+	public WorkerOrchestratorService mockWorkerOrchestratorService() {
+		return Mockito.mock(WorkerOrchestratorService.class);
+	}
+
 }
