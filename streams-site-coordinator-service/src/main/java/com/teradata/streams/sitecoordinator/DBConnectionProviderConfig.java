@@ -40,8 +40,8 @@ public class DBConnectionProviderConfig {
      */
     @Bean(name = "mockJdbcConnectionProvider")
     @ConditionalOnProperty(prefix = "site-coordinator.connection", name = "provider", havingValue = "mock")
-    public DBConnectionProvider mockJdbcConnectionProvider(HttpClient client, Environment env) {
-        SimpleHttpUtil simpleHttpUtil = new SimpleHttpUtil(client);
+    public DBConnectionProvider mockJdbcConnectionProvider(Environment env) {
+        SimpleHttpUtil simpleHttpUtil = new SimpleHttpUtil();
         return new MockJdbcConnectionProvider(simpleHttpUtil, env);
     }
 
@@ -60,8 +60,8 @@ public class DBConnectionProviderConfig {
 
     @Bean(name = "mockDbConnectionPool")
     @ConditionalOnProperty(prefix = "site-coordinator.connection", name = "provider", havingValue = "mock")
-    public DBConnectionPool mockDBConnectionPool(MeterRegistry meterRegistry, HttpClient client, Environment env) {
-        return new DatabaseConnectionPoolImpl(meterRegistry, mockJdbcConnectionProvider(client, env), env);
+    public DBConnectionPool mockDBConnectionPool(MeterRegistry meterRegistry, Environment env) {
+        return new DatabaseConnectionPoolImpl(meterRegistry, mockJdbcConnectionProvider(env), env);
     }
 
 

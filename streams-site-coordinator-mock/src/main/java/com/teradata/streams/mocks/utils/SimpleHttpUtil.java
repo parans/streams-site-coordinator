@@ -7,6 +7,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -22,10 +23,11 @@ public class SimpleHttpUtil {
         return headersList.toArray(new String[0]);
     };
 
+    public static final long SC_DEFAULT_TIMEOUT = 5000L;
     private final HttpClient internal;
 
-    public SimpleHttpUtil(HttpClient internal) {
-        this.internal = internal;
+    public SimpleHttpUtil() {
+        this.internal = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(SC_DEFAULT_TIMEOUT)).build();
     }
 
     public HttpResponse<String> sendMessage(String message, String uri, String httpMethod)

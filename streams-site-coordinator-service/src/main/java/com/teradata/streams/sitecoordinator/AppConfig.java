@@ -199,7 +199,7 @@ public class AppConfig {
     public ScheduledExecutorService scheduledExecutorService(){
         return Executors.newSingleThreadScheduledExecutor();
     }
-    
+
     @Bean
     public HttpClient httpClient() {
         String to = System.getenv(HttpUtil.SC_TIMEOUT_MS_ENV);
