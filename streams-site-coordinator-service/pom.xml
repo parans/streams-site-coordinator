@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.teradata.streams</groupId>
         <artifactId>streams-site-coordinator-parent</artifactId>
-        <version>1.57.8-SNAPSHOT</version>
+        <version>1.57.9</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -177,13 +177,13 @@
         <dependency>
             <groupId>com.teradata.streams</groupId>
             <artifactId>streams-site-coordinator-common</artifactId>
-            <version>1.57.8-SNAPSHOT</version>
+            <version>1.57.9</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
             <groupId>com.teradata.streams</groupId>
             <artifactId>streams-site-coordinator-mock</artifactId>
-            <version>1.57.8-SNAPSHOT</version>
+            <version>1.57.9</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
