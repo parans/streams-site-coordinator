@@ -7,6 +7,7 @@ import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
 import io.fabric8.kubernetes.api.model.*;
+import io.fabric8.kubernetes.api.model.PodSpecFluent.ContainersNested;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
 import io.fabric8.kubernetes.api.model.apps.DeploymentBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
@@ -27,6 +28,11 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
     public static final String WORKER_PREFIX = "streams-worker";
     public static final String WORKER_DEPLOYMENT_NAME = "ingest-workers";
     public static final String STREAM_ID_LABEL_NAME = "streamId";
+
+    private static final String ETC_TDQG = "etc-tdqg";
+    private static final String OPT_TDQG = "opt-tdqg";
+    private static final String VAR_TDQG = "var-tdqg";
+    private static final String SHARED_MEMORY = "shared-memory";
 
     @Autowired
     private KubernetesWorkerOrchestratorConfiguration kubernetesWorkerOrchestratorConfiguration;
@@ -65,91 +71,72 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
                 .endFieldRef()
                 .build();
 
-        return new PodSpecBuilder()
+        ContainersNested<PodSpecBuilder> container = new PodSpecBuilder()
                 .addNewContainer()
                 .withName("ingest-worker")
                 .withImage(kubernetesWorkerOrchestratorConfiguration.getIngestWorkerImageName())
                 // todo make constant or add to property file / match to ECS
-                .withImagePullPolicy("Always")
+                .withImagePullPolicy("Always");
 
-                .addNewEnv()
-                .withName(SITE_COORDINATOR_URL_ENV)
-                .withValue(kubernetesWorkerOrchestratorConfiguration.getSiteUrl())
-                .endEnv()
+        addEnvToContainerSpec(container, SITE_COORDINATOR_URL_ENV, kubernetesWorkerOrchestratorConfiguration.getSiteUrl());
+        addEnvToContainerSpec(container, SITE_COORDINATOR_REGION_ENV, kubernetesWorkerOrchestratorConfiguration.getRegion());
+        addEnvToContainerSpec(container, STREAM_ID_ENV, streamId);
+        addEnvToContainerSpec(container, DEPLOYMENT_PLATFORM, "K8S");
+        addEnvToContainerSpec(container, WORKER_SYNC_PERIOD_ENV, Long.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerSyncPeriod()));
+        addEnvToContainerSpec(container, WORKER_BYTE_BUFFER_QUEUE_SIZE_ENV, Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerByteBufferQueueSize()));
+        addEnvToContainerSpec(container, WORKER_FETCH_CONFIG_RETRIES_ENV, Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerFetchConfigRetries()));
+        addEnvToContainerSpec(container, WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV, Long.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerFetchConfigSyncInterval()));
+        addEnvToContainerSpec(container, WORKER_BUFFER_SIZING_FACTOR_ENV, Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerBufferSizingFactor()));
+        addEnvToContainerSpec(container, WORKER_DATADOG_ENABLED, Boolean.toString(kubernetesWorkerOrchestratorConfiguration.isWorkerDatadogEnabled()));
+        addEnvToContainerSpec(container, WORKER_DATADOG_HOST, kubernetesWorkerOrchestratorConfiguration.getWorkerDatadogHost());
+        addEnvToContainerSpec(container, WORKER_DATADOG_POLLING_FREQUENCY_MS, Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerDatadogPollingFrequencyMs()));
+        addEnvToContainerSpec(container, STREAMS_CUSTOMER_ID, kubernetesWorkerOrchestratorConfiguration.getStreamsCustomerId());
+        
+        // envVarSource to container, this is not a string and done via a separate method
+        container.addNewEnv()
+            .withName(WORKER_ID_ENV)
+            .withValueFrom(envVarSource)
+            .endEnv();
 
-                .addNewEnv()
-                .withName(SITE_COORDINATOR_REGION_ENV)
-                .withValue(kubernetesWorkerOrchestratorConfiguration.getRegion())
-                .endEnv()
+        // Add mounts to container spec
+        addMountToContainerSpec(container, ETC_TDQG);
+        addMountToContainerSpec(container, OPT_TDQG);
+        addMountToContainerSpec(container, VAR_TDQG);
+        addMountToContainerSpec(container, SHARED_MEMORY);
+        
+        PodSpecBuilder builder  = container.endContainer();
+        
+        // todo logger
 
-                .addNewEnv()
-                .withName(STREAM_ID_ENV)
-                .withValue(streamId)
-                .endEnv()
+        // Add volumes to pod spec
+        addVolumeToPodSpec(builder, ETC_TDQG);
+        addVolumeToPodSpec(builder, OPT_TDQG);
+        addVolumeToPodSpec(builder, VAR_TDQG);
+        addVolumeToPodSpec(builder, SHARED_MEMORY);
+            
+        return builder.build();
+    }
 
-                .addNewEnv()
-                .withName(DEPLOYMENT_PLATFORM)
-                .withValue("K8S")
-                .endEnv()
+    private void addEnvToContainerSpec(ContainersNested<PodSpecBuilder>  builder, String name, String value) {
+        builder.addNewEnv()
+        .withName(name)
+        .withValue(value)
+        .endEnv();
+    }
 
-                .addNewEnv()
-                .withName(WORKER_SYNC_PERIOD_ENV)
-                .withValue(Long.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerSyncPeriod()))
-                .endEnv()
+    private void addMountToContainerSpec(ContainersNested<PodSpecBuilder>  builder, String name) {
+        builder.addNewVolumeMount()
+        .withName(name)
+        .withMountPath(kubernetesWorkerOrchestratorConfiguration.getVolumeMap().get(name))
+        .endVolumeMount();
+    }
 
-                .addNewEnv()
-                .withName(WORKER_BYTE_BUFFER_QUEUE_SIZE_ENV)
-                .withValue(Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerByteBufferQueueSize()))
-                .endEnv()
-
-                .addNewEnv()
-                .withName(WORKER_FETCH_CONFIG_RETRIES_ENV)
-                .withValue(Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerFetchConfigRetries()))
-                .endEnv()
-
-                .addNewEnv()
-                .withName(WORKER_FETCH_CONFIG_SYNC_INTERVAL_ENV)
-                .withValue(Long.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerFetchConfigSyncInterval()))
-                .endEnv()
-
-                .addNewEnv()
-                .withName(WORKER_BUFFER_SIZING_FACTOR_ENV)
-                .withValue(Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerBufferSizingFactor()))
-                .endEnv()
-
-                .addNewEnv()
-                .withName(WORKER_DATADOG_ENABLED)
-                .withValue(Boolean.toString(kubernetesWorkerOrchestratorConfiguration.isWorkerDatadogEnabled()))
-                .endEnv()
-
-                .addNewEnv()
-                .withName(WORKER_DATADOG_HOST)
-                .withValue(kubernetesWorkerOrchestratorConfiguration.getWorkerDatadogHost())
-                .endEnv()
-
-                .addNewEnv()
-                .withName(WORKER_DATADOG_POLLING_FREQUENCY_MS)
-                .withValue(Integer.toString(kubernetesWorkerOrchestratorConfiguration.getWorkerDatadogPollingFrequencyMs()))
-                .endEnv()
-
-                .addNewEnv()
-                .withName(WORKER_ID_ENV)
-                .withValueFrom(envVarSource)
-                .endEnv()
-
-                .addNewEnv()
-                .withName(STREAMS_CUSTOMER_ID)
-                .withValue(kubernetesWorkerOrchestratorConfiguration.getStreamsCustomerId())
-                .endEnv()
-
-                // todo mount point
-
-                // todo logger
-
-                // todo volumes
-
-                .endContainer()
-                .build();
+    private void addVolumeToPodSpec(PodSpecBuilder builder, String name) {
+        builder.addNewVolume()
+        .withName(name)
+        .withNewEmptyDir()
+        .endEmptyDir()
+        .endVolume();
     }
 
     /**

@@ -134,9 +134,9 @@ public class KubernetesWorkerOrchestratorConfiguration {
 //        return ingestWorkerContainerName;
 //    }
 //
-//    public Map<String, String> getVolumeMap() {
-//        return volumeMap;
-//    }
+   public Map<String, String> getVolumeMap() {
+       return volumeMap;
+   }
 //
 //    public String getIngestWorkerJavaFlags() {
 //        return ingestWorkerJavaFlags;
