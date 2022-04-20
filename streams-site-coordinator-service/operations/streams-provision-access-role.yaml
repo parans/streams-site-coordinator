@@ -27,52 +27,58 @@ Resources:
             Statement:
               - Effect: Allow
                 Action:
-                  - ec2:DescribeTags
-                  - autoscaling:DescribeLaunchConfigurations
                   - autoscaling:DescribeAutoScalingGroups
-                  - ec2:DescribeInstances
-                  - secretsmanager:DescribeSecret
-                  - ecs:DescribeTaskDefinition
-                  - ec2:DescribeInternetGateways
-                  - elasticloadbalancing:DescribeLoadBalancers
-                  - ecs:DescribeCapacityProviders
-                  - ec2:DescribeVolumes
+                  - autoscaling:DescribeLaunchConfigurations
                   - ec2:DescribeAccountAttributes
-                  - ec2:DescribeRouteTables
-                  - ecs:DescribeClusters
-                  - elasticloadbalancing:DescribeLoadBalancerAttributes
-                  - elasticloadbalancing:DescribeTargetGroupAttributes
-                  - ec2:DescribeSubnets
-                  - ec2:DescribeInstanceAttribute
-                  - ec2:DescribeVpcAttribute
-                  - elasticloadbalancing:DescribeListeners
-                  - ec2:DescribeNetworkInterfaces
-                  - ecs:DescribeServices
-                  - logs:DescribeLogGroups
-                  - elasticloadbalancing:DescribeTags
-                  - ec2:DescribeSecurityGroups
                   - ec2:DescribeImages
+                  - ec2:DescribeInstanceAttribute
+                  - ec2:DescribeInstances
+                  - ec2:DescribeInternetGateways
+                  - ec2:DescribeNetworkInterfaces
+                  - ec2:DescribeRouteTables
+                  - ec2:DescribeSecurityGroups
+                  - ec2:DescribeSubnets
+                  - ec2:DescribeTags
+                  - ec2:DescribeVolumes
+                  - ec2:DescribeVpcAttribute
                   - ec2:DescribeVpcs
-                  - elasticloadbalancing:DescribeTargetGroups
-                  - sts:GetCallerIdentity
-                  - iam:ListServerCertificates
-                  - route53:GetHostedZone
-                  - route53:ListTagsForResources
-                  - logs:ListTagsLogGroup
-                  - route53:ListTagsForResource
-                  - elasticloadbalancing:DeleteListener
-                  - route53:ListResourceRecordSets
-                  - iam:GetRole
-                  - iam:GetServerCertificate
-                  - iam:GetRolePolicy
-                  - secretsmanager:GetSecretValue
-                  - iam:GetInstanceProfile
-                  - secretsmanager:GetResourcePolicy
                   - ecr:GetRepositoryPolicy
+                  - ecs:DescribeCapacityProviders
+                  - ecs:DescribeClusters
+                  - ecs:DescribeServices
+                  - ecs:DescribeTaskDefinition
+                  - elasticloadbalancing:DescribeListeners
+                  - elasticloadbalancing:DescribeLoadBalancerAttributes
+                  - elasticloadbalancing:DescribeLoadBalancers
+                  - elasticloadbalancing:DescribeTags
+                  - elasticloadbalancing:DescribeTargetGroupAttributes
+                  - elasticloadbalancing:DescribeTargetGroups
+                  - iam:GetInstanceProfile
+                  - iam:GetRole
+                  - iam:GetRolePolicy
+                  - iam:GetServerCertificate
+                  - iam:ListServerCertificates
                   - kms:ListAliases
+                  - logs:DescribeLogGroups
+                  - logs:ListTagsLogGroup
+                  - route53:GetHostedZone
+                  - route53:ListResourceRecordSets
+                  - route53:ListTagsForResource
+                  - route53:ListTagsForResources
+                  - secretsmanager:DescribeSecret
+                  - secretsmanager:GetResourcePolicy
+                  - secretsmanager:GetSecretValue
+                  - sts:GetCallerIdentity
                 Resource: "*"
               - Effect: Allow
                 Action:
+                  - s3:GetAccessPoint
+                  - s3:GetAccountPublicAccessBlock
+                  - s3:ListAccessPoints
+                  - s3:ListAccessPointsForObjectLambda
+                  - s3:ListAllMyBuckets
+                  - s3:ListJobs
+                  - s3:ListMultiRegionAccessPoints
                   - s3:GetBucketTagging
                   - s3:ListBucketVersions
                   - s3:ListBucket
@@ -89,143 +95,133 @@ Resources:
             Statement:
               - Effect: Allow
                 Action:
-                  - s3:ListAccessPointsForObjectLambda
-                  - s3:GetAccessPoint
-                  - s3:PutAccountPublicAccessBlock
-                  - route53:CreateHostedZone
-                  - s3:ListAccessPoints
+                  - ecs:CreateService
+                  - ecs:DeleteCapacityProvider
+                  - ecs:DeleteCluster
+                  - ecs:DeleteService
+                  - ecs:TagResource
+                  - ecs:UntagResource
+                  - ecs:UpdateService
+                Resource:
+                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:capacity-provider/streams*
+                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:cluster/streams*
+                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:container-instance/*
+                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:service/streams*
+                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:task-definition/streams*:*
+                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:task/*
+              - Effect: Allow
+                Action:
                   - ecs:CreateCluster
-                  - s3:ListJobs
-                  - autoscaling:DescribeLaunchConfigurations
-                  - s3:PutStorageLensConfiguration
-                  - s3:ListMultiRegionAccessPoints
-                  - s3:ListStorageLensConfigurations
-                  - ecs:DeregisterTaskDefinition
                   - ecs:CreateCapacityProvider
-                  - s3:GetAccountPublicAccessBlock
-                  - s3:ListAllMyBuckets
-                  - autoscaling:DescribeAutoScalingGroups
                   - ecs:RegisterTaskDefinition
-                  - s3:CreateJob
+                  - ecs:DeregisterTaskDefinition
                 Resource: "*"
               - Effect: Allow
                 Action:
-                  - ec2:AuthorizeSecurityGroupIngress
-                  - kms:Decrypt
-                  - ec2:DeleteTags
-                  - secretsmanager:PutSecretValue
-                  - secretsmanager:CreateSecret
-                  - secretsmanager:UpdateSecretVersionStage
-                  - secretsmanager:UpdateSecret
-                  - ecs:DeleteCapacityProvider
-                  - elasticloadbalancing:DeleteLoadBalancer
-                  - ecs:UpdateService
-                  - elasticloadbalancing:RemoveTags
-                  - elasticloadbalancing:CreateListener
-                  - logs:TagLogGroup
-                  - ecs:CreateService
-                  - ec2:CreateSecurityGroup
-                  - autoscaling:UpdateAutoScalingGroup
-                  - s3:GetObjectTagging
-                  - s3:DeleteObject
-                  - elasticloadbalancing:ModifyTargetGroupAttributes
-                  - autoscaling:TerminateInstanceInAutoScalingGroup
-                  - ecs:TagResource
-                  - ecs:UntagResource
-                  - ec2:AuthorizeSecurityGroupEgress
-                  - ec2:RevokeSecurityGroupEgress
-                  - ec2:RevokeSecurityGroupIngress
-                  - elasticloadbalancing:CreateLoadBalancer
-                  - ec2:DetachNetworkInterface
-                  - logs:UntagLogGroup
-                  - logs:DeleteLogGroup
-                  - ec2:CreateTags
-                  - elasticloadbalancing:CreateTargetGroup
-                  - ecs:DeleteService
-                  - ecs:DeleteCluster
-                  - elasticloadbalancing:DeleteTargetGroup
-                  - logs:CreateLogGroup
-                  - autoscaling:CreateLaunchConfiguration
-                  - s3:PutObject
-                  - s3:GetObject
-                  - autoscaling:DeleteLaunchConfiguration
-                  - autoscaling:CreateOrUpdateTags
-                  - elasticloadbalancing:AddTags
-                  - ec2:DeleteSecurityGroup
-                  - ec2:RevokeSecurityGroupIngress
-                  - kms:GenerateDataKey
-                  - elasticloadbalancing:SetSecurityGroups
-                  - autoscaling:DeleteAutoScalingGroup
-                  - logs:PutRetentionPolicy
-                  - autoscaling:CreateAutoScalingGroup
-                  - s3:GetObjectVersion
-                  - elasticloadbalancing:DeleteListener
-                  - secretsmanager:TagResource
-                  - elasticloadbalancing:ModifyLoadBalancerAttributes
-                Resource:
-                  - !Sub arn:aws:kms:*:${AWS::AccountId}:key/*
-                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:loadbalancer/app/*stream*/*
-                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:listener-rule/app/*stream*/*/*/*
-                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:loadbalancer/net/*stream*/*
-                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:listener/net/*stream*/*/*
-                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:listener-rule/net/*stream*/*/*/*
-                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:listener/app/*stream*/*/*
-                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:targetgroup/*stream*/*
-                  - !Sub arn:aws:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/*stream*
-                  - !Sub arn:aws:autoscaling:*:${AWS::AccountId}:launchConfiguration:*:launchConfigurationName/*stream*
-                  - !Sub arn:aws:logs:*:${AWS::AccountId}:log-group:*stream*
-                  - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:*stream*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:launch-template/stream*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:network-interface/*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:volume/*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:subnet/*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:security-group/*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:vpc/*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:security-group-rule/*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:key-pair/*
-                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:instance/*
-                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:task/*
-                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:capacity-provider/streams*
-                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:cluster/streams*
-                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:task-definition/stream*:*
-                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:container-instance/*
-                  - !Sub arn:aws:ecs:*:${AWS::AccountId}:service/stream*
-                  - !Sub arn:aws:s3:::*stream*/*
+                  - route53:CreateHostedZone
+                Resource: "*"
               - Effect: Allow
                 Action:
-                  - s3:GetObjectAcl
-                  - s3:PutObjectVersionAcl
-                  - s3:GetObjectVersionAcl
-                  - s3:PutObjectAcl
-                Resource: "arn:aws:s3:::*stream*/*"
-              - Effect: Allow
-                Action:
-                  - iam:CreateInstanceProfile
-                  - iam:DeleteInstanceProfile
-                  - route53:GetChange
-                  - iam:RemoveRoleFromInstanceProfile
-                  - ssm:GetParameter
-                  - iam:PassRole
-                  - iam:AddRoleToInstanceProfile
-                  - elasticloadbalancing:AddTags
-                  - route53:ChangeTagsForResource
                   - route53:DeleteHostedZone
-                  - iam:UntagInstanceProfile
-                  - iam:TagInstanceProfile
+                  - route53:ChangeTagsForResource
+                  - route53:GetChange
                 Resource:
-                  - !Sub arn:aws:ssm:${AWS::Region}:*:parameter/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id
-                  - !Sub arn:aws:iam::${AWS::AccountId}:role/stream*
-                  - !Sub arn:aws:iam::${AWS::AccountId}:instance-profile/*stream*
                   - arn:aws:route53:::hostedzone/*
                   - arn:aws:route53:::healthcheck/*
                   - arn:aws:route53:::change/*
               - Effect: Allow
                 Action:
+                  - autoscaling:CreateAutoScalingGroup
+                  - autoscaling:CreateLaunchConfiguration
+                  - autoscaling:CreateOrUpdateTags
+                  - autoscaling:DeleteAutoScalingGroup
+                  - autoscaling:DeleteLaunchConfiguration
+                  - autoscaling:TerminateInstanceInAutoScalingGroup
+                  - autoscaling:UpdateAutoScalingGroup
+                Resource:
+                  - !Sub arn:aws:autoscaling:*:${AWS::AccountId}:autoScalingGroup:*:autoScalingGroupName/streams*
+                  - !Sub arn:aws:autoscaling:*:${AWS::AccountId}:launchConfiguration:*:launchConfigurationName/streams*
+              - Effect: Allow
+                Action:
+                  - ec2:AuthorizeSecurityGroupEgress
+                  - ec2:AuthorizeSecurityGroupIngress
+                  - ec2:CreateSecurityGroup
+                  - ec2:CreateTags
+                  - ec2:DeleteSecurityGroup
+                  - ec2:DeleteTags
+                  - ec2:DetachNetworkInterface
+                  - ec2:RevokeSecurityGroupEgress
+                  - ec2:RevokeSecurityGroupIngress
+                Resource:
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:instance/*
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:key-pair/*
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:launch-template/stream*
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:network-interface/*
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:security-group-rule/*
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:security-group/*
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:subnet/*
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:volume/*
+                  - !Sub arn:aws:ec2:*:${AWS::AccountId}:vpc/*
+              - Effect: Allow
+                Action:
+                  - elasticloadbalancing:AddTags
+                  - elasticloadbalancing:CreateListener
+                  - elasticloadbalancing:CreateLoadBalancer
+                  - elasticloadbalancing:CreateTargetGroup
+                  - elasticloadbalancing:DeleteListener
+                  - elasticloadbalancing:DeleteLoadBalancer
+                  - elasticloadbalancing:DeleteTargetGroup
+                  - elasticloadbalancing:ModifyLoadBalancerAttributes
+                  - elasticloadbalancing:ModifyTargetGroupAttributes
+                  - elasticloadbalancing:RemoveTags
+                  - elasticloadbalancing:SetSecurityGroups
+                Resource:
+                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:listener-rule/app/streams*/*/*/*
+                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:listener-rule/net/streams*/*/*/*
+                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:listener/app/streams*/*/*
+                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:listener/net/streams*/*/*
+                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:loadbalancer/app/streams*/*
+                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:loadbalancer/net/streams*/*
+                  - !Sub arn:aws:elasticloadbalancing:*:${AWS::AccountId}:targetgroup/streams*/*
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:DeleteLogGroup
+                  - logs:PutRetentionPolicy
+                  - logs:TagLogGroup
+                  - logs:UntagLogGroup
+                Resource:
+                  - !Sub arn:aws:logs:*:${AWS::AccountId}:log-group:*stream*
+              - Effect: Allow
+                Action:
+                  - secretsmanager:CreateSecret
+                  - secretsmanager:DeleteSecret
+                  - secretsmanager:PutSecretValue
+                  - secretsmanager:TagResource
+                  - secretsmanager:UpdateSecret
+                  - secretsmanager:UpdateSecretVersionStage
+                Resource:
+                  - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:/vantage-streams/site-coordinator*
+              - Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource:
+                  - !Sub arn:aws:ssm:${AWS::Region}:*:parameter/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id
+              - Effect: Allow
+                Action:
+                  - iam:AddRoleToInstanceProfile
+                  - iam:CreateInstanceProfile
+                  - iam:DeleteInstanceProfile
+                  - iam:PassRole
+                  - iam:RemoveRoleFromInstanceProfile
+                  - iam:TagInstanceProfile
+                  - iam:UntagInstanceProfile
+                Resource:
+                  - !Sub arn:aws:iam::${AWS::AccountId}:instance-profile/streams*
+                  - !Sub arn:aws:iam::${AWS::AccountId}:role/streams*
+              - Effect: Allow
+                Action:
                   - s3:*
                 Resource:
-                  - !Sub arn:aws:s3:*:${AWS::AccountId}:accesspoint/*
                   - arn:aws:s3:::streams-site-coordinator-*
-                  - !Sub arn:aws:s3:${AWS::Region}:${AWS::AccountId}:async-request/mrap/*/*
-                  - !Sub arn:aws:s3-object-lambda:*:${AWS::AccountId}:accesspoint/*
-                  - !Sub arn:aws:s3:*:${AWS::AccountId}:storage-lens/*
-                  - !Sub arn:aws:s3:*:${AWS::AccountId}:job/*
+
