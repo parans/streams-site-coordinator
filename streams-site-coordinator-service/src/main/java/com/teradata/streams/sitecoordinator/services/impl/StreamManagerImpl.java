@@ -271,16 +271,20 @@ public class StreamManagerImpl implements StreamManager {
     @Override
     public void updateIngestStatus(String streamId, int ingestedCount, int ingestedErrorsCount, StreamRuntimeError streamRuntimeError) {
         logger.debug("updateIngestStatus() Begin - streamId: {}, ingestCount: {}, streamRuntimeError: {}", streamId, ingestedCount, streamRuntimeError);
-        Stream stream = streamMonitor.getStream(streamId);
-        StreamStatus streamStatus = stream.getStreamStatus();
-        // Set the stream state to ACTIVE if it was DATA_TRANSFER_ACTIVE .Noting for other states
-        streamStatus.getCurrentState().compareAndSet(StreamStatus.STATE.DATA_TRANSFER_ACTIVE, StreamStatus.STATE.ACTIVE);
-        streamStatus.setLastIngestUpdateTime(System.currentTimeMillis());
-        if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
-            streamStatus.getIngestRetryFailureCount().set(0);
-            clearStreamError(stream,StreamRuntimeError.CONNECTION_ERROR);
-            clearStreamError(stream,StreamRuntimeError.INGEST_ERROR);
-            clearStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
+        if (streamMonitor.isStreamExists(streamId)) {
+            Stream stream = streamMonitor.getStream(streamId);
+            StreamStatus streamStatus = stream.getStreamStatus();
+            // Set the stream state to ACTIVE if it was DATA_TRANSFER_ACTIVE .Noting for other states
+            streamStatus.getCurrentState().compareAndSet(StreamStatus.STATE.DATA_TRANSFER_ACTIVE, StreamStatus.STATE.ACTIVE);
+            streamStatus.setLastIngestUpdateTime(System.currentTimeMillis());
+            if (streamRuntimeError == null || streamRuntimeError == StreamRuntimeError.NO_ERROR) {
+                streamStatus.getIngestRetryFailureCount().set(0);
+                clearStreamError(stream,StreamRuntimeError.CONNECTION_ERROR);
+                clearStreamError(stream,StreamRuntimeError.INGEST_ERROR);
+                clearStreamError(stream, StreamRuntimeError.RETRYABLE_INGEST_ERROR);
+            }
+        } else {
+            logger.warn("Stream {} is no longer running, ignoring ingest stats", streamId);
         }
     }
 

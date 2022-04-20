@@ -479,4 +479,10 @@ class StreamManagerImplTest {
 		streamManager.onNewWorker(streamId, "fake-system-id");
 		assertFalse(false);
 	}
+	
+	@Test
+	void testUpdateIngestStatus_ignores_stopped_stream() {
+		assertDoesNotThrow(() -> streamManager.updateIngestStatus("does not exist", 0, 
+				0, StreamRuntimeError.INGEST_ERROR));
+	}
 }
