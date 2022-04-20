@@ -1,0 +1,9 @@
+{
+    "service.username": "username",
+    "service.password": "password",
+    "client.id": "clientId",
+    "client.secret": "clientSecret",
+    "auth.url": "https://login-stage.cloud.teradata.com/as/token.oauth2",
+    "sc.base.url": "https://localhost:8443/streams-site-coordinator/",
+    "sqle.base.url": "http://localhost:1025/"
+}

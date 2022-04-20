@@ -1,0 +1,102 @@
+{
+    "streamId": "stream0",
+    "taskId": "stream0",
+    "sourceSystemType": "KAFKA",
+    "kafkaConnectionConfig": {
+      "systemName": "black_mamba_11",
+      "bootstrapServers": "pkc-pgq85.us-west-2.aws.confluent.cloud:9092",
+      "saslMechanism": "PLAIN",
+      "securityProtocol": "SASL_SSL",
+      "username": "RJZAQ3UKLFLN5H23",
+      "password": "M6jqYLor6rc7J9TUxhaOemuq1Zvd+P3Raa/vrbVySumpoupnt/ykWbzad/rfTLTE",
+      "extraConnectionProperties": {}
+    },
+    "kafkaConsumerConfig": {
+      "topicName": "fresh",
+      "defaultStartOffset": "earliest"
+    },
+    "kinesisConnectionConfig": {
+      "roleArn": "arn:aws:iam::123456789012:role/KinesisRoleForTD",
+      "region": "us-west-2",
+      "properties": {
+        "additionalProp1": "string",
+        "additionalProp2": "string",
+        "additionalProp3": "string"
+      }
+    },
+    "kinesisConsumerConfig": {
+      "streamName": "location",
+      "shardIteratorType": "TRIM_HORIZON",
+      "shardSequenceNumbers": [
+        {
+          "partition": "shardId-000000000001",
+          "startOffset": "49621423430351105120662737130432562947690576922267353122"
+        },
+        {
+          "partition": "shardId-000000000002",
+          "startOffset": "49621423430351105120662737130432562947690576922267353122"
+        }
+      ],
+      "sequenceTimestamp": "2016-04-04T19:58:46.48Z",
+      "maxRecordsPerRead": 1000,
+      "maxReadsPerSecond": 2
+    },
+    "teradataConnectionConf": {
+      "systemName": "DevTestDb",
+      "host": "100.127.12.37",
+      "port": "1025",
+      "logmech": "TD2",
+      "username": "davide",
+      "password": "Pass@word1",
+      "extraConnectionProperties": {}
+    },
+    "targetTableConf": {
+      "tableName": "tb1",
+      "databaseName": "davide"
+    },
+    "transformationRules": [
+      {
+        "required": false,
+        "targetColumn": "event",
+        "dataType": "VARCHAR",
+        "minLength": 8,
+        "maxLength": 16,
+        "propertyPath": "/event",
+        "format": ""
+      },
+      {
+        "required": false,
+        "targetColumn": "event1",
+        "dataType": "VARCHAR",
+        "minLength": 8,
+        "maxLength": 16,
+        "propertyPath": "/event1",
+        "format": ""
+      }
+    ],
+    "streamRecordParsingConfig": {
+      "dataFormat": "JSON",
+      "characterEncoding": "UTF-8",
+      "csvDelimiter": ",",
+      "csvEscapeCharacter": "\"",
+      "csvQuoteCharacter": "|",
+      "rawBinaryBodyColumnName": "E_BODY",
+      "rawBinaryTimestampColumnName": "E_TIME",
+      "rawTextBodyColumnName": "E_BODY",
+      "rawTextTimestampColumnName": "E_TIME"
+    },
+    "recordErrorHandlingConfig": {
+      "errorThresholdPercentForNotification": 10,
+      "errorThresholdPercentForStopStream": 50
+    },
+    "throughputConfig": {
+      "scheme": "AUTO",
+      "manualConfig": {
+        "maxWorkers": 2,
+        "maxPartitionsPerWorker": 3
+      },
+      "autoConfig": {
+        "provisioningModel": "LOW"
+      }
+    }
+  }

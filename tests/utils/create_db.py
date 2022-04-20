@@ -20,14 +20,14 @@ pw = config['db_password']
 dbc_password = config['dbc_password']
 
 # Arrange
-@pytest.fixture
+#@pytest.fixture
 def dbc_con():
     """Connect to TD DB"""
     connect = teradatasql.connect(
         host=host_sys, user='dbc', password=dbc_password)
     return connect
 
-@pytest.mark.db_setup
+#@pytest.mark.db_setup
 def test_create_db(dbc_con):
     """Create DB"""
     for ddl in db_list:

@@ -21,6 +21,12 @@ Export these environment variables. The spring profiles env variables activates 
 export SPRING_PROFILES_ACTIVE=integration
 ```
 
+Build the Site Coordinator
+
+```bash
+mvn clean install -s settings.xml -DskipTests
+```
+
 Run the site coordinator. Site coordinator runs on localhost:8443
 
 ```bash
