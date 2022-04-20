@@ -42,11 +42,31 @@ pipeline {
         stage('Run Unit Tests') {
             steps {
                 sh '''
+                    rm -rf streams-site-coordinator-service/target/*.jar
                     mvn \
                         -Dartifactory.username=$ARTIFACTORY_API_USER \
                         -Dartifactory.password=$ARTIFACTORY_API_KEY \
                         -Ddockerfile.skip=true \
                         -P jenkins clean install
+                '''
+            }
+        }
+        stage('Run Integration Tests') {
+            environment {
+                SSO_CLIENT_ID = credentials("sso-client-id-preprod")
+                SSO_CLIENT_SECRET = credentials("sso-client-secret-preprod")
+                SSO_PREPROD_CRED = credentials("streams-svc-usr-sso-preprod")
+                SSO_USER_NAME = "$SSO_PREPROD_CRED_USR"
+                SSO_PASSWORD = "$SSO_PREPROD_CRED_PSW"
+                SSO_PASSWORD_ENCODED = credentials("sso-service-user-password-encoded-preprod")
+            }
+            steps {
+                sh '''
+                    ./pkcs12-cert-generator.sh
+                    mkdir -p /etc/site-coordinator/keystore
+                    mv -f streams-site-coordinator-service/cert.p12 /etc/site-coordinator/keystore/ 
+                    ./streams-site-coordinator-service/operations/integration/integration_tests_setup.sh \
+                        $SSO_USER_NAME $SSO_PASSWORD $SSO_CLIENT_ID $SSO_CLIENT_SECRET $SSO_PASSWORD_ENCODED
                 '''
             }
         }

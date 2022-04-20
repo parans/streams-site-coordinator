@@ -1,14 +1,16 @@
 #!/bin/sh
+set +x
 SERVICE_USER_NAME=$1 # service user name
 SERVICE_USER_PASSWORD=$2 # service user password
 JWT_CLIENT_ID=$3 # IDP client id for password grant
 JWT_CLIENT_SECRET=$4 # IDP client id for password grant
 SERVICE_USER_PASSWORD_ENCODED=$5 # service user encoded password
-SITE_COORDINATOR_JAR=$6 #e.g. Site coordinator JAR
+SITE_COORDINATOR_JAR=${6:-''} #e.g. Site coordinator JAR
 
-if [[ $SITE_COORDINATOR_JAR == '' ]]; then
+if [ -z "$SITE_COORDINATOR_JAR" ]; then
     SITE_COORDINATOR_JAR=$(find streams-site-coordinator-service/target -name 'streams-site-coordinator-service-*.jar')
 fi
+echo SITE_COORDINATOR_JAR: $SITE_COORDINATOR_JAR
 
 #Running the SC deploy script as non blocking
 java -jar -Dspring.profiles.active=integration -Dservice.user.name=$SERVICE_USER_NAME \
@@ -32,12 +34,12 @@ sleep 30s
 #virtualenv and pytest
 cd tests && pip3 install -U virtualenv \
 && python3 -m virtualenv venv \
-&& source venv/bin/activate \
+&& . venv/bin/activate \
 && pip3 install pytest \
 && pip3 install requests
 
 export SERVICE_USER_NAME=$SERVICE_USER_NAME
-export SERVICE_USER_PASSWORD=$SERVUCE_USER_PASSWORD
+export SERVICE_USER_PASSWORD=$SERVICE_USER_PASSWORD
 export CLIENT_ID=$JWT_CLIENT_ID
 export CLIENT_SECRET=$JWT_CLIENT_SECRET
 export ENCODED_PASSWORD=$SERVICE_USER_PASSWORD_ENCODED
