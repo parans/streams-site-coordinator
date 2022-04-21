@@ -31,7 +31,7 @@ public interface WorkerManager {
      * @throws InvalidConfigException      when stream is not configured
      * @throws IngestExecutionException    when ingest sequence fails
      */
-    void reportStatus(Stream stream, TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, 
+    StreamRuntimeError reportStatus(Stream stream, TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, 
             InvalidWorkerStateException, InvalidConfigException, IngestExecutionException;
 
     /**

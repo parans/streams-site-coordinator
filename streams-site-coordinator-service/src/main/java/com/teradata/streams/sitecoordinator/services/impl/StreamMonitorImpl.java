@@ -158,6 +158,8 @@ public class StreamMonitorImpl implements StreamMonitor {
                 streamStatus.setLastConsumeUpdateTime(System.currentTimeMillis());
                 clearStreamError(stream, StreamRuntimeError.CONSUME_ERROR);
             }
+        } else {
+            stream.addConsumeErredWorker(workerId);
         }
     }
     

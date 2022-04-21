@@ -74,13 +74,14 @@ public class WorkerManagerImpl implements WorkerManager {
     }
 
     @Override
-    public void reportStatus(Stream stream, TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidConfigException {
+    public StreamRuntimeError reportStatus(Stream stream, TaskRequestDTO taskRequestDTO) throws InvalidStreamStateException, InvalidConfigException {
         String workerId = taskRequestDTO.getIngestWorkerId();
         logger.trace("reportStatus() Begin, workerId: {}", workerId);
 
         if(taskRequestDTO.getConsumeTaskStatus() != null){
-            this.reportConsumeStatus(stream, workerId, taskRequestDTO.getConsumeTaskStatus());
+            return this.reportConsumeStatus(stream, workerId, taskRequestDTO.getConsumeTaskStatus());
         }
+        return StreamRuntimeError.NO_ERROR;
     }
     
     private void checkStreamState(Stream stream) throws InvalidStreamStateException {

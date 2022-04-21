@@ -91,33 +91,13 @@ public class WorkerActionController {
             throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException, IngestExecutionException {
         logger.debug("getWork() streamId: {}, workerId: {}, taskRequestDTO: {}", streamId, workerId, taskRequestDTO);
     	Stream stream = streamMonitor.getStream(streamId);
-        workerManager.reportStatus(stream, taskRequestDTO);
-    	IngestWorkerAction actionList = workerManager.fetchActions(stream, workerId);
-        return new ResponseEntity<>(actionList, HttpStatus.OK);
-    }
-
-    @PostMapping(value = "/tasks/{taskId}/consume-results", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @Operation(summary = "submit results of a previous consume task")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200"),
-            @ApiResponse(responseCode = "404",
-                    content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
-            @ApiResponse(description = "Unauthorized", responseCode = "401",
-                    content = @Content(schema = @Schema(implementation = ErrorDTO.class)))
-    })
-    public ResponseEntity<Void> reportConsumeStatus(
-            @PathVariable String workerId,
-            @PathVariable String taskId,
-            @Valid @RequestBody ConsumeTaskStatusDTO consumeTaskStatusDTO)
-            throws InvalidStreamStateException, InvalidWorkerStateException, InvalidConfigException {
-        logger.debug("reportConsumeStatus() - taskId: {}, workerId: {}, consumeTaskStatusDTO: {}", taskId, workerId, consumeTaskStatusDTO);
-        Stream stream = streamMonitor.getStream(consumeTaskStatusDTO.getStreamId());
-        StreamRuntimeError error = workerManager.reportConsumeStatus(stream, workerId,consumeTaskStatusDTO);
+        StreamRuntimeError error = workerManager.reportStatus(stream, taskRequestDTO);
         // Let the Stream Manager handle any errors with this Stream
         if (error != null && error != StreamRuntimeError.NO_ERROR) {
-            streamManager.handleStreamError(stream, error, consumeTaskStatusDTO.getConsumeError());
+            streamManager.handleStreamError(stream, error, taskRequestDTO.getConsumeTaskStatus().getConsumeError());
         }
-        return new ResponseEntity<>(HttpStatus.OK);
+    	IngestWorkerAction actionList = workerManager.fetchActions(stream, workerId);
+        return new ResponseEntity<>(actionList, HttpStatus.OK);
     }
 
     @PostMapping(value = "/ingest-results", consumes = MediaType.APPLICATION_JSON_VALUE)

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.teradata.streams.api.common.external.constants.StreamAuthorities;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.dto.worker.ConsumeTaskStatusDTO;
+import com.teradata.streams.sitecoordinator.dto.worker.TaskRequestDTO;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
 import com.teradata.streams.sitecoordinator.models.IngestWorkerConsumeAction;
 import com.teradata.streams.sitecoordinator.models.Stream;
@@ -43,6 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WorkerActionsControllerTest {
 
     private static final String CONFIG_ENDPOINT = "/api/v1/streams/demostream/workers/worker0/config";
+    private static final String ACTIONS_ENDPOINT = "/api/v1/streams/demostream/workers/worker0/actions";
     private static final String CONSUME_ENDPOINT = "/api/v1/streams/demostream/workers/worker0/tasks/task0/consume-results";
     
     @MockBean
@@ -99,16 +101,20 @@ class WorkerActionsControllerTest {
     void testReportConsumeStatus_returnsOk() throws Exception {
         Stream stream = MockModels.getInstance().getStreamWithPlan();;
         siteManager.registerStream(stream);
-        when(workerManager.reportConsumeStatus(any(), anyString(), any()))
+        when(workerManager.reportStatus(any(), any()))
                 .thenReturn(StreamRuntimeError.NO_ERROR);
 
         ConsumeTaskStatusDTO consumeTaskStatusDTO = new ConsumeTaskStatusDTO();
         consumeTaskStatusDTO.setTaskId("task0");
         consumeTaskStatusDTO.setStreamId(stream.getId());
-        String requestBody = objectMapper.writeValueAsString(consumeTaskStatusDTO);
+        TaskRequestDTO taskRequestDTO = new TaskRequestDTO();
+        taskRequestDTO.setConsumeTaskStatus(consumeTaskStatusDTO);
+        taskRequestDTO.setIngestWorkerId("worker0");
+        taskRequestDTO.setHost("host");
+        String requestBody = objectMapper.writeValueAsString(taskRequestDTO);
         
         MockHttpServletRequestBuilder requestBuilder = 
-                MockMvcRequestBuilders.post(CONSUME_ENDPOINT)
+                MockMvcRequestBuilders.post(ACTIONS_ENDPOINT)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody);
         
@@ -124,17 +130,21 @@ class WorkerActionsControllerTest {
     void testReportConsumeStatus_withErrorConsume_returnsOk() throws Exception {
         Stream stream = MockModels.getInstance().getStreamWithPlan();;
         siteManager.registerStream(stream);
-        when(workerManager.reportConsumeStatus(any(), anyString(), any()))
+        when(workerManager.reportStatus(any(), any()))
                 .thenReturn(StreamRuntimeError.CONSUME_ERROR);
 
         ConsumeTaskStatusDTO consumeTaskStatusDTO = new ConsumeTaskStatusDTO();
         consumeTaskStatusDTO.setTaskId("task0");
         consumeTaskStatusDTO.setStreamId(stream.getId());
         consumeTaskStatusDTO.setConsumeError("error");
-        String requestBody = objectMapper.writeValueAsString(consumeTaskStatusDTO);
+        TaskRequestDTO taskRequestDTO = new TaskRequestDTO();
+        taskRequestDTO.setConsumeTaskStatus(consumeTaskStatusDTO);
+        taskRequestDTO.setIngestWorkerId("worker0");
+        taskRequestDTO.setHost("host");
+        String requestBody = objectMapper.writeValueAsString(taskRequestDTO);
 
         MockHttpServletRequestBuilder requestBuilder =
-                MockMvcRequestBuilders.post(CONSUME_ENDPOINT)
+                MockMvcRequestBuilders.post(ACTIONS_ENDPOINT)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(requestBody);
 
