@@ -404,6 +404,8 @@ def pushImageToECR() {
 def updateWorkerTagInCustomerSecrets() {
     script {
         sh """
+            set +x
+
             export CUSTOMER_SECRETS=\$(aws secretsmanager get-secret-value --secret-id \
                                                         /vantage-streams/site-coordinator/application | jq -r '.SecretString')
 
@@ -412,6 +414,8 @@ def updateWorkerTagInCustomerSecrets() {
 
             aws secretsmanager update-secret  --secret-id \
                 /vantage-streams/site-coordinator/application --secret-string \$UPDATED_CUSTOMER_SECRETS
+
+            set -x
         """
     }
 }
