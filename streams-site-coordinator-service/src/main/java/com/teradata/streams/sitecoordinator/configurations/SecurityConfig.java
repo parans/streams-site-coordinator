@@ -147,6 +147,8 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             // matcher but is not in this list will be denied access.
             String[] allowList = {
                     "/api/v1/streams/status",
+                    "/api/v1/streams/configure",
+                    "/api/v1/streams/perfdata", // TODO: remove this entire endpoint (see STREAMING-2805 for details)
                     "/api/v1/streams/start",
                     "/api/v1/streams/**/stop",
                     "/api/v1/systems/**",

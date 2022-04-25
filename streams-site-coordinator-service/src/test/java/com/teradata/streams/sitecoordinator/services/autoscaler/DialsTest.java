@@ -15,8 +15,19 @@ public class DialsTest {
         assertEquals(Dials.Value.HISTORY_DEPTH.ordinal(), 0);
         assertEquals(Dials.Value.TIME_BETWEEN_EVAL_MS.ordinal(), 1);
 
-        assertEquals(Dials.get(Dials.Value.HISTORY_DEPTH), 1000);
-        assertEquals(Dials.get(Dials.Value.TIME_BETWEEN_EVAL_MS), 60000);
+        Dials.Dial one = new Dials.Dial();
+        one.setName(Dials.Value.TIME_BETWEEN_EVAL_MS.name());
+        one.setValue(45678L);
+
+        Dials.Dial two = new Dials.Dial();
+        two.setName(Dials.Value.HISTORY_DEPTH.name());
+        two.setValue(678L);
+
+        Dials.Dial[] news = {one, two};
+        Dials.set(news);
+
+        assertEquals(678L,  Dials.get(Dials.Value.HISTORY_DEPTH));
+        assertEquals(45678L, Dials.get(Dials.Value.TIME_BETWEEN_EVAL_MS));
 
         assertEquals(null, Dials.Value.fromString("nonsense"));
         assertEquals(Dials.Value.GENERATION, Dials.Value.fromString("GENERATION"));

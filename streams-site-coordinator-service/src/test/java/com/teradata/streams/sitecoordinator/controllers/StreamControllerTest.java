@@ -369,6 +369,7 @@ class StreamControllerTest {
     }
 
     @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
     void testConfigure_success_shouldReturn200() throws Exception {
         // Setup
         StreamingConfigDTO dummy = getDummyStreamingConfigDTO();
@@ -387,6 +388,7 @@ class StreamControllerTest {
 
     //
     @Test
+    @WithMockUser(authorities = StreamAuthorities.SERVICE)
     void testGetPerfData() throws Exception {
         // Setup
         MockHttpServletRequestBuilder requestBuilder =

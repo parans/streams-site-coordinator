@@ -26,7 +26,7 @@ public class EventStoreTest {
     @Test
     public void testDump() throws JsonProcessingException {
         String data = EventStore.get().dump();
-        assertTrue(data.length()> 5000);
+        assertTrue(data.length()> 500);
     }
 
     @Test

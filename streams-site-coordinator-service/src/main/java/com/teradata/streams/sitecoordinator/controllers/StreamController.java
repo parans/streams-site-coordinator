@@ -125,7 +125,8 @@ public class StreamController {
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
-    @Operation(summary = "Configure Streams")
+    @IsStreamServiceUser
+    @Operation(summary = "Configure Streams", security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200"),
             @ApiResponse(description = "invalid request parameters", responseCode = "400", content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
@@ -141,7 +142,8 @@ public class StreamController {
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
-    @Operation(summary = "Get Performance Data")
+    @IsStreamServiceUser
+    @Operation(summary = "Get Performance Data", security = @SecurityRequirement(name = ServiceConstants.BEARER_AUTH_SECURITY_SCHEME_NAME))
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200"),
             @ApiResponse(description = "invalid request parameters", responseCode = "400", content = @Content(schema = @Schema(implementation = ErrorDTO.class))),
