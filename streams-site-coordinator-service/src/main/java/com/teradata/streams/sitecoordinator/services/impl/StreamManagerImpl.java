@@ -31,6 +31,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 @Service
@@ -213,14 +214,16 @@ public class StreamManagerImpl implements StreamManager {
         final Stream stream = siteManager.getStream(streamId);
 
         // TODO: handle idempotent requests
-        if(stream.getStreamStatus().getCurrentState().get() == StreamStatus.STATE.STOPPED) {
+        AtomicReference<StreamStatus.STATE> state = stream.getStreamStatus().getCurrentState();
+        if(state.get() == StreamStatus.STATE.STOPPED || state.get() == StreamStatus.STATE.STOPPING) {
             logger.warn("stopStream() - stream is already in STOPPED state, streamId: {}", streamId);
             String errorMessage = MessageFormat.format(ErrorMessageTemplates.STREAM_STATE_ERROR, streamId,
                     StreamStatus.STATE.STOPPED);
 
             throw new InvalidConfigException(errorMessage);
         }
-
+        state.set(StreamStatus.STATE.STOPPING);
+        
         // 1. Terminate the ingest task for this stream (scheduler will no longer schedule an ingest task for this stream)
         this.dataIngestScheduler.signalTerminate(streamId);
         

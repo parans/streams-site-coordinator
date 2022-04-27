@@ -27,6 +27,7 @@ public class StreamStatus {
         ACTIVE(com.teradata.streams.api.common.external.streams.StreamStatus.STARTED),// Resources provisioned , tasks scheduled
         DATA_TRANSFER_ACTIVE(com.teradata.streams.api.common.external.streams.StreamStatus.STARTED),// Resources provisioned , tasks scheduled
         STOPPED(com.teradata.streams.api.common.external.streams.StreamStatus.STOPPED), // Resources provisioned, tasks not scheduled
+        STOPPING(com.teradata.streams.api.common.external.streams.StreamStatus.STOPPING), // Stop stream request scheduled
         DELETED(com.teradata.streams.api.common.external.streams.StreamStatus.STOPPING),// Resources de provisioned
         ERROR(com.teradata.streams.api.common.external.streams.StreamStatus.ERROR), //When stream has errored out
         RESET(com.teradata.streams.api.common.external.streams.StreamStatus.STARTED); //Stream is being reset to previous offset
