@@ -89,10 +89,10 @@ public class KafkaLookupService implements EventStreamingSystemService {
 
         Properties kafkaConnectionProperties = getConnectionProperties(kafkaConnectionConfig);
 
-        try (Consumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
-            List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
-            if (partitions == null) {
-				logger.info("getTopicPartitionCount() topic was not found found -topicName: {}", topicName);
+		try (Consumer<String, String> consumer = getKafkaConsumer(kafkaConnectionProperties)) {
+			List<PartitionInfo> partitions = consumer.partitionsFor(topicName);
+			if (partitions == null || partitions.isEmpty()) {
+				logger.info("getTopicPartitionCount() topic was not found - topicName: {}", topicName);
                 throw new InvalidConfigException(MessageFormat.format(
 					ErrorMessageTemplates.KAFKA_TOPIC_NOT_FOUND_ERROR_MESSAGE,
 					topicName));

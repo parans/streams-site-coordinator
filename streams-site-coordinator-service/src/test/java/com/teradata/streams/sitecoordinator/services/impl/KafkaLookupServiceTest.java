@@ -194,6 +194,21 @@ class KafkaLookupServiceTest {
 	}
 
 	@Test
+	void testGetTopicPartitionCount_noPartition_shouldThrowInvalidConfigException() throws IOException,
+			InvalidConfigException {
+		KafkaConsumer<String,String> consumer = Mockito.mock(KafkaConsumer.class);
+		doReturn(consumer).when(kafkaLookupService).getKafkaConsumer(any(Properties.class));
+		when(consumer.partitionsFor(anyString())).thenReturn(Collections.emptyList());
+
+		StartStreamRequestDTO startStreamRequestDTO = MockModels.getInstance().getValidStartStreamDTO();
+		Stream stream = new StreamResource(startStreamRequestDTO);
+
+		assertThrows(InvalidConfigException.class,()->{
+			kafkaLookupService.getTopicPartitionList(stream.getSourceConfig());
+		});
+	}
+
+	@Test
 	void testGetTopicPartitionCount_exceptions_Auth() throws IOException {
 		KafkaConsumer<String,String> consumer = Mockito.mock(KafkaConsumer.class);
 
