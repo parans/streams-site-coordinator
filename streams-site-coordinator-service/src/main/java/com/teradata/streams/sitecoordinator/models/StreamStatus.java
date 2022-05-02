@@ -192,6 +192,10 @@ public class StreamStatus {
      */
     public void updateStats(String workerId, IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO, 
                             boolean isErrorExport) {
+        if (ingestTransferTaskStatusDTO.getTransferredCount() <= 0) {
+            // Ignore update from workers when there are no records to import, the timestamps may be null
+            return;
+        }
         updateStats(workerId, ingestTransferTaskStatusDTO.getOldestTimestampMs(), 
                 ingestTransferTaskStatusDTO.getOldestReadTimestampMs(), 
                 ingestTransferTaskStatusDTO.getAverageTimestampMs(), ingestTransferTaskStatusDTO.getTransferredCount(), 
