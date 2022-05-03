@@ -6,6 +6,8 @@ import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorExcepti
 import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.services.WorkerOrchestratorService;
+import com.teradata.streams.sitecoordinator.util.GCPUtil;
+
 import io.fabric8.kubernetes.api.model.*;
 import io.fabric8.kubernetes.api.model.PodSpecFluent.ContainersNested;
 import io.fabric8.kubernetes.api.model.apps.Deployment;
@@ -15,6 +17,7 @@ import io.fabric8.kubernetes.client.KubernetesClientException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.Cacheable;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -74,7 +77,8 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
         ContainersNested<PodSpecBuilder> container = new PodSpecBuilder()
                 .addNewContainer()
                 .withName("ingest-worker")
-                .withImage(kubernetesWorkerOrchestratorConfiguration.getIngestWorkerImageName())
+                .withImage(ingestWorkerImageName(kubernetesWorkerOrchestratorConfiguration.getProjectId(), 
+                    kubernetesWorkerOrchestratorConfiguration.getIngestWorkerTagKey()))
                 // todo make constant or add to property file / match to ECS
                 .withImagePullPolicy("Always");
 
@@ -150,7 +154,6 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
     public void spawnWorkers(Stream stream) throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
 //         At the end of orchestrate step update the status of the task in the control
 //         plane to CREATED
-
         try {
             Map<String, String> label = new HashMap<>();
             label.put(STREAM_ID_LABEL_NAME, stream.getId());
@@ -222,5 +225,12 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
         // Current placeholder, will be implemented or removed in future
         logger.warn("No ip address is being returned in this setup, nop");
         return null;
+    }
+
+    @Cacheable(value = "ingestWorkerTag")
+    private String ingestWorkerImageName(String projectId, String ingestWorkerTagKey) {
+        String ingestWorkerTag = GCPUtil.getSecret(projectId, ingestWorkerTagKey);
+        return kubernetesWorkerOrchestratorConfiguration.getIngestWorkerImageName().concat(":")
+                .concat(ingestWorkerTag);
     }
 }

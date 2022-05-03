@@ -41,6 +41,9 @@ public class KubernetesWorkerOrchestratorConfiguration {
     @Value("${site-coordinator.site.worker.javaflags:}")
     private String ingestWorkerJavaFlags;
 
+    @Value("${ingest-worker.tag:}")
+    private String ingestWorkerTagKey;
+
     @Value("${site-coordinator.site.worker.capacity-provider.base:0}")
     private Integer capacityProviderBase;
 
@@ -74,11 +77,9 @@ public class KubernetesWorkerOrchestratorConfiguration {
     @Value("${management.metrics.export.statsd.host:172.17.0.1}")
     private String workerDatadogHost;
 
+    // customer-id should be fetched from secrets manager, instead of stateful sets
     @Value("${streams.customer-id:CUSTOMER-ID}")
     private String streamsCustomerId;
-
-    @Value("${site-coordinator.application.secret-name}")
-    private String secretKey;
 
     @Value("${spring.profiles.active:Default}")
     private String environment;
@@ -89,14 +90,17 @@ public class KubernetesWorkerOrchestratorConfiguration {
     @Value("${site-coordinator.site.id:siteId}")
     private String siteId;
 
-    // Not currently used, will be leveraged in followup jira relating to GCP secret management.
+    @Value("${spring.cloud.gcp.secretmanager.project-id:}")
+    private String projectId;
 
-//    public String getSecretKey() {
-//        return secretKey;
-//    }
+    // Not currently used, will be leveraged in followup jira relating to GCP secret management.
 
     public String getRegion() {
         return region;
+    }
+
+    public String getProjectId() {
+        return projectId;
     }
 
 //    public String getCpus() {
@@ -149,6 +153,10 @@ public class KubernetesWorkerOrchestratorConfiguration {
 //    public Integer getCapacityProviderWeight() {
 //        return capacityProviderWeight;
 //    }
+
+    public String getIngestWorkerTagKey() {
+        return ingestWorkerTagKey;
+    }
 
     public int getWorkerFetchConfigRetries() {
         return workerFetchConfigRetries;

@@ -3,6 +3,7 @@
 global:
   imagePullPolicy: IfNotPresent
   awsSecretsManagerEnabled: "false"
+  googleCloudSecretsManagerEnabled: "false"
   # Zone where the site components will be deployed.
   # this must be same as that of teradata database.
   zone: null
@@ -40,7 +41,8 @@ siteCoordinator:
   terminationGracePeriodSeconds: 30
 
 # Secrets values that can be override during installation.
-# Will be deleted when we enable secrets manager.    
+# Will be deleted when we enable secrets manager.
+# TODO: delete these after integration testing is done for secrets manager.    
 secrets:
   sslKeyStorePassword: ""
   userName: ""

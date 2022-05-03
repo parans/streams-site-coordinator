@@ -7,6 +7,7 @@ import com.teradata.streams.sitecoordinator.exceptions.WorkerOrchestratorExcepti
 import com.teradata.streams.sitecoordinator.exceptions.WorkerTimedWaitException;
 import com.teradata.streams.sitecoordinator.models.Stream;
 import com.teradata.streams.sitecoordinator.models.StreamAllocationPlan;
+import com.teradata.streams.sitecoordinator.util.GCPUtil;
 import io.fabric8.kubernetes.api.model.PodBuilder;
 import io.fabric8.kubernetes.api.model.PodList;
 import io.fabric8.kubernetes.api.model.PodListBuilder;
@@ -17,8 +18,10 @@ import io.fabric8.kubernetes.client.KubernetesClient;
 import io.fabric8.kubernetes.client.server.mock.EnableKubernetesMockClient;
 import io.fabric8.kubernetes.client.server.mock.KubernetesServer;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.mockito.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
@@ -29,6 +32,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.net.HttpURLConnection;
 import java.util.List;
 import java.util.Map;
+import java.io.InputStream;
 
 import static com.teradata.streams.sitecoordinator.services.impl.KubernetesWorkerOrchestratorService.WORKER_DEPLOYMENT_NAME;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -45,12 +49,14 @@ import static com.teradata.streams.sitecoordinator.services.impl.KubernetesWorke
 })
 class KubernetesWorkerOrchestratorServiceTest {
 
-    private Stream stream = mock(Stream.class);
+    private Stream stream;
     private String streamId = "stream12345";
     private StreamAllocationPlan streamAllocationPlan = mock(StreamAllocationPlan.class);
 
     private static KubernetesServer kubernetesServer = new KubernetesServer(false, false);
     private static KubernetesClient kubernetesClient;
+
+    private static MockedStatic<GCPUtil> mockUtil;
 
     // Static initializer to init the server before retrieving the client
     static {
@@ -91,10 +97,21 @@ class KubernetesWorkerOrchestratorServiceTest {
                 .thenReturn(streamId);
         when(stream.getStreamAllocationPlan())
                 .thenReturn(streamAllocationPlan);
+
+        mockUtil = Mockito.mockStatic(GCPUtil.class);
+    }
+
+    @AfterEach
+    public void teardown() {
+        //  To create a new mock, the existing static mock registration must be deregistered.
+        mockUtil.close();
     }
 
     @Test
     void testSpawnWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
+                                
+        mockUtil.when(() -> GCPUtil.getSecret(any(), any())).thenReturn("ingest-worker-tag");
+
         DeploymentBuilder deploymentBuilder = new DeploymentBuilder()
                 .withNewMetadata()
                 .withName(WORKER_PREFIX)

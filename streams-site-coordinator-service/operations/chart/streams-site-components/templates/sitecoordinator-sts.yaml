@@ -27,6 +27,8 @@ spec:
         env:
         - name: "AWS_SECRETSMANAGER_ENABLED"
           value: "{{ .Values.global.awsSecretsManagerEnabled }}"
+        - name: "SPRING_CLOUD_GCP_SECRETMANAGER_ENABLED"
+          value: "{{ .Values.global.googleCloudSecretsManagerEnabled }}"
         - name: "SPRING_PROFILES_ACTIVE"
           value: "{{ .Values.siteCoordinator.profileName }}"
         - name: "SITE-COORDINATOR_SITE_BOOTSTRAP_ENABLED"
@@ -41,22 +43,6 @@ spec:
           value: "{{ .Values.siteCoordinator.workerImage }}"
         - name: "SITE-COORDINATOR.SITE.KUBERNETES.NAMESPACE"
           value: "{{ .Values.siteCoordinator.namespace }}"
-        - name: "SERVER_SSL_KEY-STORE-PASSWORD"
-          value: "{{ .Values.secrets.sslKeyStorePassword }}"
-        - name: "SERVICE_USER_NAME"
-          value: "{{ .Values.secrets.userName }}"
-        - name: "SERVICE_USER_PASSWORD"
-          value: "{{ .Values.secrets.userPassword }}"
-        - name: "SERVICE_USER_PASSWORD_ENCODED"
-          value: "{{ .Values.secrets.userPasswordEncoded }} "
-        - name: "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT.SERVICE-USER_CLIENT-ID"
-          value: "{{ .Values.secrets.jwtServiceUserClientId }}"
-        - name: "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_SERVICE-USER_CLIENT-SECRET"
-          value: "{{ .Values.secrets.jwtServiceUserClientSecret }}"
-        - name: "STREAMS_CUSTOMER-ID"
-          value: "{{ .Values.secrets.streamsCustomerId }}"
-        - name: "VALID_STREAM_SERVICE-USER_CUSTOMER-ID"
-          value: "{{ .Values.secrets.streamsServiceUserCustomerId }}"
         ports:
         - containerPort: 8443
           name: https

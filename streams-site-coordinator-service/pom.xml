@@ -27,6 +27,7 @@
         <fabric8.version>5.12.1</fabric8.version>
         <spring.cloud.aws.version>2.4.1</spring.cloud.aws.version>
         <jackson.databind.version>2.13.2.2</jackson.databind.version>
+        <spring.cloud.gcp.dependencies.version>3.2.1</spring.cloud.gcp.dependencies.version>
     </properties>
 
     <dependencyManagement>
@@ -51,6 +52,13 @@
                 <type>pom</type>
                 <scope>import</scope>
                 <version>${spring.cloud.aws.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.cloud</groupId>
+                <artifactId>spring-cloud-gcp-dependencies</artifactId>
+                <version>${spring.cloud.gcp.dependencies.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -216,6 +224,10 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-oauth2-jose</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.google.cloud</groupId>
+            <artifactId>spring-cloud-gcp-starter-secretmanager</artifactId>
+        </dependency>
 
         <!-- Swagger Dependencies -->
         <dependency>
@@ -229,11 +241,11 @@
             <version>3.0.5</version>
         </dependency>
         <!-- https://mvnrepository.com/artifact/com.github.docker-java/docker-java -->
-	<dependency>
-    	<groupId>com.github.docker-java</groupId>
-    	<artifactId>docker-java</artifactId>
-    	<version>3.2.7</version>
-	</dependency>
+        <dependency>
+            <groupId>com.github.docker-java</groupId>
+            <artifactId>docker-java</artifactId>
+            <version>3.2.7</version>
+        </dependency>
 
 
         <!-- Test Dependencies -->
