@@ -249,7 +249,7 @@ class ScaleOperationTest {
 				.build();
 
 		assertFalse(operation.isScalingOut());
-		operation.waitForAllNewWorkersToCheckIn();
+		// operation.waitForAllNewWorkersToCheckIn();
 		operation.onNewWorkerCheckingIn("does not matter");
 		operation.discardUnneededWorkers();
 	}

@@ -375,6 +375,11 @@ class WorkerManagerImplTest {
 		List<Worker> workers = workerManager.getActiveWorkers(stream);
 		assertTrue(workers.isEmpty());
 
+		workers = workerManager.getAllWorkers(stream);
+		assertFalse(workers.isEmpty());
+
+		workerManager.diagnose("testing");
+
 		siteManager.invalidateStreamAndWorkers(streamId);
 	}
 
@@ -414,8 +419,9 @@ class WorkerManagerImplTest {
 	}
 
 	@Test
-	void test_overProvisionWorkers() throws IOException {
+	void test_provisionWorkers() throws IOException {
 		StreamResource stream = MockModels.getInstance().getStreamWithPlan();
-		assertDoesNotThrow(() -> workerManager.overProvisionWorkers(stream, 0));
+		assertDoesNotThrow(() -> workerManager.provisionWorkers(stream, 0));
+		assertDoesNotThrow(() -> workerManager.provisionWorkers(stream, -1));
 	}
 }

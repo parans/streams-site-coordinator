@@ -39,6 +39,12 @@ public interface DatabaseIngestScheduler {
     void block(String streamId);
 
     /**
+     * Same as 'block' method above but with wait/retries
+     * @param streamId
+     */
+    void waitForBlock(String streamId);
+
+    /**
      * Moves a task from BLOCKED -> WAITING
      * The only valid transitions for a BLOCKED task is WAITING/TERMINATE
      * @param streamId

@@ -651,7 +651,8 @@ public class AwsWorkerOrchestratorService implements WorkerOrchestratorService {
                         streamId, workerSystemId, result.sdkHttpResponse());
                     tryCount++;
                 } else {
-                    logger.info("destroyWorkerInstance() OK - streamId: {}, workerSystemId: {}", streamId, workerSystemId);
+                    logger.info("destroyWorkerInstance() OK - streamId: {}, workerSystemId: {}, task: {}", streamId, workerSystemId,
+                            result.task());
                     success = true;
                     break;
                 }

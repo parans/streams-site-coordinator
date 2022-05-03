@@ -331,6 +331,16 @@ public class DatabaseIngestSchedulerTest {
             assertEquals(tasks.get(i).getIngestTaskStatus(), IngestTask.IngestTaskStatus.WAITING);
         });
 
+        // testing waitForBlock
+        assertThrows(IllegalArgumentException.class, () -> dbis.waitForBlock(null));
+        assertThrows(IllegalStateException.class, () -> dbis.waitForBlock("non.existing"));
+
+        IntStream.range(0, 5).forEach(i -> {
+            dbis.waitForBlock("stream" + i);
+            dbis.unblock("stream" + i);
+            assertEquals(tasks.get(i).getIngestTaskStatus(), IngestTask.IngestTaskStatus.WAITING);
+        });
+
         IntStream.range(0, 5).forEach(i -> {
             dbis.block("stream" + i);
             assertThrows(InvalidStateException.class, () -> dbis.signalReady("stream" + i));

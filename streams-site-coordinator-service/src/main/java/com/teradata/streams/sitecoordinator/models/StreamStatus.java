@@ -3,7 +3,10 @@ package com.teradata.streams.sitecoordinator.models;
 import com.teradata.streams.sitecoordinator.dto.worker.IngestTransferTaskStatusDTO;
 import com.teradata.streams.sitecoordinator.ancillary.StreamRecordsIngestStats;
 import com.teradata.streams.sitecoordinator.exceptions.StreamRuntimeError;
+import com.teradata.streams.sitecoordinator.services.impl.QGDataExportManagerImpl;
 import org.apache.commons.lang3.tuple.MutablePair;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -55,6 +58,9 @@ public class StreamStatus {
         this.workerToErrorStats = new HashMap<>();
         this.batchesIngested = new AtomicInteger(0);
     }
+
+    Logger logger = LoggerFactory.getLogger(StreamStatus.class);
+
     private AtomicReference<STATE> currentState;
     // Timestamps
     private long lastUpdated;
@@ -168,7 +174,7 @@ public class StreamStatus {
         if (recordsExported <= 0) {
             return;
         }
-        StreamStatistics stats = new StreamStatistics(oldestTimestamp, oldestReadTimestamp, 
+        StreamStatistics stats = new StreamStatistics(oldestTimestamp, oldestReadTimestamp,
                 averageTimestamp, recordsExported, bytesExported);
         if (isErrorExport) {
             workerToErrorStats.putIfAbsent(workerId, new MutablePair<>(null, null));
@@ -177,7 +183,6 @@ public class StreamStatus {
         } else {
             // First time reporting for this worker
             workerToStreamStats.putIfAbsent(workerId, new MutablePair<>(null, null));
-
             // Store these new stats in the Pair
             MutablePair<StreamStatistics, StreamStatistics> workerStats = workerToStreamStats.get(workerId);
             workerStats.setRight(stats);
@@ -196,10 +201,13 @@ public class StreamStatus {
             // Ignore update from workers when there are no records to import, the timestamps may be null
             return;
         }
+
         updateStats(workerId, ingestTransferTaskStatusDTO.getOldestTimestampMs(), 
                 ingestTransferTaskStatusDTO.getOldestReadTimestampMs(), 
-                ingestTransferTaskStatusDTO.getAverageTimestampMs(), ingestTransferTaskStatusDTO.getTransferredCount(), 
-                ingestTransferTaskStatusDTO.getTransferredBytes(), isErrorExport);
+                ingestTransferTaskStatusDTO.getAverageTimestampMs(),
+                ingestTransferTaskStatusDTO.getTransferredCount(),
+                ingestTransferTaskStatusDTO.getTransferredBytes(),
+                isErrorExport);
     }
 
     /**

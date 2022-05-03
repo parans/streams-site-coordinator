@@ -156,6 +156,9 @@ class SiteManagerImplTest {
 		siteManager.registerIngestWorkers(stream);
 		stream.getStreamStatus().getCurrentState().set(StreamStatus.STATE.ACTIVE);
 
+		siteManager.blockIngestion(stream.getId());
+		siteManager.unblockIngestion(stream.getId());
+
 		// execute
 		siteManager.reconfigureStream(stream);
 

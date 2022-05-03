@@ -95,6 +95,7 @@ public class EventStore {
      * @param workers
      */
     public static void onStreamStart(String streamId, int partitions, int workers) {
+        logger.debug("EventStore:onStreamStart(). streamId: {}", streamId);
         EventPayload payload = new EventPayload(EventPayload.EVENT.STREAM_STARTED, streamId);
         payload.setTimeStart(now());
         payload.setPartitions(partitions);
@@ -108,6 +109,7 @@ public class EventStore {
      * @param streamId
      */
     public static void onStreamStop(String streamId) {
+        logger.debug("EventStore:onStreamStop(). streamId: {}", streamId);
         EventPayload payload = new EventPayload(EventPayload.EVENT.STREAM_STOPPED, streamId);
         payload.setTimeStart(now());
 
@@ -123,6 +125,7 @@ public class EventStore {
      * @param records
      */
     public static void onStreamPerfData(String streamId, long started, long ended, long bytes, long records) {
+        logger.debug("EventStore:onStreamPerfData(). streamId: {}, bytes {}, took {}", streamId, bytes, (ended-started));
         EventPayload payload = new EventPayload(EventPayload.EVENT.PERFORMANCE_DATA, streamId);
         payload.setTimeStart(started);
         payload.setTimeEnd(ended);
@@ -138,6 +141,7 @@ public class EventStore {
      * @param workers
      */
     public static void onStreamConfigChange(String streamId, int workers) {
+        logger.debug("EventStore:onStreamConfigChange(). streamId: {}, workers: {}", streamId, workers);
         EventPayload payload = new EventPayload(EventPayload.EVENT.CONFIG_CHANGED, streamId);
         payload.setTimeStart(now());
         payload.setWorkers(workers);

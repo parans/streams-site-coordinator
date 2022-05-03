@@ -104,16 +104,17 @@ public class SiteManagerImpl implements SiteManager {
             throw new InvalidStreamStateException("Stream state is invalid, expected state RESET but was " + stream.getStreamStatus().getCurrentState());
         }
         try {
-            databaseIngestScheduler.block(stream.getId());
+            logger.debug("reconfigureStream(), stream {}", stream.getId());
+            databaseIngestScheduler.waitForBlock(stream.getId());
             workerManager.reconfigureWorkers(stream);
             databaseIngestScheduler.unblock(stream.getId());
         } catch(InvalidStateException exp) {
-            logger.error("reconfigure() - Ingest task state is invalid, streamId:{}, error:{}", stream.getId(), exp);
+            logger.error("reconfigureStream() - Ingest task state is invalid, streamId:{}, error:{}", stream.getId(), exp);
             throw new InvalidStreamStateException("Ingest task state is invalid", exp);
         }
 
         if(!stream.getStreamStatus().getCurrentState().compareAndSet(StreamStatus.STATE.RESET, StreamStatus.STATE.ACTIVE)) {
-            logger.error("reconfigure() - Invalid stream state, streamId: {}, current state:{}, expected state {}", stream.getId(),
+            logger.error("reconfigureStream() - Invalid stream state, streamId: {}, current state:{}, expected state {}", stream.getId(),
                     stream.getStreamStatus().getCurrentState(), StreamStatus.STATE.RESET);
             throw new InvalidStreamStateException("Stream state is invalid, expected state RESET but was " + stream.getStreamStatus().getCurrentState());
         }
@@ -125,7 +126,18 @@ public class SiteManagerImpl implements SiteManager {
     }
 
     @Override
-    public void overProvisionWorkers(String streamId, int additionalWorkers) throws InvalidConfigException {
-        workerManager.overProvisionWorkers(getStream(streamId), additionalWorkers);
+    public List<String> provisionWorkers(String streamId, int additionalWorkers) throws InvalidConfigException, InvalidStreamStateException {
+        return workerManager.provisionWorkers(getStream(streamId), additionalWorkers);
     }
+
+    @Override
+    public void blockIngestion(String streamId) {
+        databaseIngestScheduler.waitForBlock(streamId);
+    }
+
+    @Override
+    public void unblockIngestion(String streamId) {
+        databaseIngestScheduler.unblock(streamId);
+    }
+
 }

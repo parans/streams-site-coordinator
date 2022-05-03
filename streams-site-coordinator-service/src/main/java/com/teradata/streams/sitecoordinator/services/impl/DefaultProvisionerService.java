@@ -25,6 +25,10 @@ public class DefaultProvisionerService implements ProvisionerService {
 
 	@Override
 	public StreamAllocationPlan provision(Stream stream, List<String> activePartitions) throws InvalidConfigException {
+		return provision(stream, activePartitions, null);
+	}
+	@Override
+	public StreamAllocationPlan provision(Stream stream, List<String> activePartitions, List<String> knownWorkers) throws InvalidConfigException {
 		String streamId = stream.getId();
 		logger.trace("provision() - streamId: {}", streamId);
 		ThroughputScheme throughputScheme = stream.getThroughputConfig().getScheme();

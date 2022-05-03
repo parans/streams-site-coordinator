@@ -87,6 +87,9 @@ public class StreamManagerImpl implements StreamManager {
     @Autowired
     private RecordBatchTunerService recordBatchTunerService;
 
+    @Autowired
+    private WorkerManager workerManager;
+
     private Map<String, ScaleOperation> scaleOperationByStreamIdMap;    // map of ongoing scale operations and streams
     private ExecutorService scaleOperationExecutor;
 
@@ -455,7 +458,7 @@ public class StreamManagerImpl implements StreamManager {
         synchronized (scaleOperationByStreamIdMap) {
             ScaleOperation operation = scaleOperationByStreamIdMap.get(streamId);
             if (operation != null) {
-                logger.debug("onNewWorker(): there ia an active scale-out operation in progress; streamId: {}", streamId);
+                logger.debug("onNewWorker(): there is an active scale-out operation in progress; streamId: {}", streamId);
                 operation.onNewWorkerCheckingIn(workerSystemId);
             }
         }
@@ -538,6 +541,7 @@ public class StreamManagerImpl implements StreamManager {
                     .streamConfigChangeRequestDTO(streamConfigRequest)
                     .workerOrchestratorService(workerOrchestratorService)
                     .siteManager(siteManager)
+                    .workerManager(workerManager)
                     .build();
 
             scaleOperationByStreamIdMap.put(streamId, operation);
@@ -558,6 +562,8 @@ public class StreamManagerImpl implements StreamManager {
                 logger.debug("runScaleOperationAsync(): scaled stream {}", state.getStreamId());
             } catch (InvalidStreamStateException | InvalidConfigException e) {
                 logger.error("runScaleOperationAsync(): failed to scale stream {}: {}", state.getStreamId(), e);
+            } catch(Exception e) {
+                logger.error("runScaleOperationAsync(): failed to scale stream {}: Unknown exception {}", state.getStreamId(), e);
             } finally {
                 logger.debug("runScaleOperationAsync(): removing stream {} from map of ongoing scale operations", state.getStreamId());
                 synchronized (scaleOperationByStreamIdMap) {

@@ -61,6 +61,9 @@ public class EventPayload {
     public long getTimeEnd() {
         return this.timeEnd;
     }
+    public long getRecords() {
+        return records;
+    }
 
     public void setStreamId(String streamId) {
         this.streamId = streamId;

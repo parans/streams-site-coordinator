@@ -79,5 +79,17 @@ public interface SiteManager {
      * @param additionalWorkers
      * @throws InvalidConfigException
      */
-    void overProvisionWorkers(String streamId, int additionalWorkers) throws InvalidConfigException;
+    List<String> provisionWorkers(String streamId, int additionalWorkers) throws InvalidConfigException, InvalidStreamStateException;
+
+    /**
+     * Method blocks all ingestion operations (to allow re-configuration)
+     * @param streamId
+     */
+    void blockIngestion(String streamId);
+
+    /**
+     * Method unblocks all previously blocked ingestion operations
+     * @param streamId
+     */
+    void unblockIngestion(String streamId);
 }

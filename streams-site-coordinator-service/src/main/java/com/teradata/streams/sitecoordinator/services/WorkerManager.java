@@ -84,6 +84,15 @@ public interface WorkerManager {
     List<Worker> getActiveWorkers(Stream stream) throws InvalidStreamStateException, InvalidConfigException;
 
     /**
+     * Returns the list af all workes assigned to the given stream
+     * @param stream
+     * @return
+     * @throws InvalidConfigException
+     * @throws InvalidStreamStateException
+     */
+    List<Worker> getAllWorkers(Stream stream) throws InvalidConfigException, InvalidStreamStateException;
+
+    /**
      * Invalidates and cleans up workers for a Stream
      *
      * @param stream             Stream to unregister workers to
@@ -125,5 +134,11 @@ public interface WorkerManager {
      * @param additionalWorkers
      * @throws InvalidConfigException
      */
-    void overProvisionWorkers(Stream stream, int additionalWorkers) throws InvalidConfigException;
+    List<String> provisionWorkers(Stream stream, int additionalWorkers) throws InvalidConfigException, InvalidStreamStateException;
+
+    /**
+     * Diagnostic function to log the state of the worker manager
+     * @param marker
+     */
+    void diagnose(String marker);
 }

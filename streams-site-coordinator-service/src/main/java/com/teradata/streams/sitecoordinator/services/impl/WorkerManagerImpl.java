@@ -25,6 +25,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import static com.teradata.streams.sitecoordinator.services.impl.AutoscaleProvisionerService.getWorkerNamePrefix;
+
 @Service
 public class WorkerManagerImpl implements WorkerManager {
     private static final Logger logger = LoggerFactory.getLogger(WorkerManagerImpl.class);
@@ -153,6 +155,7 @@ public class WorkerManagerImpl implements WorkerManager {
         if(Status.ERROR == consumeTaskStatusDTO.getConsumeStatus()) {
             error = StreamRuntimeError.CONSUME_ERROR;
             errorMessage = consumeTaskStatusDTO.getConsumeError();
+            logger.error("reportConsumeStatus(). consume error. streamId: {}, worker: {}, error: {}", streamId, workerId, errorMessage);
         }
        
         // Report Consume status to Stream Manager
@@ -175,7 +178,7 @@ public class WorkerManagerImpl implements WorkerManager {
             throws InvalidStreamStateException, InvalidConfigException {
         String streamId = ingestWorkerAction.getStreamId();
         String workerId = ingestWorkerAction.getWorkerId();
-        logger.debug("Submit IngestWorkerAction action, streamId: {}, workerId: {}", streamId, workerId);
+        logger.debug("Submit IngestWorkerAction action, streamId: {}, workerId: {}, action: {}", streamId, workerId, ingestWorkerAction.getAction());
         // Get Validated Stream
         checkStreamState(stream);
         // Get Validated Worker
@@ -185,10 +188,9 @@ public class WorkerManagerImpl implements WorkerManager {
     }
 
     @Override
-    public IngestWorkerAction fetchActions(Stream stream, String workerId) 
-            throws InvalidStreamStateException, InvalidConfigException {
+    public IngestWorkerAction fetchActions(Stream stream, String workerId) throws InvalidStreamStateException, InvalidConfigException {
         String streamId = stream.getId();
-        logger.trace("Fetching IngestWorkerActions");
+        logger.debug("Fetching IngestWorkerActions; stream: {}, worker {}", stream.getId(), workerId);
         // Get Validated Stream
         checkStreamState(stream);
         // Get Validated Worker
@@ -201,6 +203,11 @@ public class WorkerManagerImpl implements WorkerManager {
             logger.error("Fetching IngestWorkerActions - interrupted exception, streamId: {} workerId: {}", streamId, workerId);
             Thread.currentThread().interrupt();
         }
+        String txt = "null";
+        if (action != null) {
+            txt = action.getAction();
+        }
+        logger.debug("Fetched IngestWorkerActions; stream: {}, worker {}, action {}", stream.getId(), workerId, txt);
         return action;
     }
 
@@ -220,6 +227,76 @@ public class WorkerManagerImpl implements WorkerManager {
                 .stream()
                 .filter(worker -> worker.getWorkerStatus().getState() == WorkerStatus.STATE.ONLINE)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<Worker> getAllWorkers(Stream stream) throws InvalidConfigException, InvalidStreamStateException {
+        String streamId = stream.getId();
+        if (!this.workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
+            logger.warn("Workers not registered with Work Manager for stream streamId: {}", streamId);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
+        }
+        // Get Validated Stream
+        checkStreamState(stream);
+
+        return workersByWorkerIdMapByStreamIdMap
+                .get(streamId)
+                .values()
+                .stream().collect(Collectors.toList());
+    }
+
+    private List<Worker> getOnlineAndBoundWorkers(Stream stream) throws InvalidConfigException, InvalidStreamStateException {
+        String streamId = stream.getId();
+        if (!this.workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
+            logger.warn("Workers not registered with Work Manager for stream streamId: {}", streamId);
+            throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
+        }
+        // Get Validated Stream
+        checkStreamState(stream);
+
+        return workersByWorkerIdMapByStreamIdMap
+                .get(streamId)
+                .values()
+                .stream()
+                .filter(worker -> worker.getWorkerStatus().getState() == WorkerStatus.STATE.ONLINE || worker.getWorkerStatus().getState() == WorkerStatus.STATE.BOUND)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public void diagnose(String marker) {
+        logger.debug("Worker manager info. Stage {}:", marker);
+        debugShowAllWorkers();  // perhaps, we need to be more selective ragarding this reporting ...
+    }
+
+    private void debugShowAllWorkers() {
+        logger.debug("All known workers:");
+        for (String streamId : workersByWorkerIdMapByStreamIdMap.keySet()) {
+            debugShowWorkers(streamId);
+        }
+    }
+    private void debugShowWorkers(String streamId) {
+        try {
+            if (!this.workersByWorkerIdMapByStreamIdMap.containsKey(streamId)) {
+                logger.warn("Workers not registered with Work Manager for stream streamId: {}", streamId);
+                throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
+            }
+
+            List<Worker> workers = workersByWorkerIdMapByStreamIdMap
+                    .get(streamId)
+                    .values().stream()
+                    .filter(worker -> worker != null)
+                    .collect(Collectors.toList());
+
+            logger.debug("All workers associated with streamId {}. {} total.", streamId, workers.size());
+            for (int i = 0; i < workers.size(); i++) {
+                Worker worker = workers.get(i);
+                logger.debug("    ({}): id:{}, system.id:{}, state: {}",
+                        (i + 1), worker.getId(), worker.getWorkerSystemId(),
+                        worker.getWorkerStatus().getState().name());
+            }
+        } catch (Exception e) {
+            logger.error("debugShowWorkers(). failed: {}", e);
+        }
     }
 
     @Override
@@ -268,26 +345,28 @@ public class WorkerManagerImpl implements WorkerManager {
                 .values()
                 .stream()
                 .filter(worker -> worker.getWorkerStatus().getState() == WorkerStatus.STATE.NEW ||
-                        worker.getWorkerStatus().getState() == WorkerStatus.STATE.OFFLINE)
+                        worker.getWorkerStatus().getState() == WorkerStatus.STATE.OFFLINE ||
+                        worker.getWorkerSystemId() == null)
                 .findAny();
         return result.orElse(null);
     }
 
     public Worker bindToWorker(String streamId, String workerSystemId) throws InvalidConfigException {
         Worker worker = getUnboundedWorker(streamId);
-        if(worker == null) {
-            logger.warn("bindToWorker() - No unbounded workers at this time, cannot bind to a worker, streamId: {}, workerSystemId : {}",
-                streamId, workerSystemId);
+        if (worker == null) {
+            logger.warn("bindToWorker() - No unbounded workers at this time, cannot bind to a worker, streamId: {}, workerSystemId : {}", streamId, workerSystemId);
+            debugShowWorkers(streamId);
             throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
         }
 
+        logger.debug("bindToWorker(). streamId: {}, systemId: {}, workerId: {}", streamId, workerSystemId, worker.getId());
         try {
             worker.bind(workerSystemId);
         } catch (IllegalStateException exp) {
             logger.warn("bindToWorker - exception in worker bind, {}", exp.getLocalizedMessage());
             throw new InvalidConfigException(MessageFormat.format(ErrorMessageTemplates.UNKNOWN_ERROR_MESSAGE, ""));
         }
-        logger.debug("bindToWorker(), worker bind success, streamId: {},workerId: {} -> {}", streamId, workerSystemId, worker.getId());
+        logger.debug("bindToWorker(), worker bind success, streamId:{}, systemId:{} -> workerId:{}", streamId, workerSystemId, worker.getId());
         return worker;
     }
 
@@ -329,13 +408,18 @@ public class WorkerManagerImpl implements WorkerManager {
      * 3. If all workers have picked up the action, then reset is successful
      */
     public void reconfigureWorkers(Stream stream) throws InvalidStreamStateException, InvalidConfigException {
+        logger.debug("reconfigureWorkers(). streamId: {}", stream.getId());
         if(stream.getStreamStatus().getCurrentState().get() != StreamStatus.STATE.RESET) {
             throw new InvalidStreamStateException("Stream state invalid, streamId:"
                     + stream.getId() + ", expected: RESET" + ", current:" + stream.getStreamStatus().getCurrentState().get());
         }
-        List<Worker> activeWorkers = getActiveWorkers(stream);
+        List<Worker> activeWorkers = getOnlineAndBoundWorkers(stream);
+        logger.debug("reconfigureWorkers(). streamId: {}, activeWorkers: {}", stream.getId(), activeWorkers.toString());
+        debugShowWorkers(stream.getId());   // $$$$$$$$$$$$$
+
         boolean workSubmittedToAllWorkers = activeWorkers.stream().allMatch(worker -> {
             try {
+                logger.debug("reconfigureWorkers(), submitAction(): streamId: {}, workerId: {}, systemId: {}", stream.getId(), worker.getId(), worker.getWorkerSystemId());
                 submitAction(stream, IngestWorkerConsumeAction.from(stream, worker.getId()));
                 return true;
             } catch (InvalidStreamStateException | InvalidConfigException e) {
@@ -355,8 +439,7 @@ public class WorkerManagerImpl implements WorkerManager {
             // Check if workers have picked up the action
             workPickedByAllWorkers = activeWorkers.stream().allMatch(worker -> {
                 if (worker.getTodoQueue().isEmpty()) {
-                    logger.info("resetWorkers() - Worker picked up action " +
-                            "streamId: {}, workerId: {}", stream.getId(), worker.getId());
+                    logger.info("resetWorkers() - Worker picked up action streamId: {}, workerId: {}", stream.getId(), worker.getId());
                     return true;
                 }
                 return false;
@@ -380,30 +463,38 @@ public class WorkerManagerImpl implements WorkerManager {
 
     // this method will expand the number of available placeholders for workers to allow them to "sign-in"
     @Override
-    public void overProvisionWorkers(Stream stream, int additionalWorkers) throws InvalidConfigException {
+    public List<String> provisionWorkers(Stream stream, int additionalWorkers) throws InvalidConfigException, InvalidStreamStateException {
         String streamId = stream.getId();
-        logger.debug("overProvisionWorkers(): stream: {}, adding {} workers", streamId, additionalWorkers);
-        if (additionalWorkers <= 0) {
-            return;
-        }
+        logger.debug("provisionWorkers(): stream: {}, adding {} workers", streamId, additionalWorkers);
 
         Map<String, Worker> ingestWorkerByWorkerIdMap = workersByWorkerIdMapByStreamIdMap.get(streamId);
         if (ingestWorkerByWorkerIdMap == null) {
-            logger.debug("overProvisionWorkers(): stream {} is not provisioned yet", streamId);
-            return;
+            logger.debug("provisionWorkers(): stream {} is not provisioned yet", streamId);
+            return null;
         }
 
-        int index = ingestWorkerByWorkerIdMap.size();
+        if (additionalWorkers < 0) {
+            // remove ald entries from the map
+            unregisterIngestWorkers(stream);
+            // add new entries to the map (according to the current allocation plan)
+            registerIngestWorkers(stream);
+            return null;
+        }
+
+        String prefix = getWorkerNamePrefix();
+        int index = 0;
         for (int i = 0; i < additionalWorkers; i++) {
             // find unique/nonexisting name
-            while (ingestWorkerByWorkerIdMap.containsKey("worker"+index)) {
+            while (ingestWorkerByWorkerIdMap.containsKey(prefix + index)) {
                 // skip the names that already exist
                 index++;
             }
 
-            String workerId = "worker"+index;
+            String workerId = prefix + index;
             ingestWorkerByWorkerIdMap.put(workerId, new WorkerResource(workerId));
-            logger.debug("overProvisionWorkers(): stream {}, added new worker {}", streamId, workerId);
+            logger.debug("provisionWorkers(): stream {}, added new worker {}", streamId, workerId);
         }
+
+        return new ArrayList<>(ingestWorkerByWorkerIdMap.keySet());
     }
 }

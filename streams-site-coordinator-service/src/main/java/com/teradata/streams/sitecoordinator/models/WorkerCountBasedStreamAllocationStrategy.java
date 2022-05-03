@@ -50,6 +50,11 @@ public class WorkerCountBasedStreamAllocationStrategy implements StreamAllocatio
 
         if (idx < 0 || idx >= this.workerIds.size()) {
             // this is to allow return af an empty list for "unknown" workers
+            logger.debug("getPartitions(). countbased. workerId: {}, index: {}, partitions: {} (out-of-band worker)", workerId, idx, result);
+
+            for (String id : workerIds) {
+                logger.debug("getPartitions(). known worker.id: {}", id);
+            }
             return result;
         }
 
@@ -63,6 +68,8 @@ public class WorkerCountBasedStreamAllocationStrategy implements StreamAllocatio
                 for (int i = skip; i < (skip+partitionsInThisWorker); i ++) {
                     result.add(partitionList.get(i));
                 }
+                logger.debug("getPartitions(). countbased. workerId: {}, index: {}, partitions: {}, (total # of workers: {})",
+                        workerId, idx, result, String.valueOf(this.workerIds.size()));
                 return result;
             }
 

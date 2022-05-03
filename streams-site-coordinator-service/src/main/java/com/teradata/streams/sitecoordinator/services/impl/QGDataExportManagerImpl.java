@@ -1,7 +1,9 @@
 package com.teradata.streams.sitecoordinator.services.impl;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.teradata.streams.common.utils.JsonUtil;
 import com.teradata.streams.sitecoordinator.ancillary.RecordBatchTunerService;
 import com.teradata.streams.sitecoordinator.dto.stream.ColumnMetadataDTO;
 import com.teradata.streams.sitecoordinator.dto.stream.QGTransferRequestDTO;
@@ -116,7 +118,7 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
     private void updateStream(IngestTransferTaskStatusDTO ingestTransferTaskStatusDTO, String workerId, 
                               QGTransferSession transferSession) {
         String streamId = ingestTransferTaskStatusDTO.getStreamId();
-        logger.debug("updateStream() begin - streamId: {}",streamId);
+        logger.debug("updateStream() begin - streamId: {}.", streamId);
         Stream stream = streamMonitor.getStream(streamId);
         StreamStatus streamStatus = stream.getStreamStatus();
         ingestTransferTaskStatusDTO
@@ -127,8 +129,8 @@ public class QGDataExportManagerImpl implements QGDataExportManager {
 
         boolean isErrorExport = transferSession.qgTransferRequestDTO.isErrorRecords();
         streamStatus.updateStats(workerId, ingestTransferTaskStatusDTO, isErrorExport);
-        
-        logger.debug("updateStream() stream offsets now - streamId: {}, offsets: {}. Oldest timestamp = {}, " 
+
+        logger.debug("updateStream() stream offsets now - streamId: {}, offsets: {}. Oldest timestamp = {}, "
                         +  "Average timestamp = {}", streamId, streamStatus.getCurrentIngestedOffsets(), 
                 ingestTransferTaskStatusDTO.getOldestTimestampMs(), ingestTransferTaskStatusDTO.getAverageTimestampMs());
     }

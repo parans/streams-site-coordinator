@@ -34,6 +34,8 @@ import com.teradata.streams.sitecoordinator.services.scheduler.IngestTask.Ingest
 public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
 
     private static Logger logger = LoggerFactory.getLogger(DatabaseIngestSchedulerImpl.class);
+    private static final int ONE_SECONDS_MS = 1000;
+    private static final int MAX_RETRIES_WHEN_BLOCKING = 15;
 
     private int maxThreadPoolSize;
 
@@ -276,6 +278,40 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
             throw new IllegalStateException("Task not available for streamId:" + streamId);
         }
         ingestTask.setTaskStatus(IngestTaskStatus.BLOCKED);
+    }
+
+    @Override
+    public void waitForBlock(String streamId) {
+        logger.debug("waitForBlock(). Updating status to BLOCKED for streamId: {}", streamId);
+        if (streamId == null) {
+            throw new IllegalArgumentException("StreamId is null");
+        }
+        IngestTask ingestTask = taskMap.get(streamId);
+        if (ingestTask==null) {
+            throw new IllegalStateException("Task not available for streamId:" + streamId);
+        }
+
+        // what's happening here: we are trying to `block` but if we are `running` - we can't, so we wait for ongoing `run` to finish
+        for (int i = 0; i < MAX_RETRIES_WHEN_BLOCKING; i++) {
+            try {
+                ingestTask.setTaskStatus(IngestTaskStatus.BLOCKED);
+            } catch (InvalidStateException ise) {
+                if (ingestTask.getIngestTaskStatus() == IngestTaskStatus.RUNNING) {
+                    logger.debug("waitForBlock(). waiting for insert.select to finish, retry # {}", i+1);
+                    waitAsecond();
+                } else {
+                    throw ise;
+                }
+            }
+        }
+    }
+
+    private void waitAsecond() {
+        try {
+            Thread.sleep(ONE_SECONDS_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /**

@@ -122,20 +122,21 @@ public abstract class AbstractIngestQueryManagerImpl implements DataIngestQueryM
                     System.currentTimeMillis() - startTime,
                     streamRuntimeError);
         }
-        // Update ingest status in stream
-        updateStreamIngestStatus(stream, ingestCount, streamRuntimeError);
-
-        // Post ingest metrics
-        postIngestMetrics(stream, ingestCount);
 
         if (success) {
-            EventStore.onStreamPerfData(
+            EventStore.onStreamPerfData(    // Alex: this needs to be called before updateStreamIngestStatus (which resets BytesExported counter)
                     streamId,   // what stream
                     startTime,  // when ingest started
                     System.currentTimeMillis(), // when ingest finished
                     stream.getStreamStatus().getBytesExported(),    // how many bytes were ingested
                     (long) ingestCount);    // how many records were ingested (affected)
         }
+
+        // Update ingest status in stream
+        updateStreamIngestStatus(stream, ingestCount, streamRuntimeError);
+
+        // Post ingest metrics
+        postIngestMetrics(stream, ingestCount);
 
         return new IngestQueryStatus(ingestCount, streamRuntimeError, errorString);
     }

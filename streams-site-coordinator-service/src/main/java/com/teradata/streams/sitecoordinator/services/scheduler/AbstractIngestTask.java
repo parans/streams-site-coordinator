@@ -91,7 +91,10 @@ public abstract class AbstractIngestTask implements IngestTask {
                     updated = false;
                 } else if (targetStatus == IngestTaskStatus.RUNNING) {
                     updated = false;
-                } else {
+                }  else if (targetStatus == IngestTaskStatus.BLOCKED) {
+                    resetReadySignalCount();    // we need this call to prevent subsequent insert-select from running
+                    throw new InvalidStateException("Invalid RUNNING -> " + targetStatus);
+                }else {
                     throw new InvalidStateException("Invalid RUNNING -> " + targetStatus);
                 }
                 break;

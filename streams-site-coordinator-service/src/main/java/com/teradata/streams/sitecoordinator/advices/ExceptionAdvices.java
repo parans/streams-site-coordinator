@@ -112,12 +112,10 @@ public class ExceptionAdvices {
 
     }
 
-    @ExceptionHandler(value
-            = {SQLException.class, RuntimeException.class,
-            AssertionError.class, InterruptedException.class, Throwable.class})
-    protected ResponseEntity<Object> handleRequestProcessingException(
-            Throwable ex, WebRequest request) {
-        logger.warn("handleRequestProcessingException() - reason: {}",ex.getMessage());
+    @ExceptionHandler(value = {SQLException.class, RuntimeException.class, AssertionError.class, InterruptedException.class, Throwable.class})
+    protected ResponseEntity<Object> handleRequestProcessingException(Throwable ex, WebRequest request) {
+        logger.warn("handleRequestProcessingException() - reason: {} ({})",ex.getMessage(), ex.toString());
+        ex.printStackTrace();   // show the stack of where the problem occurred
         logger.trace("controller exception",ex);
         // @TODO Add this error to metrics monitoring
         ErrorDTO errorDto = new ErrorDTO();

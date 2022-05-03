@@ -148,7 +148,7 @@ class DatabaseConnectionPoolImplTests {
         Connection conn = spyDbConnectionPool.getJDBCConnection(stream);
         Assertions.assertEquals(connection, conn);
     }
-    
+
     @Test
     void testGetFreshJDBCConnectionThrowsExceptionDuringTest() {
         String streamId = "stream123";
@@ -160,7 +160,7 @@ class DatabaseConnectionPoolImplTests {
         assertThrows(SQLException.class, 
                 () -> spyDbConnectionPool.getFreshJDBCConnection(streamId, dto));
     }
-    
+
     @Test
     void testGetFreshJDBCConnectionOnlySupportstd2() {
         String streamId = "stream123";
