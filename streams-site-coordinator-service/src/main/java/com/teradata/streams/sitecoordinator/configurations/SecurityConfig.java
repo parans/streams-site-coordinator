@@ -76,7 +76,7 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
          * ---------------------------
          * This configuration will be applied to those requests that match the regex Matcher pattern of
          * requestMatcher object. Further, all valid requests that match the above pattern will be filtered using
-         * mvcMatchers and appropriate authentication and authorization rules are applied. Any request that does not
+         * antMatchers and appropriate authentication and authorization rules are applied. Any request that does not
          * match the specified patterns is denied access.
          * CSRF is disabled so that the CsrfFilter will not return a forbidden response when it does not find a csrf
          * token in the request header. By default, HttpSession will be enabled and Spring security skips
@@ -100,10 +100,10 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             http
                     .csrf().disable()
                     .requestMatchers()
-                    .mvcMatchers(requestMatcher)
+                    .antMatchers(requestMatcher)
                     .and()
                     .authorizeRequests()
-                    .mvcMatchers(allowList).authenticated()
+                    .antMatchers(allowList).authenticated()
                     .anyRequest().denyAll()
                     .and()
                     .httpBasic()
@@ -119,11 +119,11 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
      * -------------------------
      * This configuration will be applied to those requests that match the regex Matcher pattern of
      * requestMatcher object. Further, all valid requests that match the above pattern will be filtered using
-     * mvcMatchers and appropriate authentication and authorization rules are applied. CSRF is disabled so that
+     * antMatchers and appropriate authentication and authorization rules are applied. CSRF is disabled so that
      * the CsrfFilter will not return a forbidden response when it does not find a csrf token in the request header.
      * By default, HttpSession will be enabled and Spring security skips re-authentication of JWT token if the
      * request is already authenticated in the existing session. Whitelist new URLs by adding it in the
-     * authorizeRequest's mvcMatchers. Any request that does not match the specified patterns is denied access.
+     * authorizeRequest's antMatchers. Any request that does not match the specified patterns is denied access.
      */
     @Configuration
     @Order(2)
@@ -157,13 +157,13 @@ public class SecurityConfig extends WebSecurityConfigurerAdapter {
             http
                     .csrf().disable()
                     .requestMatchers()
-                    .mvcMatchers(requestMatchers)
+                    .antMatchers(requestMatchers)
                     .and()
                     .exceptionHandling()
                     .authenticationEntryPoint(restAuthenticationEntryPoint)
                     .and()
                     .authorizeRequests()
-                    .mvcMatchers(allowList).authenticated() // whitelist
+                    .antMatchers(allowList).authenticated() // whitelist
                     .anyRequest().denyAll() // any request - blacklisted
                     .and()
                     .oauth2ResourceServer()
