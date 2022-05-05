@@ -18,6 +18,8 @@ public class Autoscaler {
     private static final Logger logger = LoggerFactory.getLogger(Autoscaler.class);
     private static final String SCALER_ID = "Autoscaler, v1.0";
     private static final String SCALER_REASON = "Throughput based observations";    // as opposed to e.g. "manual"
+    private static final long MEGABYTE = 1024L * 1024L;
+    private static final long HUNDRED_PERCENT = 100;
 
     private static Autoscaler singleton = new Autoscaler();
 
@@ -54,6 +56,7 @@ public class Autoscaler {
      * @param streamId
      */
     public void enable(String streamId) {
+        logger.debug("Autoscaler: enabling stream: {}", streamId);
         enabledStreams.add(streamId);
     }
 
@@ -62,6 +65,7 @@ public class Autoscaler {
      * @param streamId
      */
     public void disable(String streamId) {
+        logger.debug("Autoscaler: disabling stream: {}", streamId);
         enabledStreams.remove(streamId);
     }
 
@@ -69,10 +73,18 @@ public class Autoscaler {
      * a private constructor to ensure single instance
      */
     private Autoscaler() {
-        logger.trace("Autoscaler constructor");
+        logger.debug("Autoscaler: constructor");
         this.scaleOperationExecutor = Executors.newFixedThreadPool(1);
         this.maximumAllowedWorkersPerStream = (int)Dials.get(Dials.Value.MAX_WORKERS_PER_STREAM);
         this.maximumObservedThroughput = new long[this.maximumAllowedWorkersPerStream + 1]; // 1-based array (not zero)
+
+        // initial known values
+        this.maximumObservedThroughput[1] = 4 * MEGABYTE;
+        this.maximumObservedThroughput[2] = 6 * MEGABYTE;
+        this.maximumObservedThroughput[3] = 7 * MEGABYTE;
+        this.maximumObservedThroughput[4] = 8 * MEGABYTE;
+        this.maximumObservedThroughput[5] = 9 * MEGABYTE;
+        this.maximumObservedThroughput[6] = 10 * MEGABYTE;
 
         this.proximityPercents = Dials.get(Dials.Value.PROXIMITY_PERCENTS);
         this.afarPercents = Dials.get(Dials.Value.AFAR_PERCENTS);
@@ -87,6 +99,7 @@ public class Autoscaler {
             long period = Dials.get(Dials.Value.TIME_BETWEEN_EVAL_MS);
 
             try {
+                logger.debug("Autoscaler: process started");
                 while (true) {  // an endless loop that periodically gets stats from event-store and acts based on them
 
                     long now = EventStore.now();
@@ -105,12 +118,14 @@ public class Autoscaler {
             } catch (Exception e) {
                 logger.error("There was an exception during autoscaling", e);
             } finally {
-                logger.trace("Autoscaling process is terminated");
+                logger.debug("Autoscaler: process is terminated");
             }
             return true;
         };
 
         scaleOperationExecutor.submit(scaleOperation);
+
+        logger.debug("Autoscaler: constructor done.");
     }
 
     /**
@@ -139,11 +154,13 @@ public class Autoscaler {
     // for the description of the algorithm
     private void analyzeOneStream(EventStore.GetStatsOutput stream) {
         if (!includedInAutoscaling(stream.streamId)) {
-            // this stream should not be autoscaled -> exit
+            // this stream should not be auto-scaled -> exit
             return;
         }
 
-        int maxWorkers = Math.max(stream.partitions, maximumAllowedWorkersPerStream);
+        logger.debug("Autoscaler.analyzeOneStream: stream: {}, partitions {} - throughput: {} / {} / {}", stream.streamId, stream.partitions, stream.dataRecent, stream.dataShortTerm, stream.dataLongTerm);
+
+        int maxWorkers = Math.min(stream.partitions, maximumAllowedWorkersPerStream);
         int workers = stream.workers;
 
         // maximum observed throughput
@@ -151,10 +168,12 @@ public class Autoscaler {
         long maxObservedThroughputAtThisLayer = maximumObservedThroughput[workers];
         if (maxObservedThroughputAtThisLayer == 0) {
             // this is the first time we see so many/few workers - let's record this
+            logger.debug("Autoscaler.analyzeOneStream: stream: {}, workers: {}, 1st throughput: {}", stream.streamId, workers, maxThroughput);
             maximumObservedThroughput[workers] = maxThroughput;
             return;
         }
         if (maxThroughput > maxObservedThroughputAtThisLayer) {
+            logger.debug("Autoscaler.analyzeOneStream: stream: {}, workers: {}, updated throughput: {}", stream.streamId, workers, maxThroughput);
             maximumObservedThroughput[workers] = maxThroughput; // the latest observation exceeds previously observed value
         }
 
@@ -163,11 +182,13 @@ public class Autoscaler {
         switch (action) {
             case SCALE_OUT:
             case JITTER_OUT:
+                logger.debug("Autoscaler.analyzeOneStream: stream: {}, workers: {} - scaling out", stream.streamId, workers);
                 scaleOut(stream.streamId, stream.workers);
                 break;
 
             case SCALE_IN:
             case JITTER_IN:
+                logger.debug("Autoscaler.analyzeOneStream: stream: {}, workers: {} - scaling in", stream.streamId, workers);
                 scaleIn(stream.streamId, stream.workers);
                 break;
 
@@ -226,11 +247,14 @@ public class Autoscaler {
      */
     private ACTION getAction(long throughput, int workers, int maxWorkers, long timeInThisLayer) {
         long observedMaxThroughputAtThisLayer = maximumObservedThroughput[workers];
-
+        logger.debug("Autoscaler:getAction. throughput {}, workers {}, maxWorkers {}, timeInThisLayer {}, observedMaxThroughputAtThisLayer {}", throughput, workers, maxWorkers, timeInThisLayer, observedMaxThroughputAtThisLayer);
         // check the conditions for scaling-out
         if (isNear(throughput, observedMaxThroughputAtThisLayer) && // we are near known max +
                 (timeInThisLayer >= Dials.get(Dials.Value.TIME_BETWEEN_EXPANDS_MS) &&   // we were at the layer long enough +
                         (workers < maxWorkers))) {  // we can expand (haven't reached the max # of workers, so
+            logger.debug("Autoscaler:getAction. command: SCALE_OUT: throughput: {}, observedMaxThroughputAtThisLayer: {}; timeInThisLayer: {}, workers: {}, maxWorkers: {}",
+                    throughput, observedMaxThroughputAtThisLayer, timeInThisLayer, workers, maxWorkers);
+            report();
             return ACTION.SCALE_OUT;
         }
 
@@ -241,12 +265,14 @@ public class Autoscaler {
             if (observedMaxThroughputAtPreviousLayer != 0) { // we have perf data for the previous layer
                 if (throughput < observedMaxThroughputAtPreviousLayer) {
                     // there are more than one worker, it's been awhile, and current throughput fits intp prev layer, so
+                    logger.debug("Autoscaler:getAction. command: SCALE_IN.a");
                     return ACTION.SCALE_IN;
                 }
             } else {
                 // we do not have perf data for the previous layer
                 if (isAfar(throughput, observedMaxThroughputAtThisLayer)) {
                     // there are more than one worker, it's been awhile, and current throughput is kinda low, so
+                    logger.debug("Autoscaler:getAction. command: SCALE_IN.b");
                     return ACTION.SCALE_IN;
                 }
             }
@@ -270,20 +296,25 @@ public class Autoscaler {
             // no clear scale in-or-out, but it's time for some action
             if (workers == maxWorkers) {
                 // we can only go "in"
+                logger.debug("Autoscaler:getAction. command: JITTER_IN.a");
                 return ACTION.JITTER_IN;
             } else if (workers == 1) {
                 // we can only go "out"
+                logger.debug("Autoscaler:getAction. command: JITTER_OUT.a");
                 return ACTION.JITTER_OUT;
             } else {
                 // pick "direction" at random
                 if (this.rng.nextBoolean()) {
+                    logger.debug("Autoscaler:getAction. command: JITTER_IN.b");
                     return ACTION.JITTER_IN;
                 } else {
+                    logger.debug("Autoscaler:getAction. command: JITTER_OUT.b");
                     return ACTION.JITTER_OUT;
                 }
             }
         }
 
+        logger.debug("Autoscaler:getAction. command: NO_ACTION");
         return ACTION.NO_ACTION;
     }
 
@@ -295,7 +326,7 @@ public class Autoscaler {
      * @return
      */
     private boolean isNear(long what, long boundary) {
-        long delta = (boundary * 100) / proximityPercents;
+        long delta = (boundary * proximityPercents) / HUNDRED_PERCENT;
         return Math.abs(boundary-what) <= delta;
     }
 
@@ -307,7 +338,20 @@ public class Autoscaler {
      * @return
      */
     private boolean isAfar(long what, long boundary) {
-        long delta = (boundary * 100) / afarPercents;
+        long delta = (boundary * afarPercents) / HUNDRED_PERCENT;
         return Math.abs(boundary-what) >= delta;
+    }
+
+    private void report() {
+        logger.debug("Internal state of Autoscaler:");
+        for (int workers = 1; workers < maximumObservedThroughput.length; workers++) {
+            long maxThroughput = maximumObservedThroughput[workers];
+            if (maxThroughput == 0) {
+                continue;
+            }
+            long near = maxThroughput - (maxThroughput * proximityPercents) / HUNDRED_PERCENT;
+            long afar = maxThroughput - (maxThroughput * afarPercents) / HUNDRED_PERCENT;
+            logger.debug("    workers {}; max: {}; near: {}; afar: {}.", workers, maxThroughput, near, afar);
+        }
     }
 }

@@ -251,6 +251,5 @@ class ScaleOperationTest {
 		assertFalse(operation.isScalingOut());
 		// operation.waitForAllNewWorkersToCheckIn();
 		operation.onNewWorkerCheckingIn("does not matter");
-		operation.discardUnneededWorkers();
 	}
 }

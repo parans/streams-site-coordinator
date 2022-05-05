@@ -39,12 +39,16 @@ public class EventStore {
      * @param capacity
      */
     private EventStore(int capacity) {
+        logger.debug("EventStore: constructor");
         this.capacity = capacity;
         this.current = 0;
         this.holding = 0;
         this.storage = new EventPayload[capacity];
         this.streams = new HashMap<>();
         this.active = new HashMap<>();
+
+        logger.debug("EventStore: get Autoscaler");
+        Autoscaler.get();
     }
 
     public void store(EventPayload event) {

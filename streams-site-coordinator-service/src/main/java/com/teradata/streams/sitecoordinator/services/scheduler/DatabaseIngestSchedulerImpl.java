@@ -35,7 +35,7 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
 
     private static Logger logger = LoggerFactory.getLogger(DatabaseIngestSchedulerImpl.class);
     private static final int ONE_SECONDS_MS = 1000;
-    private static final int MAX_RETRIES_WHEN_BLOCKING = 15;
+    private static final int MAX_RETRIES_WHEN_BLOCKING = 60;
 
     private int maxThreadPoolSize;
 
@@ -295,15 +295,19 @@ public class DatabaseIngestSchedulerImpl implements DatabaseIngestScheduler {
         for (int i = 0; i < MAX_RETRIES_WHEN_BLOCKING; i++) {
             try {
                 ingestTask.setTaskStatus(IngestTaskStatus.BLOCKED);
+                return;
             } catch (InvalidStateException ise) {
                 if (ingestTask.getIngestTaskStatus() == IngestTaskStatus.RUNNING) {
                     logger.debug("waitForBlock(). waiting for insert.select to finish, retry # {}", i+1);
                     waitAsecond();
                 } else {
+                    logger.error("waitForBlock(). Failed to update status to BLOCKED for {}, current status: {}", streamId, ingestTask.getIngestTaskStatus().name());
                     throw ise;
                 }
             }
         }
+        logger.error("waitForBlock(). Failed to update status to BLOCKED for streamId: {}", streamId);
+        throw new InvalidStateException("Failed to BLOCK stream");
     }
 
     private void waitAsecond() {

@@ -92,8 +92,6 @@ class ScaleOperation {
         changeWorkers();
         logger.trace("scaleSequence(): pre-configure (streamId: {})", streamId);
         reconfigure();
-        logger.trace("scaleSequence(): post-configure (streamId: {})", streamId);
-        discardUnneededWorkers();
         logger.trace("scaleSequence(): completed (streamId: {})", streamId);
     }
 
@@ -209,13 +207,6 @@ class ScaleOperation {
                     logger.error("killAllWorkers(): failed to destroyWorkerInstance. streamId: {}, worker.sys.id: {}", streamId, worker.getWorkerSystemId(), e);
                 }
             }
-        }
-    }
-
-    void discardUnneededWorkers() {
-        if (!isScalingOut()) {
-            logger.debug("discardUnneededWorkers(): completed, streamId {}", streamId);
-            // TODO: need a good way to identify and discard excessive workers (e.g. workerOrchestratorService.destroyWorkerInstance(streamId, systemId))
         }
     }
 
