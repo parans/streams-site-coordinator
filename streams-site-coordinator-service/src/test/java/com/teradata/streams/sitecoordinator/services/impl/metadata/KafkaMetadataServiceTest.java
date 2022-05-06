@@ -1,10 +1,15 @@
 package com.teradata.streams.sitecoordinator.services.impl.metadata;
 
 import com.teradata.streams.api.common.external.credentials.details.KafkaCredentialDetailsDto;
+import com.teradata.streams.api.common.external.credentials.details.KafkaSecurityProtocolType;
+import com.teradata.streams.api.common.external.credentials.details.SaslMechanismType;
+import com.teradata.streams.api.common.external.credentials.details.kafka.login.PlainLoginPropertiesDto;
+import com.teradata.streams.api.common.external.credentials.details.kafka.properties.SaslPropertiesDto;
 import com.teradata.streams.sitecoordinator.ApplicationLauncher;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidRequestException;
 import com.teradata.streams.sitecoordinator.services.impl.KafkaLookupService;
+import org.checkerframework.checker.units.qual.K;
 import org.junit.Assert;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +49,7 @@ public class KafkaMetadataServiceTest {
 
     @BeforeEach
     public void setUp() throws IOException {
-        base64EncodedCreds = "eyJ1c2VybmFtZSI6IjVZWkwyVEVTTEtKV0o0SUkiLCJwYXNzd29yZCI6InpHZlBJcThxd1NkbU96ZEpERXB1UnRDNnBtYmJEYXU1M253akJWeG9peEt1U0trV0FXVGQwMHZucTlRRlp0eFQifQ==";
+        base64EncodedCreds = "eyJzZWN1cml0eV9wcm90b2NvbCI6IlNBU0xfU1NMIiwic2VjdXJpdHlfcHJvcGVydGllcyI6eyJtZWNoYW5pc20iOiJQTEFJTiIsImxvZ2luX3Byb3BlcnRpZXMiOnsidXNlcm5hbWUiOiJMVFdMNFRDSE5EV01ENVhGIiwicGFzc3dvcmQiOiJxdDRoRDVXdXo4eldZQ3N4RzBEeEptYkxFek03SkQ5Z1lIaWtuNGxqWDN3MW00ZzlqWlpRMm5taklCSHlWZVY5In19fQ==";
         ReflectionTestUtils.setField(kafkaMetadataService, "kafkaLookupService", kafkaLookupService);
     }
 
@@ -101,48 +106,7 @@ public class KafkaMetadataServiceTest {
                 kafkaMetadataService.getKafkaCredentialDetailsDto(base64EncodedCreds);
 
         // Verify
-        Assertions.assertNotNull(kafkaCredentialDetailsDto.getUserName());
-        Assertions.assertNotNull(kafkaCredentialDetailsDto.getPassword());
-    }
-
-    @Test
-    public void testGetTopics_credentialMissing_shouldThrowInvalidRequestException() throws IOException {
-        String base64EncodedCreds = "eyJ1c2VybmFtZSI6IjVZWkwyVEVTTEtKV0o0SUkiLCJwYXNzd29yZCI6InpHZlBJcThxd1NkbU96ZEpERXB1UnRDNnBtYmJEYXU1M253akJWeG9peEt1U0trV0FXVGQwMHZucTlRRlp0eFQifQ==";
-        KafkaCredentialDetailsDto kafkaCredentialDetailsDto = new KafkaCredentialDetailsDto();
-        kafkaCredentialDetailsDto.setUserName(null);
-        kafkaCredentialDetailsDto.setPassword(null);
-
-        doReturn(kafkaCredentialDetailsDto).when(kafkaMetadataService).getKafkaCredentialDetailsDto(anyString());
-
-        // Execute and Verify
-        Assertions.assertThrows(InvalidRequestException.class,
-                () -> kafkaMetadataService.getTopics(base64EncodedCreds, getDummyQueryParams()));
-    }
-
-    @Test
-    public void testGetTopics_usernameMissing_shouldThrowInvalidRequestException() throws IOException {
-        KafkaCredentialDetailsDto kafkaCredentialDetailsDto = new KafkaCredentialDetailsDto();
-        kafkaCredentialDetailsDto.setUserName(null);
-        kafkaCredentialDetailsDto.setPassword("pass");
-
-        doReturn(kafkaCredentialDetailsDto).when(kafkaMetadataService).getKafkaCredentialDetailsDto(anyString());
-
-        // Execute and Verify
-        Assertions.assertThrows(InvalidRequestException.class,
-                () -> kafkaMetadataService.getTopics(base64EncodedCreds, getDummyQueryParams()));
-    }
-
-    @Test
-    public void testGetTopics_passwordMissing_shouldThrowInvalidRequestException() throws IOException {
-        KafkaCredentialDetailsDto kafkaCredentialDetailsDto = new KafkaCredentialDetailsDto();
-        kafkaCredentialDetailsDto.setUserName("user");
-        kafkaCredentialDetailsDto.setPassword(null);
-
-        doReturn(kafkaCredentialDetailsDto).when(kafkaMetadataService).getKafkaCredentialDetailsDto(anyString());
-
-        // Execute and Verify
-        Assertions.assertThrows(InvalidRequestException.class,
-                () -> kafkaMetadataService.getTopics(base64EncodedCreds, getDummyQueryParams()));
+        Assertions.assertNotNull(kafkaCredentialDetailsDto);
     }
 
     private List<String> getDummyListOfTopics() {
@@ -160,5 +124,23 @@ public class KafkaMetadataServiceTest {
         queryParamsMap.put("type", "KAFKA");
 
         return queryParamsMap;
+    }
+
+    private KafkaCredentialDetailsDto getDummyKafkaCredentialDetailsDto() {
+        KafkaCredentialDetailsDto kafkaCredentialDetailsDto = new KafkaCredentialDetailsDto();
+        kafkaCredentialDetailsDto.setSecurityProtocol(KafkaSecurityProtocolType.SASL_SSL);
+
+        SaslPropertiesDto saslPropertiesDto = new SaslPropertiesDto();
+        saslPropertiesDto.setMechanism(SaslMechanismType.PLAIN);
+
+        PlainLoginPropertiesDto plainLoginPropertiesDto = new PlainLoginPropertiesDto();
+        plainLoginPropertiesDto.setUserName("user");
+        plainLoginPropertiesDto.setPassword("pass");
+
+        saslPropertiesDto.setLoginProperties(plainLoginPropertiesDto);
+
+        kafkaCredentialDetailsDto.setSecurityProperties(saslPropertiesDto);
+
+        return kafkaCredentialDetailsDto;
     }
 }

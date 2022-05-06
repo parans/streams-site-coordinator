@@ -2,6 +2,10 @@ package com.teradata.streams.sitecoordinator.services.impl.metadata;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.teradata.streams.api.common.external.credentials.details.KafkaCredentialDetailsDto;
+import com.teradata.streams.api.common.external.credentials.details.KafkaSecurityProtocolType;
+import com.teradata.streams.api.common.external.credentials.details.SaslMechanismType;
+import com.teradata.streams.api.common.external.credentials.details.kafka.login.PlainLoginPropertiesDto;
+import com.teradata.streams.api.common.external.credentials.details.kafka.properties.SaslPropertiesDto;
 import com.teradata.streams.sitecoordinator.constants.ServiceConstants;
 import com.teradata.streams.sitecoordinator.dto.stream.KafkaConnectionConfigDTO;
 import com.teradata.streams.sitecoordinator.exceptions.InvalidConfigException;
@@ -55,28 +59,41 @@ public class KafkaMetadataService implements SourceSystemMetadataService {
                                                                                   String bootstrapServers,
                                                                                   String systemName) {
         KafkaConnectionConfigDTO kafkaConnectionConfigDTO = new KafkaConnectionConfigDTO();
-        KafkaCredentialDetailsDto kafkaCredentialDetailsDto = getKafkaCredentialDetailsDto(kafkaCredentials);
-        String userName = kafkaCredentialDetailsDto.getUserName();
-        String password = kafkaCredentialDetailsDto.getPassword();
-
-        if (userName == null || password == null) {
-            String errorMessage = "Kafka credentials are missing";
-            logger.error(errorMessage);
-
-            throw new InvalidRequestException(errorMessage, null);
-        }
-
-        Map<String, String> extraConnectionProperties = new HashMap<>();
-        kafkaConnectionConfigDTO.setBootstrapServers(bootstrapServers);
-        kafkaConnectionConfigDTO.setUsername(userName);
-        kafkaConnectionConfigDTO.setPassword(password);
-        kafkaConnectionConfigDTO.setSystemName(systemName);
-        kafkaConnectionConfigDTO.setSaslMechanism(KAFKA_SASL_MECHANISM);
-        kafkaConnectionConfigDTO.setExtraConnectionProperties(extraConnectionProperties);
-        kafkaConnectionConfigDTO.setSecurityProtocol(KafkaConnectionConfigDTO.KafkaSecurityProtocol.SASL_SSL);
-
         KafkaStreamSourceConfig kafkaStreamSourceConfig = new KafkaStreamSourceConfig();
-        kafkaStreamSourceConfig.setConnectionConfig(kafkaConnectionConfigDTO);
+        KafkaCredentialDetailsDto kafkaCredentialDetailsDto = getKafkaCredentialDetailsDto(kafkaCredentials);
+        KafkaSecurityProtocolType securityProtocol = kafkaCredentialDetailsDto.getSecurityProtocol();
+
+        if (securityProtocol == KafkaSecurityProtocolType.PLAINTEXT) {
+            Map<String, String> extraConnectionProperties = new HashMap<>();
+            kafkaConnectionConfigDTO.setBootstrapServers(bootstrapServers);
+            kafkaConnectionConfigDTO.setSystemName(systemName);
+            kafkaConnectionConfigDTO.setExtraConnectionProperties(extraConnectionProperties);
+            kafkaConnectionConfigDTO.setSecurityProtocol(KafkaConnectionConfigDTO.KafkaSecurityProtocol.PLAINTEXT);
+            kafkaStreamSourceConfig.setConnectionConfig(kafkaConnectionConfigDTO);
+        } else if (securityProtocol == KafkaSecurityProtocolType.SASL_SSL) {
+            Map<String, String> extraConnectionProperties = new HashMap<>();
+            kafkaConnectionConfigDTO.setBootstrapServers(bootstrapServers);
+
+            SaslPropertiesDto saslPropertiesDto = (SaslPropertiesDto) kafkaCredentialDetailsDto.getSecurityProperties();
+            SaslMechanismType mechanism = saslPropertiesDto.getMechanism();
+
+            if (mechanism != SaslMechanismType.PLAIN) {
+                throw new UnsupportedOperationException("Invalid mechanism provided");
+            }
+
+            PlainLoginPropertiesDto plainLoginPropertiesDto =
+                    (PlainLoginPropertiesDto) saslPropertiesDto.getLoginProperties();
+            kafkaConnectionConfigDTO.setUsername(plainLoginPropertiesDto.getUserName());
+            kafkaConnectionConfigDTO.setPassword(plainLoginPropertiesDto.getPassword());
+            kafkaConnectionConfigDTO.setSystemName(systemName);
+            kafkaConnectionConfigDTO.setSaslMechanism(KAFKA_SASL_MECHANISM);
+            kafkaConnectionConfigDTO.setExtraConnectionProperties(extraConnectionProperties);
+            kafkaConnectionConfigDTO.setSecurityProtocol(KafkaConnectionConfigDTO.KafkaSecurityProtocol.SASL_SSL);
+            kafkaStreamSourceConfig.setConnectionConfig(kafkaConnectionConfigDTO);
+
+        } else {
+            throw new UnsupportedOperationException("Invalid security protocol provided");
+        }
 
         return kafkaStreamSourceConfig;
     }
