@@ -18,8 +18,8 @@ spec:
       labels:
         app: site-coordinator
     spec:
-#      nodeSelector:
-#        topology.kubernetes.io/zone: {{ .Values.global.zone }}
+      nodeSelector:
+        topology.kubernetes.io/zone: {{ .Values.global.zone }}
       containers:
       - image: {{ .Values.siteCoordinator.imagePath }}:{{ .Values.siteCoordinator.imageTag }}
         imagePullPolicy: {{ .Values.global.imagePullPolicy }}
