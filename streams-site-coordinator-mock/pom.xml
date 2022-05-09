@@ -3,7 +3,7 @@
     <parent>
         <artifactId>streams-site-coordinator-parent</artifactId>
         <groupId>com.teradata.streams</groupId>
-        <version>1.61.3-SNAPSHOT</version>
+        <version>1.61.4</version>
     </parent>
     <modelVersion>4.0.0</modelVersion>
 
@@ -28,7 +28,7 @@
         <dependency>
             <groupId>com.teradata.streams</groupId>
             <artifactId>streams-site-coordinator-common</artifactId>
-            <version>1.61.3-SNAPSHOT</version>
+            <version>1.61.4</version>
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
