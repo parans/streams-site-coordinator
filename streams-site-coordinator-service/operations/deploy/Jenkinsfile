@@ -11,25 +11,15 @@ pipeline {
                 description: 'Specify the site id(In lower case)',
                 trim: true
         )
-        gitParameter(
+        string(
+                defaultValue: 'streams-site-coordinator-parent-1.61.4 ',
                 name: 'SC_RELEASE_VERSION',
-                branchFilter: 'origin/(.*)',
-                sortMode: 'DESCENDING_SMART',
-                type: 'PT_TAG',
-                tagFilter: 'streams-site-coordinator-parent-*',
-                listSize: '1',
-                useRepository: 'https://github.td.teradata.com/vantage-streams/streams-site-coordinator.git',
-                defaultValue: 'streams-site-coordinator-parent-1.41.32'
+                trim: true
         )
-        gitParameter(
+        string(
+                defaultValue: 'streaming-ingest-worker-1.36.14',
                 name: 'IW_RELEASE_VERSION',
-                branchFilter: 'origin/(.*)',
-                sortMode: 'DESCENDING_SMART',
-                type: 'PT_TAG',
-                tagFilter: 'streaming-ingest-worker-*',
-                listSize: '1',
-                useRepository: 'https://github.td.teradata.com/vantage-streams/streams-ingest-worker.git',
-                defaultValue: 'streaming-ingest-worker-1.28.15'
+                trim: true
         )
         choice(
                 name: 'REGION',
@@ -63,10 +53,10 @@ pipeline {
             steps {
                 script {
                     sc_release_tag = sh(script: """echo ${params.SC_RELEASE_VERSION} | sed 's/streams-site-coordinator-parent-//g'""",
-                                                                                                    returnStdout: true).trim()
+                            returnStdout: true).trim()
 
                     iw_release_tag = sh(script: """echo ${params.IW_RELEASE_VERSION} | sed 's/streaming-ingest-worker-//g'""",
-                                                                                returnStdout: true).trim()
+                            returnStdout: true).trim()
 
                     switch("${params.STAGE}") {
                         case "dev":
@@ -371,8 +361,8 @@ pipeline {
         }
         failure {
             slackSend channel: '#vantage-streams-jenkins',
-                 color: "danger",
-                 message: "@here Job ${currentBuild.fullDisplayName} failed. Build URL ${env.BUILD_URL}"
+                    color: "danger",
+                    message: "@here Job ${currentBuild.fullDisplayName} failed. Build URL ${env.BUILD_URL}"
         }
     }
 }
@@ -380,7 +370,7 @@ pipeline {
 def pushImageToECR() {
     script {
         ECR_URI = "${ACCOUNT_ID}.dkr.ecr.${params.REGION}.amazonaws.com"
-        
+
         sh """
             docker tag \
             sdartifact.td.teradata.com:7001/streams-service/streams-site-coordinator-service:${sc_release_tag} \
