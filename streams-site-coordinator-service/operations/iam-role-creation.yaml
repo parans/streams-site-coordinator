@@ -240,6 +240,7 @@ Resources:
                   - "ec2:RevokeSecurityGroupIngress"
                   - "ec2:RunInstances"
                   - "ec2:TerminateInstances"
+                  - "ec2:DeleteNetworkInterface"
                   - "ecs:CreateService"
                   - "ecs:DeleteService"
                   - "ecs:DeregisterTaskDefinition"
