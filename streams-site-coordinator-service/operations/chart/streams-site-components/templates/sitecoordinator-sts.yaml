@@ -20,6 +20,7 @@ spec:
     spec:
       nodeSelector:
         topology.kubernetes.io/zone: {{ .Values.global.zone }}
+      serviceAccountName: {{ .Values.siteCoordinator.k8sServiceAccountName }}
       containers:
       - image: {{ .Values.siteCoordinator.imagePath }}:{{ .Values.siteCoordinator.imageTag }}
         imagePullPolicy: {{ .Values.global.imagePullPolicy }}

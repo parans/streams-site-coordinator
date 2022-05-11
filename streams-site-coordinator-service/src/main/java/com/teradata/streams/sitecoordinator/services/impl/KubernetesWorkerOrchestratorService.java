@@ -78,8 +78,7 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
         ContainersNested<PodSpecBuilder> container = new PodSpecBuilder()
                 .addNewContainer()
                 .withName("ingest-worker")
-                .withImage(ingestWorkerImageName(kubernetesWorkerOrchestratorConfiguration.getProjectId(), 
-                    kubernetesWorkerOrchestratorConfiguration.getIngestWorkerTagKey()))
+                .withImage(ingestWorkerImageName(kubernetesWorkerOrchestratorConfiguration.getIngestWorkerTagKey()))
                 // todo make constant or add to property file / match to ECS
                 .withImagePullPolicy("Always");
 
@@ -229,8 +228,8 @@ public class KubernetesWorkerOrchestratorService implements WorkerOrchestratorSe
     }
 
     @Cacheable(value = "ingestWorkerTag")
-    private String ingestWorkerImageName(String projectId, String ingestWorkerTagKey) {
-        String ingestWorkerTag = GCPUtil.getSecret(projectId, ingestWorkerTagKey);
+    private String ingestWorkerImageName(String ingestWorkerTagKey) {
+        String ingestWorkerTag = GCPUtil.getSecret(ingestWorkerTagKey);
         return kubernetesWorkerOrchestratorConfiguration.getIngestWorkerImageName().concat(":")
                 .concat(ingestWorkerTag);
     }

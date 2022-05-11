@@ -110,7 +110,7 @@ class KubernetesWorkerOrchestratorServiceTest {
     @Test
     void testSpawnWorkers() throws WorkerOrchestratorException, WorkerTimedWaitException, StreamIdempotencyException {
                                 
-        mockUtil.when(() -> GCPUtil.getSecret(any(), any())).thenReturn("ingest-worker-tag");
+        mockUtil.when(() -> GCPUtil.getSecret(any())).thenReturn("ingest-worker-tag");
 
         DeploymentBuilder deploymentBuilder = new DeploymentBuilder()
                 .withNewMetadata()

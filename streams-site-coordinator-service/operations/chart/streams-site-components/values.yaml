@@ -19,6 +19,7 @@ siteCoordinator:
   bootstrapEnabled: "false"
   managementPlaneEnabled: "false"
   orchestrationPlatform: "K8S"
+  k8sServiceAccountName: ""   # replace it with the K8s service account for workload identity
   replicas: 1
   # Resources allowed to be consumed by site coordinator.
   resources:

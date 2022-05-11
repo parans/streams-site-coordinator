@@ -207,3 +207,22 @@ Tag Docker image: ```docker tag sdartifact.td.teradata.com:7001/streams-service/
 
 Push Docker image: ```docker push gcr.io/vantage-streams-dev/<your-image-path>:<your-tag>```
 
+
+## Use workload identity for site coordinator
+1. Get credentials for the cluster: ```gcloud container clusters get-credentials <cluster-name>```
+2. Create a namespace to use for the K8s service account or use the default or existing namespace: ```kubectl create namespace streams```
+3. Create a K8s service account for site coordinator to use:
+```kubectl create serviceaccount <K8s_service_account> --namespace streams```
+4. Create an IAM service account or use an existing one. The service account has to have **Secret Manager Secret Accessor** role.
+```gcloud iam service-accounts create <service_account> --project=<project_id>```
+5. If the service account does not have required role, ask security team to add it.
+6. Allow the Kubernetes service account to impersonate the IAM service account (need to ask security team to do it: hal.lee@teradata.com):
+```gcloud iam service-accounts add-iam-policy-binding <service_account>@<project_id>.iam.gserviceaccount.com --role roles/iam.workloadIdentityUser --member "serviceAccount:<project_id>.svc.id.goog[streams/<K8s_service_account>]"```
+7. Annotate the Kubernetes service account with the email address of the IAM service account:
+```kubectl annotate serviceaccount <K8s_service_account> --namespace streams iam.gke.io/gcp-service-account=<service_account>@<project_id>.iam.gserviceaccount.com```
+8. Update StatefulSet to use the K8s service account:
+```yaml
+spec: 
+     serviceAccountName: <K8s_service_account>
+```
+### [Reference](https://cloud.google.com/kubernetes-engine/docs/how-to/workload-identity#authenticating_to)

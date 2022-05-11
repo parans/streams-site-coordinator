@@ -90,17 +90,10 @@ public class KubernetesWorkerOrchestratorConfiguration {
     @Value("${site-coordinator.site.id:siteId}")
     private String siteId;
 
-    @Value("${spring.cloud.gcp.secretmanager.project-id:}")
-    private String projectId;
-
     // Not currently used, will be leveraged in followup jira relating to GCP secret management.
 
     public String getRegion() {
         return region;
-    }
-
-    public String getProjectId() {
-        return projectId;
     }
 
 //    public String getCpus() {
