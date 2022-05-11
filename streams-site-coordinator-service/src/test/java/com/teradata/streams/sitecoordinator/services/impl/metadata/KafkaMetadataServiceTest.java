@@ -66,6 +66,19 @@ public class KafkaMetadataServiceTest {
     }
 
     @Test
+    public void testGetTopics_plaintextProtocol_shouldReturnListOfTopics() throws InvalidConfigException, IOException {
+        // Setup
+        base64EncodedCreds = "eyJzZWN1cml0eV9wcm90b2NvbCI6IlBMQUlOVEVYVCIsInNlY3VyaXR5X3Byb3BlcnRpZXMiOm51bGx9";
+        when(kafkaLookupService.getTopics(any())).thenReturn(getDummyListOfTopics());
+
+        // Execute
+        List<String> topics = kafkaMetadataService.getTopics(base64EncodedCreds, getDummyQueryParams());
+
+        // Verify
+        Assertions.assertEquals(2, topics.size());
+    }
+
+    @Test
     public void testGetTopics_invalidQueryParams_shouldThrowInvalidRequestException() throws InvalidConfigException,
             IOException {
         // Execute and Verify

@@ -78,7 +78,9 @@ public class KafkaMetadataService implements SourceSystemMetadataService {
             SaslMechanismType mechanism = saslPropertiesDto.getMechanism();
 
             if (mechanism != SaslMechanismType.PLAIN) {
-                throw new UnsupportedOperationException("Invalid mechanism provided");
+                String errorMessage = "Invalid sasl mechanism provided";
+                logger.error(errorMessage);
+                throw new UnsupportedOperationException(errorMessage);
             }
 
             PlainLoginPropertiesDto plainLoginPropertiesDto =
@@ -92,7 +94,9 @@ public class KafkaMetadataService implements SourceSystemMetadataService {
             kafkaStreamSourceConfig.setConnectionConfig(kafkaConnectionConfigDTO);
 
         } else {
-            throw new UnsupportedOperationException("Invalid security protocol provided");
+            String errorMessage = "Invalid kafka security protocol provided";
+            logger.error(errorMessage);
+            throw new UnsupportedOperationException(errorMessage);
         }
 
         return kafkaStreamSourceConfig;
