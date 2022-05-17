@@ -204,11 +204,6 @@ Resources:
                   - !Sub arn:aws:secretsmanager:*:${AWS::AccountId}:secret:/vantage-streams/site-coordinator*
               - Effect: Allow
                 Action:
-                  - ssm:GetParameter
-                Resource:
-                  - !Sub arn:aws:ssm:${AWS::Region}:*:parameter/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id
-              - Effect: Allow
-                Action:
                   - iam:AddRoleToInstanceProfile
                   - iam:CreateInstanceProfile
                   - iam:DeleteInstanceProfile
